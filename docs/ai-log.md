@@ -29,3 +29,22 @@
 **Unsure about**
 - The previous root `.gitignore` was the older Unity template applied at repo root, so its paths never matched `/game`. Anything already committed under those paths without `-f` would need `git rm --cached` once it lands; nothing in `game/` is tracked yet.
 - `git lfs install` has not been run in this repo (no `.git/hooks/pre-push`), so LFS-tracked binaries will be filtered into pointers but their objects are not guaranteed to upload on push until the hooks are installed.
+
+## 2026-11-16: OpenSpec setup and player-movement proposal
+
+**What I did**
+- Found the repo had no OpenSpec root (`openspec context` failed), so `/openspec propose` was not wired up. Initialized OpenSpec 2.0.0 with `openspec init --tools opencode`, which added `openspec/` (config, `spec-driven` schema) and six workflow skills in `.agents/skills/`. It did not touch `AGENTS.md`.
+- Created change `player-movement` for scope item M2 and wrote all four artifacts: `proposal.md`, `specs/player-movement/spec.md` (5 ADDED requirements, 12 scenarios), `design.md` (7 decisions with alternatives), `tasks.md` (5 groups).
+- Grounded the plan in what actually exists: `InputSystem_Actions.inputactions` already has a `Player/Move` action bound to WASD, arrows and the gamepad left stick, so no new input asset is needed; `game/Assets` has no gameplay code yet, and there is no isometric camera, so movement takes a yaw value plus a fallback.
+- `openspec validate player-movement --strict` passes; `openspec status` reports 4/4 artifacts.
+
+**What had to be corrected**
+- I first assumed the camera had to exist before movement; changed to an injected yaw with a serialized fallback so the change is not blocked on the camera.
+- Nothing corrected by you yet.
+
+**Unsure about**
+- Turn model: you picked a constant 1800 deg/s rate, so a 180 degree reversal takes exactly 0.1 s and smaller turns are faster. The spec states the 0.1 s bound and keeps the rate configurable.
+- Assumed facing is held while idle (no snap to default). Flagged in the spec as its own scenario and easy to change.
+- Assumed partial stick deflection scales speed, from the "analog-ready" line in the design doc. Straight input reaches max speed, diagonals are clamped to it.
+- The tasks create `Game.Runtime.asmdef` and a test asmdef. EditMode tests need test assemblies, but a full assembly layout is M1's job, so this is the minimum needed for this change and may need revisiting when M1 lands.
+- `.agents/skills/` is new and untracked. Committing it would keep the workflow reproducible for the portfolio; not committed yet.
