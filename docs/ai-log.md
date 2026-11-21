@@ -117,3 +117,33 @@
 - Unity will generate `.meta` files for the new folders on next import; those should be committed with the first real asset change.
 - `Data/` has no per-area subfolders yet (movement, combat, enemies). I left it flat rather than guessing the naming; worth adding subfolders when the first ScriptableObject is authored.
 - No OpenSpec spec covers asset layout; it is documented in the design doc only, since it is an M1 folder-structure convention rather than a gameplay behavior.
+
+## 2026-11-21: Player character visual (player-character-visual)
+
+**What I did**
+- Textures: `Assets/Art/Textures/Character/` already held the extracted albedo (1024x1024) and normal map (4096 source). The normal map had imported as a Cubemap; set it to Texture 2D / NormalMap, max 2048.
+- Material: `Assets/Art/Materials/PlayerCharacter.mat` (URP Lit, `_BaseMap` albedo, `_BumpMap` normal, `_NORMALMAP` on, smoothness 0.3), assigned to the model's SkinnedMeshRenderer in the scene.
+- Animation: loop time on `Great Sword Idle` (3.70 s) and `Great Sword Run` (0.60 s) importers; `Assets/Art/Animators/Player.controller` with float `Speed` and a 1D blend tree (0 Idle, 1 Run).
+- Code: `Game.Movement.PlayerAnimation` reads `CharacterController.velocity` XZ in `LateUpdate`, divides by `maxSpeed` (6) and sets `Speed`.
+- Scene (via MCP): `CharacterModel` child of `Player` from `Character.fbx`, local rotation (0,180,0), scale 2.7108, local position (0,-0.79,-0.02); Animator with `Player.controller`, root motion off. Removed `MeshFilter`, `MeshRenderer`, `CapsuleCollider` from `Player`; only `CharacterController` remains.
+- Measured: idle-pose renderer bounds are 0.664 m tall at scale 1 (the design estimated 0.65), so scale is 1.8/0.664 = 2.7108, not 2.77. After placement bounds read 1.800 m tall, bottom at local y = -1.000, centred on XZ. Model faces +Z after the 180 degree turn (front isolated screenshot shows the face).
+- Verified: console shows no new errors; isolated composite screenshot shows the textured knight, no capsule, feet at the bottom.
+
+**What had to be corrected**
+- The normal map was imported as a Cubemap, so it would not load as Texture2D.
+- Scale used the measured bounds rather than the design's 2.77.
+- An unsaved `TEMP_CharacterPreview` object was in the open scene; deleted with your approval before saving.
+
+**Unsure about**
+- `smr.bounds` includes the sword and is not tight; the 1.8 m figure is bounds-based. BakeMesh measuring failed (returned a degenerate mesh), so I did not cross-check by vertices.
+- Foot sliding at 6 m/s is not tuned (accepted in the design).
+- `game/ProjectSettings/ProjectSettings.asset` shows as modified; I did not edit it deliberately, so check the diff before committing.
+- Play-mode checks (5.1) were not run by me.
+
+**Follow-up after Play-mode check (2026-11-21)**
+- Both clips faced backward: the Mixamo clips already drive the rig facing +Z, so the 180 degree turn on `CharacterModel` flipped them. Set its local rotation to (0,0,0). Checked by sampling each clip and reading the shoulder-derived body forward: +Z in Idle and Run (Run leans about 40 degrees to the right, from the sword stance).
+- Feet floated about 0.1 m: the `CharacterController` rests `skinWidth` (0.08) above the plane, and the model bottom sat at the controller bottom. Moved `CharacterModel` to local y -0.87 so the model bottom is at -1.08 (controller bottom minus skin width). Skinned bounds are conservative, so a small residual gap is possible.
+- Design and spec say rotate 180 degrees and feet at local y = -1; both are superseded by this and need updating before archive.
+- I had started the edit while Play mode was still on; those changes were lost on exit and redone in Edit mode (Play mode stopped by me).
+- Feet still floated: `SkinnedMeshRenderer.bounds` is padded, so my earlier "1.8 m, bottom at -1" was wrong. Measured CPU-skinned vertices instead: real sole at y -0.881 (Idle) / -0.885 (Run) relative to the player centre, real height 1.47 m (Idle) / 1.44 m (Run), not 1.8. Moved `CharacterModel` to local y -1.072 so the sole sits at -1.08 (controller bottom minus skin width). Scale 2.7108 is unchanged, so the character is about 1.47 m tall, short of the spec's 1.8 m.
+- Rescaled `CharacterModel` to scale 3.3497 so the CPU-skinned idle height is 1.81 m (Run 1.78 m, which is shorter because of its lean). Local position (0, -1.071, -0.023) puts the soles at -1.08 (Idle -1.081, Run -1.087). Local rotation (0,0,0). Not checked in Play mode by me.
