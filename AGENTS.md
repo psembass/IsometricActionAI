@@ -18,7 +18,7 @@ Project: isometric action game vertical slice (Unity 6, C#, WebGL target). Portf
 - Do not add packages or dependencies without asking.
 
 ## Things you must not do
-- Do not edit `.meta` files, `ProjectSettings/`, or scene/prefab YAML by hand unless I ask. Tell me what to change in the editor instead.
+- Scene changes go through MCP tools only, never by editing YAML, and each change is followed by a console check. If not possible tell me what to change in the editor instead.
 - Do not delete files or rewrite history.
 - Do not claim something works unless you ran it or told me how to check it.
 
