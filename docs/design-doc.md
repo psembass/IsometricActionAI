@@ -82,6 +82,35 @@ Player HUD only: player health, enemy health bars, and wave counter. A simple wi
 - WebGL-safe: no threads, no blocking waits, no file writes outside `Application.persistentDataPath`.
 - No new packages without approval.
 
+### 9.1 Asset Folder Layout
+
+Everything lives under `game/Assets`:
+
+```
+Art/          imported art and animation
+  Models/       Characters, Environment, Props
+  Animations/   animation clips (imported or authored)
+  Animators/    Animator controllers and override controllers
+  Materials/
+  Textures/
+  VFX/          particle materials, VFX graphs
+Audio/        Music, SFX
+Data/         ScriptableObject assets (tuning, stats, waves)
+Prefabs/      Characters, Enemies, Environment
+UI/           Fonts, Icons
+Scenes/       gameplay scenes
+Scripts/      code, mirroring the gameplay areas (Game.* assemblies)
+Settings/     URP and volume profile assets
+Tests/        EditMode test assemblies
+```
+
+Rules:
+
+- An imported asset goes in the folder for its kind, not next to the prefab or scene that uses it.
+- Tuning and stat data is a ScriptableObject in `Data/`, one subfolder per area once that area exists.
+- New top-level folders need a reason; prefer deepening an existing branch.
+- Empty folders carry a `.gitkeep` so the layout survives a fresh clone. Delete it once the folder holds real assets.
+
 ## 10. Process Rules (summary of AGENTS.md)
 
 Spec-first (`/openspec`), plan files before editing and wait for approval, one small change at a time, verification steps after each change, entry in `docs/ai-log.md` after each task. The developer must understand each system, so explanations accompany non-trivial code.
