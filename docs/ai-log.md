@@ -69,6 +69,38 @@
 - `CharacterController.Move` responses (wall sliding, step offset) are unverified because there is no arena geometry yet.
 - Opening the project in batch mode changed a tracked file: `game/ProjectSettings/ProjectSettings.asset` lost `SENTIS_ANALYTICS_ENABLED` from its WebGL scripting defines. Unity did this on load, not me. You chose to revert it, so the committed value is back.
 
+## 2026-11-21: Sync player-movement specs, archive held
+
+**What I did**
+- Ran the archive checks: all 4 artifacts done, 10/13 tasks complete, `existingOutputPaths` has one delta.
+- Synced the delta into a new main spec at `openspec/specs/player-movement/spec.md` (title, `## Purpose` copied verbatim, one `## Requirements` section, 5 requirements, no delta headers). `openspec validate --specs --strict` passes.
+- Inspected the live editor through the Unity MCP bridge instead of guessing: `SampleScene` is dirty-free and holds Main Camera, Directional Light, Player, Plane. `Player` has Transform, MeshFilter, MeshRenderer, CapsuleCollider, CharacterController and PlayerMovement with maxSpeed 6, turnDegreesPerSecond 1800, fallbackYawDegrees 0, gravity -25, cameraTransform = Main Camera, inputActions = null.
+- Confirmed `InputSystem.actions` resolves to `InputSystem_Actions`, so the null `inputActions` field is covered by the project-wide actions fallback and Awake will not log an error.
+- Held the archive because 4.1, 4.2 and 5.2 are Play-mode checks and you chose to run them yourself.
+
+**What had to be corrected**
+- Task 5.2 is stale: it asks for a Play-mode pass with `fallbackYawDegrees` 0 and 90, but the camera is now wired, so the fallback is never read. The check has to move the camera yaw instead, or clear the camera reference first.
+- Found a redundant `CapsuleCollider` on `Player` next to the `CharacterController`, which is itself a collider; both will resolve collisions.
+
+**Unsure about**
+- Console shows AI Game Dev hub authorization failures from earlier sessions. Unrelated to `Game.*` code, but it means a Console error check needs filtering by source.
+- The main spec now exists while the change is still active. Archiving later will report it already synced, which is the expected state.
+
+## 2026-11-21: player-movement archived
+
+**What I did**
+- You ran the Play-mode pass and reported it passing: WASD and left stick move the character, release stops it in the same frame, W+D does not outrun W, W+S does not move, and forward followed the camera at yaw 0 and 90.
+- Reworded task 5.2 from `fallbackYawDegrees` to camera yaw, since the camera `Transform` is wired and the fallback is never read. Ticked 4.1, 4.2 and 5.2, so the change reads 13/13 tasks and 4/4 artifacts.
+- Moved `openspec/changes/player-movement/` to `openspec/changes/archive/2026-11-21-player-movement/`. The main spec was already synced, so no second sync was needed. `openspec validate --specs --strict` still passes.
+
+**What had to be corrected**
+- Task 5.2 was stale as written. Fixed in place before archiving rather than leaving a task whose steps cannot be followed.
+- Play-mode verification was yours, not mine. I checked the wiring through MCP and the math through EditMode tests, but did not press keys.
+
+**Unsure about**
+- `Player` still carries a redundant `CapsuleCollider` next to its `CharacterController`. Both resolve collisions, so it should be removed; not touched because it is a scene change nobody approved.
+- A new active change, `player-character-visual` (0/10 tasks), appeared in `openspec list`. Not started by me.
+
 ## 2026-11-19: Asset folder layout
 
 **What I did**
