@@ -187,3 +187,42 @@
 **Unsure about**
 - No frame-time number was recorded from your check, so the WebGL cost of the 327k-vertex body is still unmeasured.
 - Main-spec requirements for size, facing and loop still describe `Character.fbx`-era wording only in their scenarios; they hold for the new model but were not edited.
+
+## 2026-11-23: health-system proposed
+
+**What I did**
+- Created the OpenSpec change `openspec/changes/health-system/`: proposal, a new `health` capability spec (10 requirements, each edge case from the brief as a scenario), design, and tasks. `openspec validate health-system --strict` passes. No code written.
+- Asked you the two open questions. Your answers: integer HP and damage, and an invulnerability flag now with timing left to the dodge change.
+
+**What had to be corrected**
+- Nothing corrected by you yet.
+
+**Unsure about**
+- I chose namespace `Game.Combat` over `Game.Health` to avoid a class/namespace name clash (design D1). Please confirm.
+- Decisions I made that you did not specify: zero or negative amounts do nothing and raise no event; healing works while invulnerable; no `Healed` event; `Health` does not filter by team; `DamageInfo.Source` is a `GameObject`; `HealthConfig` defaults to 100 HP as a placeholder.
+
+## 2026-11-23: health-system implemented
+
+**What I did**
+- Added `Game.Combat` in `game/Assets/Scripts/Combat/`: `Team`, `DamageInfo`, `DamageResult`, plain C# `Health`, `HealthConfig` (ScriptableObject) and thin `HealthComponent`. Added `game/Assets/Tests/EditMode/Combat/HealthTests.cs` (25 tests, one per spec scenario).
+- Ran EditMode through the MCP test runner: `HealthTests` + `MovementSolverTests` = 40/40 green. Mutation check: removing the `IsDead` early return in `TakeDamage` made 3 `HealthTests` fail (I did not capture which names, so I did not confirm `DiedFiresExactlyOnce` specifically); restored and re-ran green.
+- Play mode check (3.3) was run by me through MCP, not by you: temp `HealthConfig` (max 30) and a temp cube with `HealthComponent`, `onDied` wired to `SetActive(false)`. Three calls to the `DebugTakeDamage` method gave HP 20, 10, 0 and the cube deactivated. With the config cleared, Play mode logged one error naming `TempHealthCube`, and damage did nothing. Cube and asset deleted; scene reopened without saving; `git status` shows no scene or asset change.
+
+**What had to be corrected**
+- Nothing corrected by you yet.
+
+**Unsure about**
+- Task 3.1 (Create menu and Inspector Min(1) clamp) was checked by you in the editor and ticked afterwards.
+- The context menu items were invoked by calling the private methods through reflection, not by clicking the menu, and `CurrentHp` was read from code rather than the Inspector debug view.
+- `HealthComponent.debugAmount` is wrapped in `#if UNITY_EDITOR`, so the serialized layout differs between editor and player builds. Harmless for a field nothing else reads, but worth knowing.
+
+## 2026-11-23: health-system archived
+
+**What I did**
+- Synced the new `health` capability into `openspec/specs/health/spec.md` (10 requirements, 26 scenarios, copied from the delta). `openspec validate --specs --strict` passes. Archived to `openspec/changes/archive/2026-11-23-health-system/`.
+
+**What had to be corrected**
+- Nothing corrected by you.
+
+**Unsure about**
+- I built the main spec by hand from the delta rather than with `openspec archive`, to follow the skill's inline sync. The validator accepts it.
