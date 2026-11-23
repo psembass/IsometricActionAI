@@ -147,3 +147,43 @@
 - I had started the edit while Play mode was still on; those changes were lost on exit and redone in Edit mode (Play mode stopped by me).
 - Feet still floated: `SkinnedMeshRenderer.bounds` is padded, so my earlier "1.8 m, bottom at -1" was wrong. Measured CPU-skinned vertices instead: real sole at y -0.881 (Idle) / -0.885 (Run) relative to the player centre, real height 1.47 m (Idle) / 1.44 m (Run), not 1.8. Moved `CharacterModel` to local y -1.072 so the sole sits at -1.08 (controller bottom minus skin width). Scale 2.7108 is unchanged, so the character is about 1.47 m tall, short of the spec's 1.8 m.
 - Rescaled `CharacterModel` to scale 3.3497 so the CPU-skinned idle height is 1.81 m (Run 1.78 m, which is shorter because of its lean). Local position (0, -1.071, -0.023) puts the soles at -1.08 (Idle -1.081, Run -1.087). Local rotation (0,0,0). Not checked in Play mode by me.
+
+## 2026-11-23: Sword character (player-sword-character)
+
+**What I did**
+- Importers: `Character_retargeted_textured_sword.fbx` has animation, cameras and lights off (0 clips, 0 Camera/Light components). `retargeted_animations.fbx` moved to `Assets/Art/Animations/` with `MoveAsset` (GUID unchanged), cameras and lights off, loop time on `Idle_Sword` and `Sprint`.
+- Textures and materials: sword maps in `Textures/Props/` set (normal map; metallic and roughness linear). `char_albedo` and `char_normal` extracted to `Textures/Character/SwordCharacter/` (normal set as NormalMap). New URP Lit `PlayerSwordCharacter.mat` (smoothness 0.3) and `Sword.mat` (smoothness 0.6, metallic map), remapped on the model importer.
+- Animator: `Player.controller` blend tree is now `Idle_Sword` at `Speed` 0 and `Sprint` at `Speed` 1.
+- Scene (via MCP): `Player/CharacterModel` replaced by the new FBX, Animator on `Null/Skinned_Mesh_0`, root motion off, none on the model root. Scale 1.0239 and local position (0.0327, -1.0175, 0.1096), rotation identity.
+- Measured with baked vertices: idle body height 1.744-1.771 m at scale 1 (breathing); with scale 1.0239 it reads 1.786-1.813 m, soles at -1.079..-1.082 against the -1.08 target. XZ is centred on the pelvis bone, not the bounds, because the sword stance makes the bounds lopsided.
+- Facing: model-forward is +Z in both clips (sprint head leans +Z), so no 180 degree turn.
+- Sword clearance: baseline blade to head-bone distance 0.059 m (Sprint, t=0.79) and to `spine_03` 0.257 m (Sprint) / 0.452 m (Idle). Overrode `weapon_slot_r` local rotation by an extra Euler(30,0,0), giving (0,240,270). Result: Idle 0.626 m head / 0.472 m spine, Sprint 0.291 m head / 0.310 m spine (targets 0.15 / 0.12). Grip origin unchanged (0.109 m from `hand_r` in every frame). Side screenshots at idle and Sprint phase 0.97 show no blade in the head or torso.
+- Play mode (frames stepped with `EditorApplication.Step`): Idle at rest, Sprint at 6 m/s, back to Idle on release, Sprint looped past its 0.79 s length. EditMode tests: 15/15 pass.
+
+**What had to be corrected**
+- Design says 25 clips; the file has 24 (the extra count came from `__preview__` copies).
+- The importer cannot remove the ten empty `Camera*` and `Light*` transforms; they have no components. Task 1.1 text says no such objects.
+- Extracting textures also wrote four duplicate sword maps next to the body ones; I deleted those copies (created by me).
+- Reverting bone overrides after sampling clips on the scene instance also reset the model's name, position and scale; I reapplied them. Later sampling used preview scenes instead.
+- Nothing corrected by you yet.
+
+**Unsure about**
+- Sword textures and Mesh2Motion licences/sources are marked TO CONFIRM in `docs/assets.md`; I do not know them.
+- Play-mode keyboard input does not reach the game while the editor is unfocused, so I drove `CharacterController.Move` directly. Real WASD, the gameplay-camera view and facing in four directions were not run by me.
+- Frame time with the 327k-vertex body was not measured: the stepped Play mode reports a fixed 20 ms.
+- Bone-centre distances are only a proxy; the `head` bone origin sits low in the head. Checked by two side screenshots, not a full cycle by eye.
+- `weapon_slot_r` override lives on the scene instance only (as in the design).
+- `game/ProjectSettings` or other files may show Unity-made changes; check `git status` before committing.
+
+## 2026-11-23: player-sword-character archived
+
+**What I did**
+- You ran the Play-mode check and reported it passing.
+- Synced the delta into `openspec/specs/player-visual/spec.md` (3 requirements modified in place, 2 added: sword in hand, no clipping). `openspec validate --specs --strict` passes. Archived to `openspec/changes/archive/2026-11-23-player-sword-character/`.
+
+**What had to be corrected**
+- Nothing corrected by you.
+
+**Unsure about**
+- No frame-time number was recorded from your check, so the WebGL cost of the 327k-vertex body is still unmeasured.
+- Main-spec requirements for size, facing and loop still describe `Character.fbx`-era wording only in their scenarios; they hold for the new model but were not edited.
