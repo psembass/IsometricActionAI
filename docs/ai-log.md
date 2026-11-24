@@ -370,3 +370,30 @@
 **Unsure about**
 - `openspec validate --specs --strict` fails on two "requirement text over 500 characters" warnings in `player-combat`. They come from the existing modified requirements (configuration and invalid configuration), which I kept whole as the sync rules say. Splitting them is a separate change.
 - Nothing is committed yet.
+
+## 2026-11-24: enemy-placeholder-assets (orc placeholders)
+
+**What I did**
+- Inspected both orc packs through read-only MCP queries and wrote `openspec/changes/enemy-placeholder-assets/inspection.md` (rig, clips, mesh and texture figures, shaders, WebGL budget). Both orcs are over the WebGL budget (triangles, 19 to 20 skinned meshes, texture memory); you accepted that for now.
+- After your answers: loop on for the four Idle/Move clips (vendor `.meta`, logged), 21 URP Lit materials in `Art/Materials/Enemies/`, two animator controllers (five states, no transitions), two prefabs (thin root with a capsule plus a `Model` child, 1.7 m and 1.9 m, feet at the origin, facing +Z), both orcs in `SampleScene` in place of the dummy. Git-ignored `Art/Thirdparty/` and added a README note. `docs/assets.md` has both packs.
+- EditMode suite: 132 of 132 pass, same count as before (no code changed).
+
+**What had to be corrected**
+- You were pointing at the folder names: the packs were already imported as `Thirdparty/Orkassasin` and `OrkDestroyer2`, not the spec's `ThirdParty/OrcAssassin`, so I changed the spec instead of the folders.
+- You clarified the Destroyer camera is not wanted: it is a leftover inside the FBX, not a game camera. I had wrongly written it up as a camera we "need"; the prefab now keeps it inactive.
+- You changed the target heights (1.7 m and 1.9 m instead of 1.9 m and 2.4 m) and asked for configurable attacks, which added a spec requirement.
+
+**Unsure about**
+- I did not preview each clip visually (task 2.2): clip identity comes from the vendor's names and lengths. The Attack clips (`atack17`, `atack2`) were chosen by length only.
+- Pack versions, Asset Store links and license text are marked TO CONFIRM in `docs/assets.md`. The EULA is assumed to be the standard one.
+- Texture memory is an estimate (about 295 MB and 279 MB per orc), not a build measurement.
+- Capsule sizes come from baked idle-pose vertex extents, not gizmo screenshots. The Destroyer stoops: 1.62 m tall in idle vs 1.90 m in the bind pose.
+- Play mode ran but the editor was not advancing frames, so I only confirmed that the Animator starts in Idle with loop on, not that it loops visibly.
+- The scene's `TrainingDummy` was removed, so the player has nothing to hit right now.
+- Nothing is committed.
+
+**Follow-up (same day, enemy-placeholder-assets)**
+- You tried the player "stuck in the air": the cause was the player's `CharacterModel` child at local Y 0.75 in the live Play session (saved value -1.02), not gravity. The controller was grounded. No code or scene change.
+- You asked how to resize the orcs: the Height field is only the root `CapsuleCollider`; the visible size is the `Model` child's Scale. In the scene you set 1.05 (Assassin) and 1.2 (Destroyer); the prefabs still hold 0.912 and 0.928.
+- You said everything looked in place, so I ticked 2.2, 6.3, 6.4, 7.1 and 8.2 on your word. I did not preview the clips, view collider gizmos or watch the idle loop myself.
+- 6.1 stays open: the Destroyer prefab keeps an inactive `persp1` camera plus its URP camera-data component, so "no scripts and no cameras" is not literally true.

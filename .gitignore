@@ -111,3 +111,7 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /game/[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Third-party art (Unity Asset Store, not redistributed)
+/game/Assets/Art/[Tt]hirdparty/
+/game/Assets/Art/[Tt]hirdparty.meta

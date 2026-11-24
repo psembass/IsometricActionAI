@@ -1,0 +1,142 @@
+# enemy-visual Specification
+
+## Purpose
+
+Defines how enemy characters are represented in the project: where third-party enemy art lives, how each enemy prefab is sized, grounded, oriented and collided, which animator states it has and which clips fill them, how its materials render in URP, and the WebGL budget it must fit.
+
+## Requirements
+
+### Requirement: Third-party enemy art is kept apart and unmodified
+Asset Store content SHALL live under `Assets/Art/Thirdparty/AssetStore/<PackName>/`. Its models, clips, textures and materials MUST NOT be edited. Import settings MAY change only where this spec needs it (scale, loop, WebGL texture size), and each change MUST be listed in the inspection report. Project-made controllers, materials and prefabs SHALL live in the project's own `Art/` and `Prefabs/` folders.
+
+#### Scenario: Vendor folder holds only the pack
+- **WHEN** `Assets/Art/Thirdparty/AssetStore/` is inspected after this change
+- **THEN** it contains one folder per orc pack and nothing created by the project
+
+#### Scenario: Vendor files are unchanged
+- **WHEN** the vendor folders are compared with a fresh import of the same pack versions
+- **THEN** no model, clip, texture or material differs, and every import setting that differs is listed in the inspection report
+
+#### Scenario: Project assets reference the vendor, not the reverse
+- **WHEN** the project's orc prefabs and controllers are inspected
+- **THEN** they live in `Prefabs/Enemies/` and `Art/Animators/Enemies/` and use the vendor's models and clips by reference
+
+### Requirement: Each orc has a placeholder prefab
+The project SHALL provide one prefab per orc, `OrcAssassin` and `OrcDestroyer`, in `Assets/Prefabs/Enemies/`, each showing that pack's character model. The prefabs MUST NOT contain health, hurtbox, AI, attack, NavMesh or other gameplay components.
+
+#### Scenario: Prefab shows the orc
+- **WHEN** either prefab is opened in prefab mode
+- **THEN** the matching orc model is visible and the root object has no gameplay script
+
+#### Scenario: Not a hit target yet
+- **WHEN** an orc prefab instance stands inside the player's active hitbox
+- **THEN** nothing happens and no error is logged, because the orc has no hurtbox
+
+### Requirement: The orcs use the same metre scale as the player
+Each prefab root SHALL have a scale of (1, 1, 1). The model SHALL be scaled through its import settings or a child transform, so that one unit is one metre, as for the player, and the orc's rendered height matches the target height approved for it in the inspection report.
+
+#### Scenario: Height matches the approved target
+- **WHEN** an orc prefab is placed next to the player and measured
+- **THEN** its rendered height equals its approved target height within 5 percent
+
+#### Scenario: Root is not scaled
+- **WHEN** the prefab root's transform is inspected
+- **THEN** its scale is (1, 1, 1)
+
+### Requirement: The pivot is at the feet
+Each prefab's origin SHALL sit on the ground point between the orc's feet. When the prefab is placed at y = 0 on the ground plane, its lowest point MUST be on the plane, with no visible gap or sinking.
+
+#### Scenario: Standing on the plane
+- **WHEN** an orc prefab is placed at height 0 on the ground plane in its idle pose
+- **THEN** its feet touch the plane and it neither floats nor sinks
+
+#### Scenario: Pivot centred under the body
+- **WHEN** the prefab is selected with the pivot handle shown
+- **THEN** the handle is at ground level, horizontally under the orc's body
+
+### Requirement: The orcs face the prefab's forward axis
+Each orc model SHALL face the prefab root's +Z (forward) axis, the same convention the player uses, so later movement code can turn the root to face a direction.
+
+#### Scenario: Facing forward
+- **WHEN** an orc prefab is placed with no rotation and seen from above
+- **THEN** its face and chest point along world +Z
+
+### Requirement: Each orc has one capsule collider fitted to its body
+Each prefab SHALL have exactly one collider, a capsule on the root, sized to enclose the orc's body in the idle pose and ending at the feet. It MUST NOT include a rigidbody, and the model MUST NOT add colliders of its own.
+
+#### Scenario: One collider
+- **WHEN** the prefab's components and children are inspected
+- **THEN** there is one capsule collider, on the root, and no rigidbody
+
+#### Scenario: Collider fits the body
+- **WHEN** the collider is viewed over the idle orc from the front and the side
+- **THEN** the capsule covers the torso and head, its bottom is at the feet, and it is not more than about 0.25 m wider than the body on each side
+
+### Requirement: Each orc has an animator controller with the enemy states
+Each orc SHALL have its own animator controller with the states Idle, Move, Attack, Hit and Death, with Idle as the default state. Each prefab's animator SHALL use its own controller with root motion off.
+
+#### Scenario: States exist
+- **WHEN** an orc's animator controller is opened
+- **THEN** it has the states Idle, Move, Attack, Hit and Death, and Idle is the default
+
+#### Scenario: Idles in Play mode
+- **WHEN** an orc prefab instance is in the scene in Play mode
+- **THEN** it plays its idle clip in place, with the whole rig animated and no T-pose
+
+### Requirement: Attack clips are replaceable and not tied to code
+An orc's Attack state SHALL hold a plain animator Motion that can be swapped in the Animator window without changing any script, prefab or other asset. The orc's unused attack clips MUST stay available in its pack and be listed in the inspection report, so that later enemy changes can add more attack states for combo-like attacks. Nothing in this change SHALL refer to a clip by name from code.
+
+#### Scenario: Swap the attack
+- **WHEN** a different clip is dropped into an orc's Attack state
+- **THEN** the orc plays that clip with no other edit
+
+### Requirement: States use only the pack's own clips
+Each state SHALL use a clip that comes with that orc's pack, matched to the state by what the clip shows. A state with no matching clip MUST be left without a clip and listed as missing in the inspection report. No clip may be made, borrowed from another pack or retargeted unless the user approves it.
+
+#### Scenario: Mapping is documented
+- **WHEN** the inspection report is read
+- **THEN** it lists, for each orc and each state, the clip name used or "missing"
+
+#### Scenario: Missing clip is not filled in silently
+- **WHEN** a pack has no hit-reaction clip
+- **THEN** that orc's Hit state has no clip, and the report says so
+
+### Requirement: Looping matches the state
+The clips in Idle and Move SHALL loop. The clips in Attack, Hit and Death MUST NOT loop.
+
+#### Scenario: Idle keeps playing
+- **WHEN** an orc idles for longer than its idle clip
+- **THEN** the idle repeats instead of freezing on its last frame
+
+#### Scenario: Death plays once
+- **WHEN** an orc's Death state is previewed for longer than its clip
+- **THEN** the clip stops on its last frame rather than restarting
+
+### Requirement: The orcs render textured in URP
+Each orc SHALL render with its albedo texture, and its normal map where the pack has one, under the project's Universal Render Pipeline. No orc material MUST render magenta, untextured grey or black. Where a pack's materials are not URP-compatible, the orc SHALL use URP materials owned by the project and made from the pack's textures.
+
+#### Scenario: Textured in the Game view
+- **WHEN** an orc prefab is viewed through the gameplay camera
+- **THEN** it shows its textures and no part is magenta or flat grey
+
+#### Scenario: No stray cameras or lights
+- **WHEN** an orc prefab is in the scene in Play mode
+- **THEN** it adds no cameras or lights, and the game view renders through the scene's own camera
+
+### Requirement: Each orc fits the WebGL budget or is flagged
+Each orc SHALL be measured against the per-enemy WebGL budget: at most 15,000 vertices, 10,000 triangles, 2 skinned meshes, 75 bones, and 8 MB of texture memory at the WebGL import settings. An orc over any limit MUST be flagged in the inspection report, with the measured figure and a suggested fix.
+
+#### Scenario: Within budget
+- **WHEN** an orc's measured figures are all within the limits
+- **THEN** the inspection report marks it as within the WebGL budget
+
+#### Scenario: Over budget
+- **WHEN** an orc exceeds a limit, for example 22,000 vertices
+- **THEN** the report marks it "over budget", gives the measured figure and the limit, and suggests a fix such as a lower texture size or a decimated mesh
+
+### Requirement: Each pack is recorded in the asset list
+`docs/assets.md` SHALL have an entry per orc pack giving the pack name and version, the publisher, the Asset Store link, the license, where it lives in the project, and the tool used.
+
+#### Scenario: Entries present
+- **WHEN** `docs/assets.md` is read after this change
+- **THEN** it lists "Orc Assassin" and "Orc Destroyer 2", each with publisher, link, license, path and tool

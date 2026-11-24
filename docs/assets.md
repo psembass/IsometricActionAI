@@ -11,3 +11,9 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 | Sword animations (24 clips incl. `Idle_Sword`, `Sprint`) | `Assets/Art/Animations/retargeted_animations.fbx` | Mesh2Motion animation library, retargeted to the character rig | Mesh2Motion terms **TO CONFIRM** | Mesh2Motion |
 | Body textures `char_albedo`, `char_normal` | `Assets/Art/Textures/Character/SwordCharacter/` | Extracted from the model FBX | Same as the model | Mesh2Motion export |
 | Sword textures `sword_albedo/normal/metallic/roughness` | `Assets/Art/Textures/Props/` | Generating tool **TO CONFIRM** (provided with the model export) | **TO CONFIRM** | **TO CONFIRM** |
+
+## Enemy placeholders (enemy-placeholder-assets)
+| Asset | Path | Source | License | Tool |
+|---|---|---|---|---|
+| Orc Assassin (Asset Store product 117169, listed as "orc assasin"), version **TO CONFIRM** | `Assets/Art/Thirdparty/AssetStore/Orkassasin/` | Publisher Andryuha1981, Asset Store link **TO CONFIRM** | Unity Asset Store EULA (standard terms assumed, store page **TO CONFIRM**) | Unity Asset Store / Package Manager import |
+| Orc Destroyer 2 (Asset Store product 126970), version **TO CONFIRM** | `Assets/Art/Thirdparty/AssetStore/OrkDestroyer2/` | Publisher Andryuha1981, Asset Store link **TO CONFIRM** | Unity Asset Store EULA (standard terms assumed, store page **TO CONFIRM**) | Unity Asset Store / Package Manager import |
