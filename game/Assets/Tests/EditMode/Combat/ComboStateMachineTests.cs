@@ -1,0 +1,577 @@
+using System.Collections.Generic;
+using Game.Combat;
+using NUnit.Framework;
+
+namespace Game.Tests.EditMode.Combat
+{
+    /// <summary>
+    /// EditMode coverage for the player-combat spec delta. Every test drives the machine with explicit
+    /// delta times, using the spec's example timings (see <see cref="TestTimings"/>).
+    /// </summary>
+    public sealed class ComboStateMachineTests
+    {
+        private const float Tolerance = 1e-4f;
+
+        private static readonly ComboState Idle = ComboState.Idle;
+        private static readonly ComboState Attack1 = new ComboState(ComboPhase.Attack, 1);
+        private static readonly ComboState Attack2 = new ComboState(ComboPhase.Attack, 2);
+        private static readonly ComboState Attack3 = new ComboState(ComboPhase.Attack, 3);
+        private static readonly ComboState Recovery1 = new ComboState(ComboPhase.Recovery, 1);
+        private static readonly ComboState Recovery2 = new ComboState(ComboPhase.Recovery, 2);
+        private static readonly ComboState Recovery3 = new ComboState(ComboPhase.Recovery, 3);
+
+        // ---- 2.1 Basic timeline ----
+
+        [Test]
+        public void PressFromIdleStartsAttack1()
+        {
+            var (machine, log) = Create();
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack1, machine.State);
+            Assert.IsTrue(machine.IsBusy);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void SingleAttackPlaysRecoveryThenIdle()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+
+            machine.Tick(0.4f);
+            Assert.AreEqual(Attack1, machine.State);
+
+            machine.Tick(0.02f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.Tick(0.9f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.Tick(0.02f);
+            Assert.AreEqual(Idle, machine.State);
+            Assert.IsFalse(machine.IsBusy);
+            CollectionAssert.AreEqual(new[] { Idle, Attack1, Recovery1 }, log.From);
+            CollectionAssert.AreEqual(new[] { Attack1, Recovery1, Idle }, log.To);
+        }
+
+        [Test]
+        public void RecoveryDurationFromConfig()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.recoveryDuration = 0.5f;
+            var (machine, _) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.Tick(0.49f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.Tick(0.011f);
+            Assert.AreEqual(Idle, machine.State);
+        }
+
+        [Test]
+        public void LargeTickCrossesSeveralBoundaries()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+
+            machine.Tick(0.5f);
+            Assert.AreEqual(Recovery1, machine.State);
+            Assert.AreEqual(0.083f, machine.Elapsed, Tolerance, "overshoot is carried into the recovery");
+
+            machine.Tick(10f);
+            Assert.AreEqual(Idle, machine.State);
+            CollectionAssert.AreEqual(new[] { Attack1, Recovery1, Idle }, log.To);
+        }
+
+        [Test]
+        public void ZeroDeltaDoesNotAdvance()
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+            machine.Tick(0.1f);
+
+            machine.Tick(0f);
+            machine.Tick(-2f);
+
+            Assert.AreEqual(Attack1, machine.State);
+            Assert.AreEqual(0.1f, machine.Elapsed, Tolerance);
+            Assert.AreEqual(0f, machine.LungeDistanceThisTick);
+        }
+
+        // ---- 2.2 Chain windows and the buffer ----
+
+        [Test]
+        public void PressInWindowChainsImmediately()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack2, machine.State);
+            Assert.AreEqual(0f, machine.Elapsed, Tolerance);
+            CollectionAssert.AreEqual(new[] { 1, 2 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void ChainSkipsRecovery()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.6f);
+
+            CollectionAssert.DoesNotContain(log.To, Recovery1);
+            Assert.AreEqual(Recovery2, machine.State);
+        }
+
+        [Test]
+        public void FullChainOnlyPlaysAttack3Recovery()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            Assert.AreEqual(Attack3, machine.State);
+
+            machine.Tick(0.76f);
+
+            Assert.AreEqual(Recovery3, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, log.AttackSteps);
+            CollectionAssert.DoesNotContain(log.To, Recovery1);
+            CollectionAssert.DoesNotContain(log.To, Recovery2);
+        }
+
+        [Test]
+        public void EarlyPressInBufferChainsAtWindowStart()
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+            machine.Tick(0.05f);
+            machine.PressAttack();
+            Assert.AreEqual(Attack1, machine.State, "a buffered press does not chain yet");
+            Assert.IsTrue(machine.HasBufferedPress);
+
+            machine.Tick(0.14f);
+            Assert.AreEqual(Attack1, machine.State, "0.19 s is still before the window");
+
+            machine.Tick(0.03f);
+            Assert.AreEqual(Attack2, machine.State);
+            Assert.AreEqual(0.02f, machine.Elapsed, Tolerance, "Attack2 started at exactly 0.20 s and carried the overshoot");
+            Assert.IsFalse(machine.HasBufferedPress);
+        }
+
+        [Test]
+        public void EarlyPressChainsExactlyOnWindowOpen()
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+            machine.Tick(0.05f);
+            machine.PressAttack();
+
+            machine.Tick(0.15f);
+
+            Assert.AreEqual(Attack2, machine.State);
+        }
+
+        [Test]
+        public void SeveralEarlyPressesChainOnce()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.05f);
+            machine.PressAttack();
+            machine.Tick(0.05f);
+            machine.PressAttack();
+            machine.Tick(0.05f);
+            machine.PressAttack();
+
+            machine.Tick(0.05f);
+            machine.Tick(0.05f);
+
+            Assert.AreEqual(Attack2, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 2 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void PressBeforeBufferIsIgnored()
+        {
+            var (machine, log) = Create(TestTimings.With(buffer: 0.1f));
+            machine.PressAttack();
+            machine.Tick(0.05f);
+
+            machine.PressAttack();
+            Assert.IsFalse(machine.HasBufferedPress);
+
+            machine.Tick(0.4f);
+            Assert.AreEqual(Recovery1, machine.State);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void TooEarlyPressWithNoLaterPressEndsInIdle()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.duration = 0.5f;
+            attack1.chainWindowStart = 0.40f;
+            attack1.chainWindowEnd = 0.5f;
+            var (machine, log) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(0.10f);
+
+            machine.PressAttack();
+            machine.Tick(5f);
+
+            Assert.AreEqual(Idle, machine.State);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void PressAfterWindowClosedIsIgnored()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.chainWindowEnd = 0.30f;
+            var (machine, log) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(0.35f);
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack1, machine.State);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void Attack3IgnoresPresses()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+
+            // 10 x 0.07 s = 0.70 s, so every press lands inside the 0.75 s Attack3.
+            for (int i = 0; i < 10; i++)
+            {
+                machine.Tick(0.07f);
+                machine.PressAttack();
+            }
+
+            Assert.AreEqual(Attack3, machine.State);
+            machine.Tick(0.06f);
+
+            Assert.AreEqual(Recovery3, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, log.AttackSteps);
+            Assert.IsFalse(machine.HasBufferedPress);
+        }
+
+        [Test]
+        public void PressDuringAttack3RecoveryStartsAttack1()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(1.05f);
+            Assert.AreEqual(Recovery3, machine.State);
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack1, machine.State);
+            Assert.AreEqual(0f, machine.Elapsed, Tolerance);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void NextComboStartsFromAttack1()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.60f);
+            Assert.AreEqual(Recovery2, machine.State);
+            machine.Tick(1.0f);
+            Assert.AreEqual(Idle, machine.State);
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack1, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 2, 1 }, log.AttackSteps);
+            CollectionAssert.DoesNotContain(log.To, Recovery1);
+        }
+
+        // ---- 2.3 Recovery buffer and cancel ----
+
+        [Test]
+        public void PressNearRecoveryEndRestartsCombo()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            machine.Tick(0.817f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.PressAttack();
+            Assert.AreEqual(Recovery1, machine.State, "the recovery is never shortened by a press");
+
+            machine.Tick(0.1f);
+
+            Assert.AreEqual(Attack1, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void EarlyPressAfterWindowClosedIsIgnored()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            machine.Tick(0.43f); // 0.847 s into Attack1: the window closed at 0.80 s
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.PressAttack();
+            Assert.IsFalse(machine.HasBufferedPress);
+            machine.Tick(0.9f);
+
+            Assert.AreEqual(Idle, machine.State);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void PressDuringRecoveryInWindowCutsRecovery()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.50f); // 0.083 s into the recovery
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack2, machine.State);
+            Assert.AreEqual(0f, machine.Elapsed, Tolerance);
+            CollectionAssert.AreEqual(new[] { Attack1, Recovery1, Attack2 }, log.To);
+        }
+
+        [Test]
+        public void PressLateInRecoveryWindowStillChains()
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            machine.Tick(0.38f); // 0.797 s into Attack1, 0.003 s before the window closes
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack2, machine.State);
+        }
+
+        [Test]
+        public void PressBeforeWindowOpensInRecoveryIsBuffered()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.chainWindowStart = 0.60f; // opens 0.183 s into the recovery
+            var (machine, log) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(0.45f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.PressAttack();
+            Assert.IsTrue(machine.HasBufferedPress);
+            Assert.AreEqual(Recovery1, machine.State, "the press waits for the window");
+
+            machine.Tick(0.17f);
+
+            Assert.AreEqual(Attack2, machine.State);
+            Assert.AreEqual(0.02f, machine.Elapsed, Tolerance, "Attack2 started at exactly 0.60 s");
+            CollectionAssert.AreEqual(new[] { 1, 2 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void PressTooEarlyInRecoveryBeforeWindowIsIgnored()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.chainWindowStart = 0.80f;
+            attack1.chainWindowEnd = 1.0f;
+            var (machine, log) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(0.45f); // 0.35 s before the window opens, and the buffer is 0.25 s
+
+            machine.PressAttack();
+
+            Assert.IsFalse(machine.HasBufferedPress);
+            machine.Tick(2f);
+            Assert.AreEqual(Idle, machine.State);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void CancelDuringAttackGoesIdleAndResets()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.1f);
+            Assert.AreEqual(Attack2, machine.State);
+
+            machine.Cancel();
+
+            Assert.AreEqual(Idle, machine.State);
+            Assert.IsFalse(machine.IsBusy);
+
+            machine.PressAttack();
+            Assert.AreEqual(Attack1, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 2, 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void CancelDuringRecoveryGoesIdle()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            machine.Tick(0.45f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.Cancel();
+            Assert.AreEqual(Idle, machine.State);
+
+            int changesAfterCancel = log.To.Count;
+            machine.Tick(2f);
+            Assert.AreEqual(changesAfterCancel, log.To.Count, "the rest of the recovery does not play");
+        }
+
+        [Test]
+        public void CancelClearsBufferedPress()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            machine.Tick(0.817f);
+            machine.PressAttack();
+            Assert.IsTrue(machine.HasBufferedPress);
+
+            machine.Cancel();
+            machine.Tick(1f);
+
+            Assert.IsFalse(machine.HasBufferedPress);
+            Assert.AreEqual(Idle, machine.State);
+            CollectionAssert.AreEqual(new[] { 1 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void CancelWhileIdleDoesNothing()
+        {
+            var (machine, log) = Create();
+
+            machine.Cancel();
+
+            Assert.AreEqual(Idle, machine.State);
+            Assert.AreEqual(0, log.To.Count, "no state change is raised");
+        }
+
+        // ---- 2.4 Lunge ----
+
+        [TestCase(1f / 60f, 90)]
+        [TestCase(1f / 30f, 45)]
+        [TestCase(0.25f, 4)]
+        public void LungeTotalsConfiguredDistance(float tickSeconds, int ticks)
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+
+            float total = 0f;
+            for (int i = 0; i < ticks; i++)
+            {
+                machine.Tick(tickSeconds);
+                total += machine.LungeDistanceThisTick;
+            }
+
+            Assert.AreEqual(0.3f, total, 1e-5f);
+        }
+
+        [Test]
+        public void ZeroLungeMovesNothing()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.lungeDistance = 0f;
+            attack1.lungeDuration = 0f;
+            var (machine, _) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+
+            float total = 0f;
+            for (int i = 0; i < 30; i++)
+            {
+                machine.Tick(1f / 60f);
+                total += machine.LungeDistanceThisTick;
+            }
+
+            Assert.AreEqual(0f, total);
+        }
+
+        [Test]
+        public void RecoveryHasNoLunge()
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+            machine.Tick(0.417f);
+            Assert.AreEqual(Recovery1, machine.State);
+
+            machine.Tick(0.3f);
+
+            Assert.AreEqual(0f, machine.LungeDistanceThisTick);
+        }
+
+        [Test]
+        public void ChainedAttacksEachLungeTheirOwnDistance()
+        {
+            var (machine, _) = Create();
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+
+            // One large tick spans the rest of Attack2's lunge, so the total is exact.
+            machine.Tick(0.2f);
+
+            Assert.AreEqual(0.3f, machine.LungeDistanceThisTick, 1e-5f);
+        }
+
+        // ---- helpers ----
+
+        private static (ComboStateMachine machine, EventLog log) Create(ComboTimings timings = null)
+        {
+            var machine = new ComboStateMachine(timings ?? TestTimings.Default());
+            return (machine, new EventLog(machine));
+        }
+
+        private sealed class EventLog
+        {
+            public readonly List<ComboState> From = new List<ComboState>();
+            public readonly List<ComboState> To = new List<ComboState>();
+            public readonly List<int> AttackSteps = new List<int>();
+
+            public EventLog(ComboStateMachine machine)
+            {
+                machine.StateChanged += (from, to) =>
+                {
+                    From.Add(from);
+                    To.Add(to);
+                };
+                machine.AttackStarted += AttackSteps.Add;
+            }
+        }
+    }
+}

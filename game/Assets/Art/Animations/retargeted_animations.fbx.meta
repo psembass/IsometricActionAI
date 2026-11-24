@@ -499,7 +499,7 @@ ModelImporter:
       takeName: Sword_Regular_A
       internalID: -6525847965483623856
       firstFrame: 0
-      lastFrame: 10
+      lastFrame: 9
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -557,7 +557,7 @@ ModelImporter:
       takeName: Sword_Regular_B
       internalID: -8608144336197457821
       firstFrame: 0
-      lastFrame: 13
+      lastFrame: 11
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

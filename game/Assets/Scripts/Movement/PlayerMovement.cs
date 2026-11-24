@@ -1,3 +1,4 @@
+using Game.Combat;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -33,6 +34,10 @@ namespace Game.Movement
         [SerializeField] private float gravity = -25f;
         [SerializeField] private float groundedVerticalSpeed = -2f;
 
+        [Header("Combat")]
+        [Tooltip("Optional. While its combo is active, move input is ignored and the attack lunge moves the player. Found on this object when empty.")]
+        [SerializeField] private PlayerCombat combat;
+
         private CharacterController _controller;
         private InputAction _moveAction;
         private MovementSolver _solver;
@@ -43,33 +48,65 @@ namespace Game.Movement
             _controller = GetComponent<CharacterController>();
             _solver = new MovementSolver(transform.eulerAngles.y);
             _moveAction = ResolveMoveAction();
+            if (combat == null)
+            {
+                combat = GetComponent<PlayerCombat>();
+            }
         }
 
         private void OnEnable()
         {
             _moveAction?.actionMap?.Enable();
+            if (combat != null)
+            {
+                combat.AttackStarted += OnAttackStarted;
+            }
         }
 
         private void OnDisable()
         {
+            if (combat != null)
+            {
+                combat.AttackStarted -= OnAttackStarted;
+            }
+
             _moveAction?.actionMap?.Disable();
         }
 
+        // Relies on PlayerCombat running first (execution order -50) so its state is this frame's.
         private void Update()
         {
             Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             float deltaTime = Time.deltaTime;
+            bool attacking = combat != null && combat.IsBusy;
 
-            var settings = new MovementSettings(maxSpeed, turnDegreesPerSecond);
-            MovementState state = _solver.Step(input, ResolveCameraYaw(), deltaTime, settings);
+            Vector3 displacement = Vector3.zero;
+            if (!attacking)
+            {
+                var settings = new MovementSettings(maxSpeed, turnDegreesPerSecond);
+                MovementState state = _solver.Step(input, ResolveCameraYaw(), deltaTime, settings);
+                displacement = state.Velocity * deltaTime;
+                transform.rotation = Quaternion.Euler(0f, state.YawDegrees, 0f);
+            }
+
+            // The lunge is applied even on the frame an attack ends, so its distance is never lost.
+            if (combat != null)
+            {
+                displacement += transform.forward * combat.LungeDistanceThisTick;
+            }
 
             ApplyGravity(deltaTime);
 
-            Vector3 displacement = state.Velocity * deltaTime;
             displacement.y = _verticalVelocity * deltaTime;
             _controller.Move(displacement);
+        }
 
-            transform.rotation = Quaternion.Euler(0f, state.YawDegrees, 0f);
+        /// <summary>Snaps facing to the held move direction once, as each attack starts.</summary>
+        private void OnAttackStarted(int step)
+        {
+            Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+            _solver.SnapFacing(input, ResolveCameraYaw());
+            transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
         }
 
         private void ApplyGravity(float deltaTime)

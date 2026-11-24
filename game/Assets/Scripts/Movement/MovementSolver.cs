@@ -55,6 +55,22 @@ namespace Game.Movement
             return new MovementState(velocity, _yawDegrees);
         }
 
+        /// <summary>
+        /// Sets the facing instantly to the camera-relative direction of <paramref name="input"/>, for
+        /// the start of an attack. With no input (at or below <see cref="InputEpsilon"/>) the facing is
+        /// kept. The next <see cref="Step"/> turns from the snapped yaw.
+        /// </summary>
+        public void SnapFacing(Vector2 input, float cameraYawDegrees)
+        {
+            if (input.magnitude <= InputEpsilon)
+            {
+                return;
+            }
+
+            Vector3 direction = RotateByYaw(new Vector3(input.x, 0f, input.y), cameraYawDegrees);
+            _yawDegrees = NormalizeYaw(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
+        }
+
         private static Vector3 RotateByYaw(Vector3 direction, float yawDegrees)
         {
             return yawDegrees == 0f ? direction : Quaternion.AngleAxis(yawDegrees, Vector3.up) * direction;

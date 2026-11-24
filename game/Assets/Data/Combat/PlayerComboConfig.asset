@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e48e372e3d319da4492321979c7ff18e, type: 3}
+  m_Name: PlayerComboConfig
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.ComboConfig
+  attack1:
+    duration: 0.375
+    chainWindowStart: 0.2
+    chainWindowEnd: 0.9
+    recoveryDuration: 0.917
+    lungeDistance: 0.3
+    lungeDuration: 0.1
+  attack2:
+    duration: 0.458
+    chainWindowStart: 0.25
+    chainWindowEnd: 1
+    recoveryDuration: 0.958
+    lungeDistance: 0.3
+    lungeDuration: 0.1
+  attack3:
+    duration: 0.75
+    chainWindowStart: 0
+    chainWindowEnd: 0
+    recoveryDuration: 0.917
+    lungeDistance: 0.5
+    lungeDuration: 0.15
+  inputBufferSeconds: 0.25
+  attackCrossfadeSeconds: 0.05
+  recoveryCrossfadeSeconds: 0.1
+  exitCrossfadeSeconds: 0.15

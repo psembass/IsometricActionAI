@@ -189,6 +189,43 @@ namespace Game.Tests.EditMode.Movement
             Assert.AreEqual(10f, new MovementSolver(370f).YawDegrees, Tolerance);
         }
 
+        [Test]
+        public void SnapFacingSetsCameraRelativeYaw()
+        {
+            var solver = new MovementSolver();
+
+            solver.SnapFacing(new Vector2(1f, 0f), 0f);
+            Assert.AreEqual(90f, solver.YawDegrees, Tolerance, "right input faces +X at camera yaw 0");
+
+            solver.SnapFacing(new Vector2(0f, 1f), 90f);
+            Assert.AreEqual(90f, solver.YawDegrees, Tolerance, "forward input follows the camera yaw");
+
+            solver.SnapFacing(new Vector2(0f, -1f), 0f);
+            Assert.AreEqual(180f, Mathf.Abs(solver.YawDegrees), Tolerance, "back input faces -Z at once");
+        }
+
+        [Test]
+        public void SnapFacingWithZeroInputKeepsYaw()
+        {
+            var solver = new MovementSolver(40f);
+
+            solver.SnapFacing(Vector2.zero, 90f);
+
+            Assert.AreEqual(40f, solver.YawDegrees, Tolerance);
+        }
+
+        [Test]
+        public void StepAfterSnapTurnsFromSnappedYaw()
+        {
+            var solver = new MovementSolver();
+            solver.SnapFacing(new Vector2(1f, 0f), 0f);
+
+            // Turning back toward +Z moves at most 30 degrees in one 1/60 s step, from 90 not from 0.
+            Step(solver, new Vector2(0f, 1f));
+
+            Assert.AreEqual(60f, solver.YawDegrees, 0.5f);
+        }
+
         private static Vector3 Step(MovementSolver solver, Vector2 input, float cameraYawDegrees = 0f)
         {
             return solver.Step(input, cameraYawDegrees, StepSeconds, Settings).Velocity;
