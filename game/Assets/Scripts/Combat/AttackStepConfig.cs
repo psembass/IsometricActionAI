@@ -29,6 +29,9 @@ namespace Game.Combat
         [Tooltip("Seconds, from the start of the attack, over which the lunge is spread. Must not exceed the duration.")]
         public float lungeDuration;
 
+        [Tooltip("When this attack's hit window opens and closes, its damage and its hitbox.")]
+        public AttackHitConfig hit;
+
         public AttackStepConfig(
             float duration,
             float chainWindowStart,
@@ -36,6 +39,18 @@ namespace Game.Combat
             float recoveryDuration,
             float lungeDistance,
             float lungeDuration)
+            : this(duration, chainWindowStart, chainWindowEnd, recoveryDuration, lungeDistance, lungeDuration, default)
+        {
+        }
+
+        public AttackStepConfig(
+            float duration,
+            float chainWindowStart,
+            float chainWindowEnd,
+            float recoveryDuration,
+            float lungeDistance,
+            float lungeDuration,
+            AttackHitConfig hit)
         {
             this.duration = duration;
             this.chainWindowStart = chainWindowStart;
@@ -43,6 +58,43 @@ namespace Game.Combat
             this.recoveryDuration = recoveryDuration;
             this.lungeDistance = lungeDistance;
             this.lungeDuration = lungeDuration;
+            this.hit = hit;
         }
+    }
+
+    /// <summary>
+    /// Hit values of one attack. Times are seconds from the start of the attack. A window whose start
+    /// equals its end is empty: the attack never hits. The hitbox is in the attacker's local space
+    /// (x right, y up, z forward) and <see cref="hitboxSize"/> is the full size.
+    /// </summary>
+    [Serializable]
+    public struct AttackHitConfig
+    {
+        [Tooltip("Seconds after the attack starts at which its hit window opens.")]
+        public float hitWindowStart;
+
+        [Tooltip("Seconds after the attack starts at which its hit window closes. Must not exceed the attack's duration. Equal to the start means the attack never hits.")]
+        public float hitWindowEnd;
+
+        [Tooltip("Damage dealt to each target once per swing. At least 1 when the hit window is not empty.")]
+        public int damage;
+
+        [Tooltip("Center of the hitbox in the attacker's local space: x right, y up, z forward.")]
+        public Vector3 hitboxCenter;
+
+        [Tooltip("Full size of the hitbox in meters. Must be greater than zero on every axis when the hit window is not empty.")]
+        public Vector3 hitboxSize;
+
+        public AttackHitConfig(float hitWindowStart, float hitWindowEnd, int damage, Vector3 hitboxCenter, Vector3 hitboxSize)
+        {
+            this.hitWindowStart = hitWindowStart;
+            this.hitWindowEnd = hitWindowEnd;
+            this.damage = damage;
+            this.hitboxCenter = hitboxCenter;
+            this.hitboxSize = hitboxSize;
+        }
+
+        /// <summary>True when the window has a length, so the attack can hit.</summary>
+        public bool HasWindow => hitWindowEnd > hitWindowStart;
     }
 }

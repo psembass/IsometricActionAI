@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Game.Combat
 {
@@ -121,6 +122,48 @@ namespace Game.Combat
             if (config.lungeDistance > 0f && config.lungeDuration <= 0f)
             {
                 return $"{name} lunge duration must be greater than zero when the lunge distance is set (was {config.lungeDuration}).";
+            }
+
+            return ValidateHit(name, config);
+        }
+
+        private static string ValidateHit(string name, AttackStepConfig config)
+        {
+            AttackHitConfig hit = config.hit;
+            string prefix = $"{name.ToLowerInvariant()}.hit";
+
+            if (!(hit.hitWindowStart >= 0f))
+            {
+                return $"{prefix}.hitWindowStart must not be negative (was {hit.hitWindowStart}).";
+            }
+
+            if (!(hit.hitWindowStart <= hit.hitWindowEnd))
+            {
+                return $"{prefix}.hitWindowStart ({hit.hitWindowStart}) must not be after {prefix}.hitWindowEnd ({hit.hitWindowEnd}).";
+            }
+
+            if (!(hit.hitWindowEnd <= config.duration))
+            {
+                return $"{prefix}.hitWindowEnd ({hit.hitWindowEnd}) must not be after the {name} duration ({config.duration}).";
+            }
+
+            if (hit.damage < 0)
+            {
+                return $"{prefix}.damage must not be negative (was {hit.damage}).";
+            }
+
+            if (hit.HasWindow)
+            {
+                if (hit.damage < 1)
+                {
+                    return $"{prefix}.damage must be at least 1 when the hit window is not empty (was {hit.damage}).";
+                }
+
+                Vector3 size = hit.hitboxSize;
+                if (!(size.x > 0f && size.y > 0f && size.z > 0f))
+                {
+                    return $"{prefix}.hitboxSize must be greater than zero on every axis when the hit window is not empty (was {size}).";
+                }
             }
 
             return null;

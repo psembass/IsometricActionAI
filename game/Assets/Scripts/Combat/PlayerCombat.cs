@@ -32,6 +32,9 @@ namespace Game.Combat
         /// <summary>Raised when an attack starts, with its number (1 to 3).</summary>
         public event Action<int> AttackStarted;
 
+        /// <summary>The assigned combo config, or null. Used by editor Gizmos before Play mode.</summary>
+        public ComboConfig Config => config;
+
         /// <summary>The validated timings in use, or null when the component is disabled by a bad config.</summary>
         public ComboTimings Timings { get; private set; }
 
@@ -42,6 +45,18 @@ namespace Game.Combat
 
         /// <summary>Meters to move along the facing this frame.</summary>
         public float LungeDistanceThisTick => _machine?.LungeDistanceThisTick ?? 0f;
+
+        /// <summary>The attack whose hit window was open this frame (1 to 3), or 0. See <see cref="ComboStateMachine.HitStepThisTick"/>.</summary>
+        public int HitStepThisTick => _machine?.HitStepThisTick ?? 0;
+
+        /// <summary>The swing that <see cref="HitStepThisTick"/> belongs to.</summary>
+        public int HitSwingIdThisTick => _machine?.HitSwingIdThisTick ?? 0;
+
+        /// <summary>True while an attack's hit window is open.</summary>
+        public bool IsHitWindowOpen => _machine != null && _machine.IsHitWindowOpen;
+
+        /// <summary>Incremented on every attack start.</summary>
+        public int SwingId => _machine?.SwingId ?? 0;
 
         private void Awake()
         {

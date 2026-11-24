@@ -1,5 +1,6 @@
 using Game.Combat;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Game.Tests.EditMode.Combat
 {
@@ -139,6 +140,106 @@ namespace Game.Tests.EditMode.Combat
             attack3.chainWindowEnd = -1f;
 
             Assert.IsNull(TestTimings.With(attack3: attack3).Validate());
+        }
+
+        // ---- hit values ----
+
+        private static AttackStepConfig WithHit(AttackStepConfig step, AttackHitConfig hit)
+        {
+            step.hit = hit;
+            return step;
+        }
+
+        private static AttackHitConfig ValidHit()
+        {
+            return new AttackHitConfig(0.10f, 0.20f, 10, new Vector3(0f, 1f, 1f), new Vector3(1.6f, 1.2f, 1.4f));
+        }
+
+        [Test]
+        public void ValidHitIsAccepted()
+        {
+            Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, ValidHit())).Validate());
+        }
+
+        [Test]
+        public void NegativeHitWindowStartIsRejected()
+        {
+            var hit = ValidHit();
+            hit.hitWindowStart = -0.1f;
+
+            string error = TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate();
+
+            StringAssert.Contains("attack1.hit.hitWindowStart", error);
+        }
+
+        [Test]
+        public void HitWindowStartAfterEndIsRejected()
+        {
+            var hit = ValidHit();
+            hit.hitWindowStart = 0.3f;
+
+            string error = TestTimings.With(attack2: WithHit(TestTimings.Attack2, hit)).Validate();
+
+            StringAssert.Contains("attack2.hit.hitWindowStart", error);
+        }
+
+        [Test]
+        public void HitWindowEndPastAttackDurationIsRejected()
+        {
+            var hit = ValidHit();
+            hit.hitWindowEnd = 0.5f; // Attack1 lasts 0.417
+
+            string error = TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate();
+
+            StringAssert.Contains("attack1.hit.hitWindowEnd", error);
+        }
+
+        [Test]
+        public void HitWindowEndingExactlyAtDurationIsValid()
+        {
+            var hit = ValidHit();
+            hit.hitWindowEnd = TestTimings.Attack1.duration;
+
+            Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate());
+        }
+
+        [Test]
+        public void ActiveHitWithZeroDamageIsRejected()
+        {
+            var hit = new AttackHitConfig(0.12f, 0.25f, 0, new Vector3(0f, 1f, 1f), Vector3.one);
+
+            string error = TestTimings.With(attack2: WithHit(TestTimings.Attack2, hit)).Validate();
+
+            StringAssert.Contains("attack2.hit.damage", error);
+        }
+
+        [Test]
+        public void ActiveHitWithFlatHitboxIsRejected()
+        {
+            var hit = ValidHit();
+            hit.hitboxSize = new Vector3(1f, 0f, 1f);
+
+            string error = TestTimings.With(attack3: WithHit(TestTimings.Attack3, hit)).Validate();
+
+            StringAssert.Contains("attack3.hit.hitboxSize", error);
+        }
+
+        [Test]
+        public void NegativeDamageIsRejectedEvenWithEmptyWindow()
+        {
+            var hit = new AttackHitConfig(0.1f, 0.1f, -5, Vector3.zero, Vector3.zero);
+
+            string error = TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate();
+
+            StringAssert.Contains("attack1.hit.damage", error);
+        }
+
+        [Test]
+        public void EmptyHitWindowWithZeroDamageIsValid()
+        {
+            var hit = new AttackHitConfig(0.10f, 0.10f, 0, Vector3.zero, Vector3.zero);
+
+            Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate());
         }
 
         [Test]

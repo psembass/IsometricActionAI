@@ -628,6 +628,7 @@ GameObject:
   - component: {fileID: 2000043778}
   - component: {fileID: 2000043784}
   - component: {fileID: 2000043785}
+  - component: {fileID: 2000043786}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -725,6 +726,82 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerCombat
   config: {fileID: 11400000, guid: dd9f14c53362b134282772987ce6a1ee, type: 2}
   inputActions: {fileID: 0}
+--- !u!114 &2000043786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000043777}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81feb9d0a35efb9449d96a71f2321bc3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerHitDetector
+  combat: {fileID: 0}
+  team: 1
+  self: {fileID: 0}
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  maxColliders: 16
+--- !u!1001 &8110940400708453685
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1765059497435788751, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_Name
+      value: TrainingDummy
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -733,3 +810,4 @@ SceneRoots:
   - {fileID: 742638415}
   - {fileID: 2000043783}
   - {fileID: 591827583}
+  - {fileID: 8110940400708453685}

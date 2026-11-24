@@ -47,10 +47,19 @@ namespace Game.Combat
         // is only a guard against a corrupted configuration looping forever.
         private const int MaxTransitionsPerTick = 64;
 
+        private enum BoundaryKind
+        {
+            StateEnd,
+            Chain,
+            HitOpen,
+            HitClose,
+        }
+
         private readonly ComboTimings _timings;
         private ComboState _state = ComboState.Idle;
         private float _elapsed;
         private bool _bufferedPress;
+        private bool _hitOpen;
 
         public ComboStateMachine(ComboTimings timings)
         {
@@ -63,7 +72,32 @@ namespace Game.Combat
         /// <summary>Raised when an attack starts, with its number (1 to 3). Raised after <see cref="StateChanged"/>.</summary>
         public event Action<int> AttackStarted;
 
+        /// <summary>Raised when an attack's hit window opens, with the attack number (1 to 3).</summary>
+        public event Action<int> HitWindowOpened;
+
+        /// <summary>
+        /// Raised when an attack's hit window closes, with the attack number. Also raised when a chain
+        /// or <see cref="Cancel"/> ends the attack while its window is open.
+        /// </summary>
+        public event Action<int> HitWindowClosed;
+
         public ComboState State => _state;
+
+        /// <summary>
+        /// The attack whose hit window was open at any moment since the start of the last
+        /// <see cref="Tick"/>, including one opened by a <see cref="PressAttack"/> after it, or 0.
+        /// If two windows were active, this holds the later one.
+        /// </summary>
+        public int HitStepThisTick { get; private set; }
+
+        /// <summary>The swing that <see cref="HitStepThisTick"/> belongs to. Only meaningful when that is not 0.</summary>
+        public int HitSwingIdThisTick { get; private set; }
+
+        /// <summary>True while an attack's hit window is open.</summary>
+        public bool IsHitWindowOpen => _hitOpen;
+
+        /// <summary>Incremented on every attack start, so a restarted Attack1 is a new swing.</summary>
+        public int SwingId { get; private set; }
 
         /// <summary>Seconds spent in the current state.</summary>
         public float Elapsed => _elapsed;
@@ -81,15 +115,21 @@ namespace Game.Combat
         public void Tick(float deltaTime)
         {
             LungeDistanceThisTick = 0f;
+            HitStepThisTick = 0;
             if (!(deltaTime > 0f))
             {
                 return;
             }
 
+            if (_hitOpen)
+            {
+                MarkHitStep();
+            }
+
             float remaining = deltaTime;
             for (int guard = 0; guard < MaxTransitionsPerTick && remaining > 0f && _state.Phase != ComboPhase.Idle; guard++)
             {
-                float boundary = NextBoundary(out bool isChain);
+                float boundary = NextBoundary(out BoundaryKind kind);
                 float toBoundary = boundary - _elapsed;
                 bool crossesBoundary = remaining + BoundaryEpsilon >= toBoundary;
                 float consumed = crossesBoundary ? Math.Max(toBoundary, 0f) : remaining;
@@ -106,7 +146,7 @@ namespace Game.Combat
                 }
 
                 remaining -= consumed;
-                CrossBoundary(isChain);
+                CrossBoundary(kind, boundary);
             }
         }
 
@@ -200,11 +240,12 @@ namespace Game.Combat
             }
         }
 
-        /// <summary>Time in the current state of its next boundary, and whether crossing it chains to the next attack.</summary>
-        private float NextBoundary(out bool isChain)
+        /// <summary>Time in the current state of its next boundary, and what crossing it does.</summary>
+        private float NextBoundary(out BoundaryKind kind)
         {
             AttackStepConfig config = _timings.GetStep(_state.Step);
-            isChain = false;
+            float best = _state.Phase == ComboPhase.Recovery ? config.recoveryDuration : config.duration;
+            kind = BoundaryKind.StateEnd;
 
             // A press stored before the window only ever exists while the timeline is before the
             // window start. The start can fall inside the attack or, if later, inside its recovery.
@@ -212,20 +253,52 @@ namespace Game.Combat
             {
                 float offset = _state.Phase == ComboPhase.Recovery ? config.duration : 0f;
                 float untilWindow = config.chainWindowStart - offset;
-                float stateEnd = _state.Phase == ComboPhase.Recovery ? config.recoveryDuration : config.duration;
-                if (_elapsed < untilWindow && untilWindow <= stateEnd)
+                if (_elapsed < untilWindow && untilWindow <= best)
                 {
-                    isChain = true;
-                    return untilWindow;
+                    kind = BoundaryKind.Chain;
+                    best = untilWindow;
                 }
             }
 
-            return _state.Phase == ComboPhase.Recovery ? config.recoveryDuration : config.duration;
+            // Hit window edges win ties, so a window ending exactly at a chain or at the attack's end
+            // closes first. Only attacks have a window; recoveries never do.
+            if (_state.Phase == ComboPhase.Attack && config.hit.HasWindow)
+            {
+                if (_hitOpen)
+                {
+                    if (config.hit.hitWindowEnd <= best)
+                    {
+                        kind = BoundaryKind.HitClose;
+                        best = config.hit.hitWindowEnd;
+                    }
+                }
+                else if (_elapsed < config.hit.hitWindowStart && config.hit.hitWindowStart <= best)
+                {
+                    kind = BoundaryKind.HitOpen;
+                    best = config.hit.hitWindowStart;
+                }
+            }
+
+            return best;
         }
 
-        private void CrossBoundary(bool isChain)
+        private void CrossBoundary(BoundaryKind kind, float boundary)
         {
-            if (isChain)
+            if (kind == BoundaryKind.HitOpen)
+            {
+                _elapsed = boundary;
+                OpenHitWindow();
+                return;
+            }
+
+            if (kind == BoundaryKind.HitClose)
+            {
+                _elapsed = boundary;
+                CloseHitWindow();
+                return;
+            }
+
+            if (kind == BoundaryKind.Chain)
             {
                 EnterAttack(_state.Step + 1);
                 return;
@@ -251,12 +324,46 @@ namespace Game.Combat
         private void EnterAttack(int step)
         {
             _bufferedPress = false;
+            SwingId++;
             SetState(new ComboState(ComboPhase.Attack, step));
+
+            // A window that starts at 0 is open from the first moment, including for a press after Tick.
+            AttackHitConfig hit = _timings.GetStep(step).hit;
+            if (hit.HasWindow && hit.hitWindowStart <= 0f)
+            {
+                OpenHitWindow();
+            }
+
             AttackStarted?.Invoke(step);
+        }
+
+        private void OpenHitWindow()
+        {
+            _hitOpen = true;
+            MarkHitStep();
+            HitWindowOpened?.Invoke(_state.Step);
+        }
+
+        private void CloseHitWindow()
+        {
+            _hitOpen = false;
+            HitWindowClosed?.Invoke(_state.Step);
+        }
+
+        private void MarkHitStep()
+        {
+            HitStepThisTick = _state.Step;
+            HitSwingIdThisTick = SwingId;
         }
 
         private void SetState(ComboState next)
         {
+            // Leaving an attack early (chain or cancel) closes its window before the state changes.
+            if (_hitOpen)
+            {
+                CloseHitWindow();
+            }
+
             ComboState previous = _state;
             _state = next;
             _elapsed = 0f;

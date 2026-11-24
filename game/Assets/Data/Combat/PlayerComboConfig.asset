@@ -19,6 +19,12 @@ MonoBehaviour:
     recoveryDuration: 0.917
     lungeDistance: 0.3
     lungeDuration: 0.1
+    hit:
+      hitWindowStart: 0.1
+      hitWindowEnd: 0.2
+      damage: 10
+      hitboxCenter: {x: 0, y: 1, z: 1}
+      hitboxSize: {x: 1.6, y: 1.2, z: 1.4}
   attack2:
     duration: 0.458
     chainWindowStart: 0.25
@@ -26,6 +32,12 @@ MonoBehaviour:
     recoveryDuration: 0.958
     lungeDistance: 0.3
     lungeDuration: 0.1
+    hit:
+      hitWindowStart: 0.12
+      hitWindowEnd: 0.25
+      damage: 10
+      hitboxCenter: {x: 0, y: 1, z: 1}
+      hitboxSize: {x: 1.6, y: 1.2, z: 1.4}
   attack3:
     duration: 0.75
     chainWindowStart: 0
@@ -33,6 +45,12 @@ MonoBehaviour:
     recoveryDuration: 0.917
     lungeDistance: 0.5
     lungeDuration: 0.15
+    hit:
+      hitWindowStart: 0.25
+      hitWindowEnd: 0.45
+      damage: 25
+      hitboxCenter: {x: 0, y: 1, z: 1.2}
+      hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
   inputBufferSeconds: 0.25
   attackCrossfadeSeconds: 0.05
   recoveryCrossfadeSeconds: 0.1

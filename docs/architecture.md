@@ -112,7 +112,25 @@ Purpose: one hit-point model shared by the player, enemies and training dummies.
 | `HealthConfig` | **Config.** Max HP as a `ScriptableObject`. |
 | `HealthComponent` | **Adapter.** Builds `Health` from the config, re-raises its events as C# events and as Inspector-wired `UnityEvent`s, and offers editor-only debug context menu items. |
 
-Status: the health model is built and tested. Nothing deals damage yet; hitboxes arrive with the next combat work (see section 8).
+Status: the health model is built and tested. The player's attacks now deal damage through hit detection (4.4).
+
+### 4.4 Hit detection (`Game.Combat`)
+
+Purpose: connect an attack's swing to the health of whatever it hits.
+
+The hit window is part of the combo timeline: each attack in `ComboConfig` has a hit window (start and end in seconds), a damage value and a hitbox (center and size in the attacker's local space). `ComboStateMachine` opens and closes the window as extra boundaries, so it is exact at any frame rate, follows pause, and is cut at once by a chain or a cancel. It exposes `HitStepThisTick`, `HitSwingIdThisTick`, `IsHitWindowOpen`, `SwingId` and `HitWindowOpened`/`HitWindowClosed`.
+
+| Script | Role |
+|---|---|
+| `TeamRules` | **Logic.** `CanHit(attacker, target)`: a Neutral attacker hits everyone, any other attacker hits every team but its own. |
+| `SwingHitTracker` | **Logic.** Remembers which `Health` the current swing has hit, cleared when the swing id changes, so each target is hit once per swing. |
+| `HitResolver` | **Logic.** From the candidates in a hitbox, picks the targets to damage: drops null health, the attacker itself, forbidden teams and already-hit targets. |
+| `HurtboxRegistry` | Static collider-to-`Hurtbox` map, so an overlap result is resolved by a dictionary lookup, not `GetComponent`. Cleared on every Play start. |
+| `Hurtbox` | **Adapter.** Makes an object hittable: links its colliders to a `HealthComponent` and a team. Logs an error and disables itself without health. |
+| `PlayerHitDetector` | **Adapter.** In `LateUpdate`, if a hit window was open this frame, runs one non-allocating `Physics.OverlapBoxNonAlloc` with that attack's box, resolves targets and applies `DamageInfo(damage, player, team)`. Editor-only Gizmos draw the three boxes when selected, and the active box filled in Play mode. |
+| `TrainingDummy` | A static capsule on the Enemy team with 500 HP (`DummyHealthConfig`) that logs each hit. Prefab: `Assets/Prefabs/TrainingDummy.prefab`. |
+
+Limits: one box sampled once per frame (not swept), no hits during recoveries, and the overlap mask is Everything until a hurtbox layer is added.
 
 ## 5. How the pieces talk to each other
 
@@ -135,14 +153,16 @@ Two assembly definitions keep tests separate from shipped code:
 - `Game.Runtime` (`Assets/Scripts/`): all gameplay code, references the Input System.
 - `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): Editor-only, references `Game.Runtime` and the Unity test runners.
 
-The suite has **92 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
+The suite has **132 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
 
 | Test file | Covers |
 |---|---|
 | `MovementSolverTests` | Speed cap, diagonals, stop on release, turn rate, facing snap |
 | `ComboStateMachineTests` | Chaining, windows, input buffer, recovery cuts, cancel, lunge |
-| `ComboTimingsTests` | Every invalid-configuration rule |
-| `ComboConfigTests` | The default `ScriptableObject` values convert to valid timings |
+| `ComboStateMachineHitTests` | Hit window timing, long ticks, pause, cancel, chain cuts, swing ids |
+| `HitRulesTests` | Team rules, once-per-swing tracking, hit resolving |
+| `ComboTimingsTests` | Every invalid-configuration rule, including the hit rules |
+| `ComboConfigTests` | The default `ScriptableObject` values convert to valid timings and carry the hit defaults |
 | `HealthTests` | One test per scenario in the health spec |
 
 The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked by hand in Play mode, with steps recorded for each change.
@@ -168,6 +188,6 @@ game/Assets/
   Prefabs/ Audio/ UI/ Scenes/ Settings/
 ```
 
-Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, and the health model.
+Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, and hit detection with a training dummy.
 
-Planned in the scope (not implemented): hitboxes, knockback and hit-stop, a heavy attack, dodge with an invulnerability window, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.
+Planned in the scope (not implemented): knockback and hit-stop, a heavy attack, dodge with an invulnerability window, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.

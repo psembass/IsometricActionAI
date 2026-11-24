@@ -310,3 +310,63 @@
 - `Sword_Regular_C` was never checked for a loop-closing last frame like A and B had.
 - The spec's example timings (0.417 s, 0.542 s) differ from the tuned defaults in `PlayerComboConfig.asset` (0.375 s, 0.458 s, windows to 0.90 s and 1.00 s). They are only examples in the spec.
 - Nothing is committed yet.
+
+## 2026-11-24: architecture overview written
+
+**What I did**
+- Read every script under `game/Assets/Scripts`, the design doc, scope and this log, then wrote `docs/architecture.md`: overview, a Mermaid layer diagram, the logic/adapter/config pattern, a per-module tour (Movement, Combat, Health), frame order and events, testing, process, and a repo map with what is not built yet.
+- No code, scenes or specs were changed.
+
+**What had to be corrected**
+- Nothing corrected by you yet.
+
+**Unsure about**
+- The 92 test count is the last figure recorded in this log; I did not re-run the suite for this task.
+- I did not inspect the scene, so the doc does not say which components are on the Player beyond what the scripts require, and says nothing about the camera setup or whether `HealthComponent` is attached to anything.
+- The doc must be updated when new systems (dodge, enemies, waves) land.
+
+## 2026-11-24: hit-detection proposed
+
+**What I did**
+- Read the archived `health-system` and `player-attack-combo` changes, the main `health` and `player-combat` specs, and the combat scripts and `PlayerComboConfig.asset`. Created `openspec/changes/hit-detection/` with proposal, design, tasks and two delta specs: new `hit-detection` (10 requirements) and `player-combat` (2 modified, 2 added for the hit window). `openspec validate hit-detection --strict` passes. No code, assets or scenes changed.
+- Recommended state-machine timing over animation events for the hit window (single timeline, exact at any frame rate, testable, the combo already rejected events), with the window as extra boundaries in `ComboStateMachine`.
+- You chose: physics overlap queries over triggers, 10 / 10 / 25 damage, editor-only Gizmos.
+
+**What had to be corrected**
+- Nothing corrected by you yet. `openspec validate --strict` flagged a preamble in the `player-combat` delta that archive would drop; I moved its example values into the scenarios.
+
+**Unsure about**
+- The default hit windows (0.10–0.20, 0.12–0.25, 0.25–0.45 s) and box sizes are guesses, not measured from the clips.
+- I put hit values inside `AttackStepConfig` (one asset row per attack) rather than a separate ScriptableObject. Say if you prefer them split.
+- Hurtboxes use a static collider registry to avoid `GetComponent` per overlap, and the mask defaults to Everything because adding a layer changes Project Settings.
+- I did not check whether the Player has a `HealthComponent`, so the in-editor self-hit check is optional (task 6.4).
+
+## 2026-11-24: hit-detection implemented (Play mode checks pending)
+
+**What I did**
+- Implemented `openspec/changes/hit-detection` tasks 1.1 to 5.3 and 6.5. Hit window in `ComboStateMachine`, hit values in `AttackStepConfig`/`ComboConfig` with validation, plain C# `TeamRules`, `SwingHitTracker`, `HitResolver`, and thin `Hurtbox`, `HurtboxRegistry`, `PlayerHitDetector` (with Gizmos) and `TrainingDummy`. Hit defaults saved into `PlayerComboConfig.asset`, `DummyHealthConfig.asset` and `TrainingDummy.prefab` created, dummy placed in `SampleScene` 2.5 m in front of the Player, detector added to the Player, all through MCP.
+- EditMode suite: 132 of 132 pass (40 new). Existing tests were not changed.
+- Smoke test in Play mode by driving the combo from a script with the dummy moved to 1.8 m: three swings gave 10, 10 and 25 damage, once each. Error cases (hurtbox without health, detector without combat) log their errors and disable themselves.
+
+**What had to be corrected**
+- `Physics.OverlapBox` has no non-allocating overload with a result array in this Unity version; switched to `OverlapBoxNonAlloc`.
+- My first test helper passed `default` to a nullable parameter, which meant "not given", so the empty-window test would have used the default window. Fixed before running.
+
+**Unsure about**
+- Added `HitSwingIdThisTick` (not in the design): without it a chain right after a tick would mark Attack1's hit under Attack2's swing id and block Attack2 from hitting that target.
+- Added `PlayerCombat.Config` so the Gizmos can draw before Play mode. Hit tests live in a new file, `ComboStateMachineHitTests.cs`, instead of the existing test file.
+- At 2.5 m the dummy's near edge is about where Attack1's box ends after the lunge (about 2.0 m), so the player has to walk a little closer. Default boxes are still guesses.
+- Not yet checked by you: Gizmo outlines (4.3) and Play mode tasks 6.1 to 6.4. Nothing is committed.
+
+## 2026-11-24: hit-detection archived
+
+**What I did**
+- You confirmed the Gizmo check and the Play mode checks (4.3, 6.1 to 6.4) passed in the editor, so I ticked them on your word: 21/21 tasks. I did not run those checks myself beyond the earlier scripted smoke test.
+- Synced the deltas by hand: new `openspec/specs/hit-detection/spec.md` (10 requirements) and `player-combat` (2 modified, 2 added, now 15). `openspec validate --specs` passes. Archived to `openspec/changes/archive/2026-11-24-hit-detection/`.
+
+**What had to be corrected**
+- Nothing corrected by you at this step.
+
+**Unsure about**
+- `openspec validate --specs --strict` fails on two "requirement text over 500 characters" warnings in `player-combat`. They come from the existing modified requirements (configuration and invalid configuration), which I kept whole as the sync rules say. Splitting them is a separate change.
+- Nothing is committed yet.
