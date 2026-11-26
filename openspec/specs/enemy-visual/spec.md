@@ -22,11 +22,11 @@ Asset Store content SHALL live under `Assets/Art/Thirdparty/AssetStore/<PackName
 - **THEN** they live in `Prefabs/Enemies/` and `Art/Animators/Enemies/` and use the vendor's models and clips by reference
 
 ### Requirement: Each orc has a placeholder prefab
-The project SHALL provide one prefab per orc, `OrcAssassin` and `OrcDestroyer`, in `Assets/Prefabs/Enemies/`, each showing that pack's character model. The prefabs MAY contain health, a hurtbox, the death behaviour defined by `enemy-death` and the hit feedback defined by `enemy-hit-feedback`. They MUST NOT contain AI, attack, NavMesh or other gameplay components.
+The project SHALL provide one prefab per orc, `OrcAssassin` and `OrcDestroyer`, in `Assets/Prefabs/Enemies/`, each showing that pack's character model. The prefabs MAY contain health, a hurtbox, the death behaviour defined by `enemy-death`, the hit feedback defined by `enemy-hit-feedback`, and the AI defined by `enemy-ai` with one navigation agent that moves the orc. They MUST NOT contain attack, damage-dealing or other gameplay components, or any other navigation component.
 
 #### Scenario: Prefab shows the orc
 - **WHEN** either prefab is opened in prefab mode
-- **THEN** the matching orc model is visible, and the root holds only health, hurtbox, death behaviour and hit feedback scripts, with no AI, attack or NavMesh component
+- **THEN** the matching orc model is visible, and the root holds only health, hurtbox, death behaviour, hit feedback and AI scripts and one navigation agent, with no attack, damage-dealing or other navigation component
 
 #### Scenario: Not a hit target yet
 - **WHEN** an orc prefab instance whose hurtbox is turned off, as it is while the orc is dying, stands inside the player's active hitbox
@@ -77,7 +77,7 @@ Each prefab SHALL have exactly one collider, a capsule on the root, sized to enc
 - **THEN** the capsule covers the torso and head, its bottom is at the feet, and it is not more than about 0.25 m wider than the body on each side
 
 ### Requirement: Each orc has an animator controller with the enemy states
-Each orc SHALL have its own animator controller with the states Idle, Move, Attack, Hit and Death, with Idle as the default state. Each prefab's animator SHALL use its own controller with root motion off. Each controller SHALL have a death trigger that moves the animator from any state into Death, and MUST NOT let Death transition into itself or out to another state. Each controller SHALL also have a hit trigger that moves the animator from any state except Death into Hit, restarting Hit when it is already playing, and Hit SHALL return to Idle when its clip ends.
+Each orc SHALL have its own animator controller with the states Idle, Move, Attack, Hit and Death, with Idle as the default state. Each prefab's animator SHALL use its own controller with root motion off. Each controller SHALL have a death trigger that moves the animator from any state into Death, and MUST NOT let Death transition into itself or out to another state. Each controller SHALL also have a hit trigger that moves the animator from any state except Death into Hit, restarting Hit when it is already playing, and Hit SHALL return to Idle when its clip ends. Each controller SHALL have a moving flag that moves the animator from Idle to Move when set and from Move to Idle when cleared, with a short blend, and that never leads into or out of Death.
 
 #### Scenario: States exist
 - **WHEN** an orc's animator controller is opened
@@ -97,6 +97,18 @@ Each orc SHALL have its own animator controller with the states Idle, Move, Atta
 
 #### Scenario: Hit trigger during Death
 - **WHEN** an orc's hit trigger is set while the animator is in Death
+- **THEN** the animator stays in Death
+
+#### Scenario: Moving flag
+- **WHEN** an orc's moving flag is set in Play mode and later cleared
+- **THEN** the animator blends from Idle into Move, loops the run clip, and blends back to Idle when the flag is cleared
+
+#### Scenario: Moving flag after Hit
+- **WHEN** an orc's Hit clip ends while its moving flag is set
+- **THEN** the animator returns through Idle into Move without staying in Idle
+
+#### Scenario: Moving flag during Death
+- **WHEN** an orc's moving flag is set or cleared while the animator is in Death
 - **THEN** the animator stays in Death
 
 ### Requirement: Attack clips are replaceable and not tied to code

@@ -433,3 +433,45 @@
 - The scene instances' Model scale (1.05 and 1.2) differs from the prefabs (0.912 and 0.928).
 - Hit is visual only: nothing is interrupted by it until the AI change.
 - Nothing is committed.
+
+## 2026-11-26: enemy-ai-basic (orc AI: Idle, Chase, Attack placeholder, Dead)
+
+**What I did**
+- Plain C# logic in `Game.Enemies`: `EnemyAiSettings` (validation), `EnemyAiStateMachine`, `FacingSolver`, `DestinationTracker`, `AgentParameters`, `AiTargetRegistry`. Config `EnemyAiConfig` with two assets (`OrcAssassinAiConfig`, `OrcDestroyerAiConfig`). Thin adapters `AiTarget` (on the Player) and `EnemyAi` (on each orc root, with a `NavMeshAgent`). `EnemyDeath` and `EnemyHitFeedback` are untouched (`git diff` empty for both).
+- Scene through MCP: `AiTarget` on the Player, a `NavMeshSurface` on the `Plane` (Humanoid, Current Object Hierarchy, Physics Colliders), baked to `Assets/Scenes/SampleScene/NavMesh-Plane.asset`. The bake worked from an MCP editor script (`NavMeshAssetManager.StartBakingSurfaces`), so you did not need to press Bake. Both orc prefabs got an agent and `EnemyAi` with every reference set. Both controllers got the `Moving` bool and the Idle/Move transitions (0.15 s, no exit time); Death, Hit and Idle-default are unchanged. The orc scene instances have no overrides.
+- EditMode suite: 241 of 241 (185 before, 56 new).
+
+**Play-mode checks (task 7.1)** run through MCP. The editor does not advance frames while unfocused, so I paused it and stepped frames with `EditorApplication.Step` (about 0.02 s per step), moved the player by disabling and re-enabling its `CharacterController` and setting its position (teleports, not `Move`).
+- PASSED: no NavMesh error on start; both orcs Idle with the player 30 m away.
+- PASSED: chase starts at the aggro radius and runs (Assassin 4.5 m/s, Destroyer 3.0 m/s); full speed after 0.16 s; 0.5 s of running covered 2.34 m (Assassin, expected 2.25) and 1.56 m (Destroyer, expected 1.50), both about 4 percent over, inside the 5 percent allowance but measured at 50 steps per second, so only roughly.
+- PASSED: Destroyer stopped at 1.99 m (range 2.0), Assassin at 1.53 m (range 1.6), both in Attack, both idling.
+- PASSED: the Assassin reached Attack first from equal distance (1.28 s against 2.14 s).
+- PASSED: both chasing from the same side ended 0.92 m apart, and their capsule radii sum to 0.9 m, so they touch but do not overlap. Close, not roomy.
+- PASSED: player circling the Assassin at 1.5 m: it did not move and kept facing (error was at most 18 degrees, and that is just the first 180 degree turn at 540 degrees per second not finishing inside 0.3 s). Player at 1.8 m: stays in Attack. At 2.0 m: back to Chase, and it closed to 1.58 m.
+- PASSED: Destroyer: chases at 6 m and at 10 m (between the radii), goes Idle at 11.1 m with speed 0 and `Moving` false, does not move while idle, chases again at 7 m.
+- PASSED: a temporary 6 m by 2 m carving box (removed afterwards, never saved) between the Destroyer and the player: it walked around it (3.6 m to the side), never entered the box and reached Attack.
+- PASSED: killing a chasing Destroyer: in the next frame its agent and `EnemyAi` were disabled and `Moving` false; it did not move or turn while I walked around the body; it was removed after about 3.5 s (2.5 linger plus 1 sink).
+- PASSED: with the surface's NavMesh data removed for one run: exactly one error per orc ("not on a NavMesh") and both stayed idle; the Assassin could still be killed. Unity itself also printed two warnings, "Failed to create agent because there is no valid NavMesh", which are the engine's own, not ours. I restored the scene by reloading it from disk and checked the surface references the NavMesh data again.
+- PASSED: the console showed no errors in the normal runs.
+- NOT CHECKED: the "player out of reach" scenario (needs an unreachable spot inside the aggro radius, which the open floor does not have), the time-scale 0 pause, the 180 degree turn timing in Play mode (covered by `FacingSolverTests`), the run clips against the ground, and a hit on a chasing orc returning to run. I did not watch the editor, only read numbers.
+- Both orcs start 2.5 m and 3.2 m from the Player spawn, inside their aggro radii, so on pressing Play they chase and stop next to the player at once.
+
+**Steps for you to repeat 7.1 with real WASD input (task 7.2)**
+1. Open `SampleScene`, press Play. Both orcs run at the player straight away (they start inside their aggro radius) and stop next to it; they should stand still and face you.
+2. Select `OrcAssassin` in the Hierarchy to see the gizmos: yellow aggro, orange lose-aggro, red attack range. Repeat for `OrcDestroyer`.
+3. Walk in circles around an orc in Attack: it should stay in place and turn to face you. Step back about 0.5 m: it should resume the chase and close in again.
+4. Run away from both orcs (the player is faster: 6 against 4.5 and 3.0 m/s). Past 12 m (Assassin) and 11 m (Destroyer) each should stop and go idle. Walk back to 8 m and 7 m: each should chase again.
+5. Run so both orcs chase from the same side: they should steer around each other and not overlap.
+6. Attack an orc until it dies: it should stop at once, play its death clip, sink and disappear after about 3.5 s.
+7. Check the Console: no errors.
+
+**What had to be corrected**
+- Nothing from you in this change: you approved the file list as given.
+- My own slips: one test of mine expected a negative lose radius to end as 0, but the rules raise it to the aggro radius, so I fixed the test. A first obstacle run in Play mode failed only because my test script toggled the orc's active state, which cleared its path; I reran without that.
+
+**Unsure about**
+- The movement numbers are from stepped frames at 0.02 s, not real-time frames.
+- The orcs end 0.92 m apart when two chase together, barely clear of each other.
+- If an agent is turned off and on again (not something the game does), the orc keeps its Chase state without a path until the target moves 0.25 m. Not handled because pooling is not built.
+- The navigation destination is the player's position at the orc's own height, so the player does not need to be on the mesh; I did not test a player standing on a ledge.
+- Nothing is committed. The new `.meta` files, assets, the NavMesh data and the edited scene, prefabs and controllers are all uncommitted.

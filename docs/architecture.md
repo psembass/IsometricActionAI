@@ -163,6 +163,46 @@ The orc materials in `Art/Materials/Enemies/` have emission turned on at black, 
 
 **Rule for future enemy AI and movement: stop on `HealthComponent.IsDead`.** `EnemyDeath` sets the root position every frame while the body sinks, so an AI mover that keeps running would fight it. Hits on a dying orc do nothing because `Health` already latches death and the hurtbox is off.
 
+### 4.6 Enemy AI (`Game.Enemies`): notice, chase, stand and face
+
+Purpose: an orc notices the player, runs at them over a baked NavMesh, stops in attack range and turns to face them. Attack is a placeholder: no damage, hitbox or attack clip yet. Spec: `enemy-ai`.
+
+**States.** Decided by the flat (horizontal) distance to the player against three radii, in `EnemyAiStateMachine`:
+
+| From | Condition | To |
+|---|---|---|
+| any | no target | Idle (from Chase and Attack) |
+| Idle | distance ≤ attack range | Attack |
+| Idle | distance ≤ aggro radius | Chase |
+| Chase | distance > lose-aggro radius | Idle |
+| Chase | distance ≤ attack range | Attack |
+| Attack | distance > lose-aggro radius | Idle |
+| Attack | distance > attack range + exit margin | Chase |
+| any | `Kill()` | Dead (final, ignores everything) |
+
+The gap between aggro and lose-aggro is the hysteresis for noticing; the exit margin is the hysteresis for the attack range.
+
+**Who does what.** The `NavMeshAgent` owns paths, speed, acceleration, stopping and avoidance. Our code owns the decisions and the turning: the agent's `updateRotation` is off and `angularSpeed` is 0, and `FacingSolver` turns the root at no more than the turn speed (toward the agent's desired velocity in Chase, toward the player in Attack). So an orc can face the player while standing still, and the turn rate is exact and tested.
+
+| Script | Role |
+|---|---|
+| `EnemyAiSettings` | **Logic.** Immutable tunables. `Sanitize(out error)`: negative or NaN becomes 0, a lose radius below the aggro radius is raised, an attack range above the aggro radius is lowered, the first change is named. |
+| `EnemyAiState`, `EnemyAiStateMachine` | **Logic.** The table above. `Evaluate(hasTarget, distance)`, `Kill()`, `StateChanged` raised only on a real change. |
+| `FacingSolver` | **Logic.** New yaw after turning at most `turnSpeed × dt` the short way round; the vertical part of the direction is ignored. |
+| `DestinationTracker` | **Logic.** The re-path rule: `SetDestination` is called on the first Chase frame and then only when the target has moved more than 0.25 m from the last destination sent, so a path query happens a few times a second, not every frame. |
+| `AgentParameters` | **Logic.** Speed, acceleration, stopping distance (= attack range) and angular speed 0 that the adapter writes to the agent. The AI config is the one place to tune them. |
+| `EnemyAiConfig` | **Config.** `ScriptableObject` per enemy type: `OrcAssassinAiConfig` and `OrcDestroyerAiConfig` in `Assets/Data/Combat/`. |
+| `AiTarget`, `AiTargetRegistry` | **Marker and registry.** `AiTarget` on the Player registers its transform in `OnEnable` and removes it in `OnDisable`. Enemies read `AiTargetRegistry.Current`, so there is no scene search and spawned enemies work unchanged. Cleared on every Play start. |
+| `EnemyAi` | **Adapter** on each orc root, with a `NavMeshAgent`. Reads the target, evaluates, applies the state to the agent, turns the root and sets the animator `Moving` bool from the agent's real velocity (above 0.1 m/s). Logs one error for a bad or missing config, one error if the orc is not on a NavMesh, and one warning if there is no target; in those cases the orc stays idle. |
+
+**Death hand-off.** On `HealthComponent.Died`, `EnemyAi` kills the state machine, clears `Moving`, stops and clears the agent path, disables the agent and disables itself, in the same frame. A disabled agent no longer writes the transform, so `EnemyDeath`'s sink owns the root from then on (`Died` arrives in `LateUpdate`, after this frame's agent movement, so the body sinks from where it stood). `EnemyDeath` and `EnemyHitFeedback` are unchanged.
+
+**Animation.** Each orc controller has the bool `Moving` with Idle to Move (true) and Move to Idle (false), no exit time, 0.15 s blend. Attack stays idle for now. Death has no outgoing transition, so `Moving` cannot pull it out, and after a Hit the animator returns through Idle into Move if `Moving` is set.
+
+**NavMesh setup.** A `NavMeshSurface` on the `Plane` (agent type Humanoid, collect Current Object Hierarchy, Physics Colliders). Collecting only the plane keeps the Player and the orcs from cutting holes in the mesh. The baked data is `Assets/Scenes/SampleScene/NavMesh-Plane.asset`. **Re-bake whenever the arena's static geometry changes**: a stale bake lets orcs walk through new walls. Future static obstacles go under the object the surface collects. Agents use Low Quality avoidance, which is cheaper on WebGL.
+
+**Movement option comparison (short).** Direct steering with capsule casts would behave the same on today's flat, empty floor and is fully unit-testable, but it gets stuck behind concave obstacles and makes enemies queue instead of spreading around the player. The NavMesh walks around any baked obstacle and spreads enemies, at the cost of engine-owned movement that EditMode cannot test, a bake step and one baked asset. The user chose NavMesh; the values handed to the agent are tested and the movement is checked in Play mode.
+
 ## 5. How the pieces talk to each other
 
 **Frame order.** `PlayerCombat` has execution order -50, so it ticks before everything else. In one frame:
@@ -184,7 +224,7 @@ Two assembly definitions keep tests separate from shipped code:
 - `Game.Runtime` (`Assets/Scripts/`): all gameplay code, references the Input System.
 - `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): Editor-only, references `Game.Runtime` and the Unity test runners.
 
-The suite has **185 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
+The suite has **241 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
 
 | Test file | Covers |
 |---|---|
@@ -199,6 +239,12 @@ The suite has **185 EditMode tests** at the last recorded run (see `docs/ai-log.
 | `DeathTimingsTests` | Negative and NaN values become 0 and are named |
 | `HitFlashTests`, `HitShakeTests`, `HitFeedbackTimingsTests` | Flash and shake envelopes, caps and restarts, and validation of the feedback timings |
 | `EnemyHealthConfigTests` | Both orc HP assets exist and the Destroyer has more HP |
+| `EnemyAiStateMachineTests` | Every AI transition at the spec's boundary distances, `Kill()` from each state, Dead is final, `StateChanged` once per real change |
+| `EnemyAiSettingsTests` | AI tuning validation: negative and NaN fields, lose radius raised, attack range lowered |
+| `FacingSolverTests` | Turn-rate cap, 180° in 0.6 s at 30 and 144 fps, short way round, zero and vertical directions |
+| `DestinationTrackerTests`, `AgentParametersTests` | Re-path threshold and reset; values handed to the agent |
+| `AiTargetRegistryTests` | Register, unregister (current and other) and clear |
+| `EnemyAiConfigTests` | Both orc AI assets load and sanitize cleanly; Assassin faster and quicker to turn, Destroyer longer reach |
 
 The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked by hand in Play mode, with steps recorded for each change.
 
@@ -223,6 +269,6 @@ game/Assets/
   Prefabs/ Audio/ UI/ Scenes/ Settings/
 ```
 
-Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, hit detection, and two orc enemies that can be hit, die and be removed (no AI yet).
+Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, hit detection, and two orc enemies that can be hit, die and be removed, and that notice, chase over a baked NavMesh, stop in range and face the player (no enemy damage yet).
 
 Planned in the scope (not implemented): knockback and hit-stop, a heavy attack, dodge with an invulnerability window, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.
