@@ -132,6 +132,37 @@ The hit window is part of the combo timeline: each attack in `ComboConfig` has a
 
 Limits: one box sampled once per frame (not swept), no hits during recoveries, and the overlap mask is Everything until a hurtbox layer is added.
 
+**How the hit windows and boxes were set (change `attack-hit-timing`).** Damage lands the first frame the window is open with a target in the box, so the window start is the moment the sword must look like it touches. The values were measured, not guessed: the player model was sampled in a preview scene with `AnimationClip.SampleAnimation` at 60 Hz and the sword tip (the sword mesh's vertex farthest from the grip) was read in the player's local space (z forward, origin at the middle of the body capsule, so the floor is about 1 m below it). The tip first passes 1.0 m in front of the player at about 0.228 s (Attack1, `Sword_Regular_A`), 0.238 s (Attack2, `_B`) and 0.652 s (Attack3, `_C`, whose 0.6 s wind-up is why it is late). Windows are 0.23 to 0.29 s, 0.24 to 0.29 s and 0.655 to 0.74 s. The boxes sit lower (centre y -0.35 and -0.5, bottom at -1.1) and stop just past the blade's reach (z 1.8 and 2.2); the earlier boxes were centred 1 m above the origin, over an orc's head. `PlayerComboConfigTests` holds the crossing times and fails if a window drifts more than 0.03 s from them. If the animations or the sword change, repeat the measurement and update the config and the test constants together.
+
+### 4.5 Enemies (`Game.Enemies`): health and death
+
+Purpose: the two orc placeholders (`OrcAssassin`, `OrcDestroyer`) can be hit, die, and be removed. The orcs use the same health and hurtbox as the training dummy, so hit detection is unchanged.
+
+Each orc prefab root holds a capsule, `HealthComponent` (its own HP asset: `OrcAssassinHealthConfig` 60, `OrcDestroyerHealthConfig` 120), `Hurtbox` (team Enemy) and `EnemyDeath`. The Model child holds the animator, whose controller has the trigger `Die` and an Any State to Death transition.
+
+| Script | Role |
+|---|---|
+| `DeathTimings` | **Logic.** Immutable linger, sink time and sink distance. `Sanitize(out error)` turns negative or NaN fields into 0 and names the first bad one. |
+| `DeathSequence` | **Logic.** The timeline Alive, Lingering, Sinking, Done, with overshoot carried across phases (frame-rate independent). `SinkOffset` and a `Finished` event raised once. A second `Begin()` is ignored, so removal time never moves. |
+| `EnemyDeathConfig` | **Config.** `ScriptableObject` with the three timings (`Assets/Data/Combat/EnemyDeathConfig.asset`, shared by both orcs). |
+| `EnemyDeath` | **Adapter.** Disabled while the orc is alive, so it costs nothing per frame. On `HealthComponent.Died` it turns off the hurtbox and body colliders, sets the `Die` trigger, and then ticks `DeathSequence` and sinks the root. On `Finished` it calls `Despawn()`. |
+
+`Despawn()` is the one removal step (`Destroy` today). A wave or pooling change replaces it, and must then also reset health, turn the hurtbox and colliders back on, and reset the animator.
+
+**Hit feedback.** A hit that removes HP shows on the orc through a Hit clip, a white flash and a short shake:
+
+| Script | Role |
+|---|---|
+| `HitFeedbackTimings` | **Logic.** Immutable flash time and colour, shake time, amplitude, frequency and push distance. `Sanitize(out error)` works like `DeathTimings`. |
+| `HitFlash` | **Logic.** `Weight` goes 1 to 0 linearly over the flash time. `Trigger()` restarts it. A flash time of 0 never activates. |
+| `HitShake` | **Logic.** An offset of a side-to-side jitter plus a push away from the attacker, both fading to exactly zero (never more than push plus amplitude, 0.13 m by default). |
+| `EnemyHitFeedbackConfig` | **Config.** `ScriptableObject` (`Assets/Data/Combat/EnemyHitFeedbackConfig.asset`), shared by both orcs. |
+| `EnemyHitFeedback` | **Adapter.** Disabled while idle. On `HealthComponent.Damaged` it sets the `Hit` trigger (only if HP is left), then triggers the flash and the shake. On `Died` it resets the `Hit` trigger. `Update` moves only the `Model` child and writes `_EmissionColor` through a property block, clearing both when done. The root and the collider never move. |
+
+The orc materials in `Art/Materials/Enemies/` have emission turned on at black, so the flash colour shows through the property block and the orc looks unchanged otherwise. The controllers use explicit transitions Idle, Move, Attack and Hit to Hit (trigger `Hit`) and Hit to Idle at the end of the clip, and there is no Any State to Hit, so a hit can never pull a dying orc out of Death. Hit is visual only until the AI change decides what a hit interrupts.
+
+**Rule for future enemy AI and movement: stop on `HealthComponent.IsDead`.** `EnemyDeath` sets the root position every frame while the body sinks, so an AI mover that keeps running would fight it. Hits on a dying orc do nothing because `Health` already latches death and the hurtbox is off.
+
 ## 5. How the pieces talk to each other
 
 **Frame order.** `PlayerCombat` has execution order -50, so it ticks before everything else. In one frame:
@@ -153,7 +184,7 @@ Two assembly definitions keep tests separate from shipped code:
 - `Game.Runtime` (`Assets/Scripts/`): all gameplay code, references the Input System.
 - `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): Editor-only, references `Game.Runtime` and the Unity test runners.
 
-The suite has **132 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
+The suite has **185 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
 
 | Test file | Covers |
 |---|---|
@@ -164,6 +195,10 @@ The suite has **132 EditMode tests** at the last recorded run (see `docs/ai-log.
 | `ComboTimingsTests` | Every invalid-configuration rule, including the hit rules |
 | `ComboConfigTests` | The default `ScriptableObject` values convert to valid timings and carry the hit defaults |
 | `HealthTests` | One test per scenario in the health spec |
+| `DeathSequenceTests` | Death timeline: default timing, sinking off, zero timings, long ticks, repeated `Begin`, `Finished` once |
+| `DeathTimingsTests` | Negative and NaN values become 0 and are named |
+| `HitFlashTests`, `HitShakeTests`, `HitFeedbackTimingsTests` | Flash and shake envelopes, caps and restarts, and validation of the feedback timings |
+| `EnemyHealthConfigTests` | Both orc HP assets exist and the Destroyer has more HP |
 
 The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked by hand in Play mode, with steps recorded for each change.
 
@@ -181,13 +216,13 @@ The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rule
 docs/              design doc, scope, this file, AI log, asset list
 openspec/          specs (current behaviour) and changes (history, archived)
 game/Assets/
-  Scripts/           Game.Runtime: Movement/, Combat/
-  Tests/EditMode/    Game.Tests.EditMode: Movement/, Combat/
-  Data/              ScriptableObject tuning assets (Combat/PlayerComboConfig)
+  Scripts/           Game.Runtime: Movement/, Combat/, Enemies/
+  Tests/EditMode/    Game.Tests.EditMode: Movement/, Combat/, Enemies/
+  Data/              ScriptableObject tuning assets (Combat/PlayerComboConfig, enemy HP and death configs)
   Art/               models, animations, animators, materials, textures
   Prefabs/ Audio/ UI/ Scenes/ Settings/
 ```
 
-Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, and hit detection with a training dummy.
+Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, hit detection, and two orc enemies that can be hit, die and be removed (no AI yet).
 
 Planned in the scope (not implemented): knockback and hit-stop, a heavy attack, dodge with an invulnerability window, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.

@@ -22,15 +22,19 @@ Asset Store content SHALL live under `Assets/Art/Thirdparty/AssetStore/<PackName
 - **THEN** they live in `Prefabs/Enemies/` and `Art/Animators/Enemies/` and use the vendor's models and clips by reference
 
 ### Requirement: Each orc has a placeholder prefab
-The project SHALL provide one prefab per orc, `OrcAssassin` and `OrcDestroyer`, in `Assets/Prefabs/Enemies/`, each showing that pack's character model. The prefabs MUST NOT contain health, hurtbox, AI, attack, NavMesh or other gameplay components.
+The project SHALL provide one prefab per orc, `OrcAssassin` and `OrcDestroyer`, in `Assets/Prefabs/Enemies/`, each showing that pack's character model. The prefabs MAY contain health, a hurtbox, the death behaviour defined by `enemy-death` and the hit feedback defined by `enemy-hit-feedback`. They MUST NOT contain AI, attack, NavMesh or other gameplay components.
 
 #### Scenario: Prefab shows the orc
 - **WHEN** either prefab is opened in prefab mode
-- **THEN** the matching orc model is visible and the root object has no gameplay script
+- **THEN** the matching orc model is visible, and the root holds only health, hurtbox, death behaviour and hit feedback scripts, with no AI, attack or NavMesh component
 
 #### Scenario: Not a hit target yet
+- **WHEN** an orc prefab instance whose hurtbox is turned off, as it is while the orc is dying, stands inside the player's active hitbox
+- **THEN** nothing happens and no error is logged
+
+#### Scenario: A hit target now
 - **WHEN** an orc prefab instance stands inside the player's active hitbox
-- **THEN** nothing happens and no error is logged, because the orc has no hurtbox
+- **THEN** the orc takes the attack's damage and no error is logged
 
 ### Requirement: The orcs use the same metre scale as the player
 Each prefab root SHALL have a scale of (1, 1, 1). The model SHALL be scaled through its import settings or a child transform, so that one unit is one metre, as for the player, and the orc's rendered height matches the target height approved for it in the inspection report.
@@ -73,7 +77,7 @@ Each prefab SHALL have exactly one collider, a capsule on the root, sized to enc
 - **THEN** the capsule covers the torso and head, its bottom is at the feet, and it is not more than about 0.25 m wider than the body on each side
 
 ### Requirement: Each orc has an animator controller with the enemy states
-Each orc SHALL have its own animator controller with the states Idle, Move, Attack, Hit and Death, with Idle as the default state. Each prefab's animator SHALL use its own controller with root motion off.
+Each orc SHALL have its own animator controller with the states Idle, Move, Attack, Hit and Death, with Idle as the default state. Each prefab's animator SHALL use its own controller with root motion off. Each controller SHALL have a death trigger that moves the animator from any state into Death, and MUST NOT let Death transition into itself or out to another state. Each controller SHALL also have a hit trigger that moves the animator from any state except Death into Hit, restarting Hit when it is already playing, and Hit SHALL return to Idle when its clip ends.
 
 #### Scenario: States exist
 - **WHEN** an orc's animator controller is opened
@@ -82,6 +86,18 @@ Each orc SHALL have its own animator controller with the states Idle, Move, Atta
 #### Scenario: Idles in Play mode
 - **WHEN** an orc prefab instance is in the scene in Play mode
 - **THEN** it plays its idle clip in place, with the whole rig animated and no T-pose
+
+#### Scenario: Death trigger
+- **WHEN** an orc's death trigger is set in Play mode, once or several times
+- **THEN** the animator enters Death once, plays it, and stays in Death
+
+#### Scenario: Hit trigger
+- **WHEN** an orc's hit trigger is set in Play mode while it idles, and set again while Hit plays
+- **THEN** the animator enters Hit, restarts it on the second trigger, and returns to Idle when the clip ends
+
+#### Scenario: Hit trigger during Death
+- **WHEN** an orc's hit trigger is set while the animator is in Death
+- **THEN** the animator stays in Death
 
 ### Requirement: Attack clips are replaceable and not tied to code
 An orc's Attack state SHALL hold a plain animator Motion that can be swapped in the Animator window without changing any script, prefab or other asset. The orc's unused attack clips MUST stay available in its pack and be listed in the inspection report, so that later enemy changes can add more attack states for combo-like attacks. Nothing in this change SHALL refer to a clip by name from code.

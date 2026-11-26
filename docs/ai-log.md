@@ -397,3 +397,39 @@
 - You asked how to resize the orcs: the Height field is only the root `CapsuleCollider`; the visible size is the `Model` child's Scale. In the scene you set 1.05 (Assassin) and 1.2 (Destroyer); the prefabs still hold 0.912 and 0.928.
 - You said everything looked in place, so I ticked 2.2, 6.3, 6.4, 7.1 and 8.2 on your word. I did not preview the clips, view collider gizmos or watch the idle loop myself.
 - 6.1 stays open: the Destroyer prefab keeps an inactive `persp1` camera plus its URP camera-data component, so "no scripts and no cameras" is not literally true.
+
+## 2026-11-26: attack-hit-timing
+
+**What I did**
+- You noticed the orc reacting (hit clip, flash, shake) before the sword reached it, worst on Attack3. I measured the three player clips by sampling them in a preview scene at 60 Hz and tracking the sword tip in the player's local space. The tip first passes 1.0 m in front of the player at about 0.228 s (Attack1), 0.238 s (Attack2) and 0.652 s (Attack3, after a 0.6 s wind-up). The old windows opened at 0.10, 0.12 and 0.25 s, so damage landed about 0.12 s early on Attacks 1 and 2 and about 0.4 s early on Attack3.
+- I also found the hitboxes were centred 1 m above the player's origin (the middle of the body capsule), over the orcs' heads, so they only clipped the top of an orc.
+- Retuned `PlayerComboConfig.asset` only: windows 0.23 to 0.29, 0.24 to 0.29 and 0.655 to 0.74 s, lower boxes capped at the blade's reach. Damage, durations, chain windows and lunge unchanged.
+- Added `PlayerComboConfigTests` (9 cases): failed 6 of 9 on the old asset, passes now. EditMode suite 194 of 194. Documented the method in `docs/architecture.md` (4.4).
+
+**What had to be corrected**
+- Nothing in this change. You proposed contact-based hit detection; I recommended retuning the windows first and keeping a weapon-following hitbox as a later option, and you agreed. You ran the Play checks and kept the values as they were.
+
+**Unsure about**
+- The values were not tuned by feel beyond your "all seems ok": there was no fine adjustment, and I did not watch Play mode myself.
+- The measurement uses the player in its saved scene position (floating 0.54 m in the editor); only the relative geometry matters, but I did not check the box against the floor in Play.
+- The hit lands when the window opens and a target is in the box, so a target hugging the player can be hit up to about 0.03 s before the tip reaches it. A weapon-following or swept hitbox would remove that; not built.
+- The 68 console errors I produced during the measurement came from my own diagnostic script, not the game.
+- Nothing is committed.
+
+## 2026-11-26: enemy-health-death (orc HP, death and hit feedback)
+
+**What I did**
+- Orcs now have HP (Assassin 60, Destroyer 120), a hurtbox on the Enemy team and a death sequence: death clip, colliders and hurtbox off, 2.5 s linger, 0.6 m sink over 1 s, then removed (`Despawn()` is the single pooling hook). Logic is plain C# (`DeathTimings`, `DeathSequence`, `HitFlash`, `HitShake`, `HitFeedbackTimings`) with EditMode tests, thin adapters (`EnemyDeath`, `EnemyHitFeedback`) and ScriptableObject configs in `Data/Combat/`.
+- After you extended the spec in another session I added hit feedback: Hit clip on non-lethal hits, a 0.1 s white flash through the emission colour (emission turned on at black for the 21 orc materials) and a 0.15 s shake of the Model child. Both animator controllers got the `Die` and `Hit` triggers with explicit transitions.
+- The training dummy is gone, so the orcs are the only targets. EditMode suite 185 of 185 when this change was finished (194 after `attack-hit-timing`).
+
+**What had to be corrected**
+- I wrote that HP could be read in the Inspector's Debug mode; `Health` is not serialized, so nothing shows. Corrected in the task text; I read HP through MCP instead. You asked for it to be visible and have not decided on an editor-only HP field.
+- You asked to drop the training dummy from the plan ("Approve, no dummy").
+- You spotted that hit feedback fired before the sword touched the orc; that became `attack-hit-timing` and the Play checks here were run after it.
+
+**Unsure about**
+- Section 9 was ticked on your word ("Yes, tick them"); I did not watch any of the Play checks, and the editor does not advance frames while unfocused, so I could not time the linger, sink or flash myself.
+- The scene instances' Model scale (1.05 and 1.2) differs from the prefabs (0.912 and 0.928).
+- Hit is visual only: nothing is interrupted by it until the AI change.
+- Nothing is committed.
