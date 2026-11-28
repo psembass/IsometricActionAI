@@ -15,16 +15,22 @@ namespace Game.Combat
         }
     }
 
-    /// <summary>The attacking side of a hit: its team and its own health (excluded from its hits), which may be null.</summary>
+    /// <summary>
+    /// The attacking side of a hit: its team, its own health (excluded from its hits, may be null) and,
+    /// optionally, the only team it may damage. With <see cref="OnlyTarget"/> null the plain
+    /// <see cref="TeamRules"/> apply.
+    /// </summary>
     public readonly struct AttackerInfo
     {
         public readonly Team Team;
         public readonly Health Self;
+        public readonly Team? OnlyTarget;
 
-        public AttackerInfo(Team team, Health self)
+        public AttackerInfo(Team team, Health self, Team? onlyTarget = null)
         {
             Team = team;
             Self = self;
+            OnlyTarget = onlyTarget;
         }
     }
 
@@ -33,7 +39,8 @@ namespace Game.Combat
     {
         /// <summary>
         /// Appends to <paramref name="results"/>, in candidate order, every target that has health, is
-        /// not the attacker, may be hit by the attacker's team and was not yet hit this swing. Dead
+        /// not the attacker, may be hit by the attacker's team, is on <see cref="AttackerInfo.OnlyTarget"/>
+        /// when that is set, and was not yet hit this swing. Dead
         /// targets are returned too: <see cref="Health.TakeDamage"/> already ignores them.
         /// </summary>
         public static void Resolve(
@@ -49,6 +56,7 @@ namespace Game.Combat
                 if (candidate.Health == null
                     || candidate.Health == attacker.Self
                     || !TeamRules.CanHit(attacker.Team, candidate.Team)
+                    || (attacker.OnlyTarget.HasValue && candidate.Team != attacker.OnlyTarget.Value)
                     || !tracker.TryMark(candidate.Health))
                 {
                     continue;

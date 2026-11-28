@@ -176,5 +176,104 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(0, dummy.CurrentHp);
             Assert.AreEqual(0, damagedEvents);
         }
+
+        // --- enemy-attack: OnlyTarget filter ---
+
+        private static AttackerInfo EnemySwing(Health self) => new AttackerInfo(Team.Enemy, self, Team.Player);
+
+        [Test]
+        public void EnemySwingSkipsEnemyTargetAndItself()
+        {
+            var self = new Health(100);
+            var otherOrc = new Health(100);
+            var candidates = new List<HitCandidate>
+            {
+                new HitCandidate(self, Team.Enemy),
+                new HitCandidate(otherOrc, Team.Enemy),
+            };
+
+            CollectionAssert.IsEmpty(Resolve(candidates, EnemySwing(self)));
+        }
+
+        [Test]
+        public void EnemySwingHitsPlayerOncePerSwing()
+        {
+            var player = new Health(100);
+            var candidates = new List<HitCandidate>
+            {
+                new HitCandidate(player, Team.Player),
+                new HitCandidate(player, Team.Player),
+            };
+            var tracker = new SwingHitTracker();
+            var attacker = EnemySwing(new Health(100));
+
+            CollectionAssert.AreEqual(new[] { player }, Resolve(candidates, attacker, tracker));
+            CollectionAssert.IsEmpty(Resolve(candidates, attacker, tracker));
+        }
+
+        [Test]
+        public void EnemySwingHitsPlayerAgainInNextSwing()
+        {
+            var player = new Health(100);
+            var candidates = new List<HitCandidate> { new HitCandidate(player, Team.Player) };
+            var tracker = new SwingHitTracker();
+            var attacker = EnemySwing(null);
+            var results = new List<Health>();
+
+            tracker.Begin(1);
+            HitResolver.Resolve(candidates, candidates.Count, attacker, tracker, results);
+            tracker.Begin(2);
+            HitResolver.Resolve(candidates, candidates.Count, attacker, tracker, results);
+
+            CollectionAssert.AreEqual(new[] { player, player }, results);
+        }
+
+        [Test]
+        public void OnlyTargetPlayerSkipsNeutral()
+        {
+            var neutral = new Health(100);
+            var player = new Health(100);
+            var candidates = new List<HitCandidate>
+            {
+                new HitCandidate(neutral, Team.Neutral),
+                new HitCandidate(player, Team.Player),
+            };
+
+            CollectionAssert.AreEqual(new[] { player }, Resolve(candidates, EnemySwing(null)));
+        }
+
+        [Test]
+        public void OnlyTargetNeverOverridesOwnTeamRule()
+        {
+            var ally = new Health(100);
+            var candidates = new List<HitCandidate> { new HitCandidate(ally, Team.Enemy) };
+
+            CollectionAssert.IsEmpty(Resolve(candidates, new AttackerInfo(Team.Enemy, null, Team.Enemy)));
+        }
+
+        [Test]
+        public void DefaultAttackerInfoHasNoOnlyTarget()
+        {
+            Assert.IsFalse(new AttackerInfo(Team.Player, null).OnlyTarget.HasValue);
+        }
+
+        [TestCase(Team.Player, Team.Enemy)]
+        [TestCase(Team.Player, Team.Neutral)]
+        [TestCase(Team.Player, Team.Player)]
+        [TestCase(Team.Enemy, Team.Enemy)]
+        [TestCase(Team.Enemy, Team.Player)]
+        [TestCase(Team.Enemy, Team.Neutral)]
+        [TestCase(Team.Neutral, Team.Player)]
+        [TestCase(Team.Neutral, Team.Enemy)]
+        [TestCase(Team.Neutral, Team.Neutral)]
+        public void NullOnlyTargetMatchesTeamRules(Team attacker, Team target)
+        {
+            var health = new Health(100);
+            var candidates = new List<HitCandidate> { new HitCandidate(health, target) };
+
+            int hits = Resolve(candidates, new AttackerInfo(attacker, null, null)).Count;
+
+            Assert.AreEqual(TeamRules.CanHit(attacker, target) ? 1 : 0, hits);
+        }
     }
 }

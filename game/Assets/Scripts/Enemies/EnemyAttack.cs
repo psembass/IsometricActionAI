@@ -1,0 +1,251 @@
+using Game.Combat;
+using UnityEngine;
+
+namespace Game.Enemies
+{
+    /// <summary>
+    /// Thin adapter for an enemy's swing. Owns the plain C# <see cref="EnemyAttackTimeline"/> and a
+    /// <see cref="HitScanner"/> (the same hit path as the player's attacks), and drives the animator's
+    /// Attacking bool. It never decides when to swing: <see cref="EnemyAi"/> asks with
+    /// <see cref="TryStartSwing"/> and stops it with <see cref="Cancel"/>. Death cancels the swing at once.
+    /// <para>
+    /// Execution order 100 is required: this LateUpdate must run after <see cref="PlayerHitDetector"/>'s
+    /// (order 0), so a lethal player hit in the same frame raises Died and cancels the swing before this
+    /// enemy's own hit check runs.
+    /// </para>
+    /// </summary>
+    [DefaultExecutionOrder(100)]
+    [DisallowMultipleComponent]
+    public sealed class EnemyAttack : MonoBehaviour
+    {
+        // Fixed by the enemy-attack spec, not tunables: an enemy is on the Enemy team and damages only the Player team.
+        private const Team AttackerTeam = Team.Enemy;
+        private const Team TargetTeam = Team.Player;
+
+        [Tooltip("Swing tuning of this enemy type. Required: without it the enemy never swings.")]
+        [SerializeField] private EnemyAttackConfig config;
+
+        [Tooltip("This enemy's own health: never hit by its own swing, and its death cancels the swing. Found on this object when empty. Required.")]
+        [SerializeField] private HealthComponent health;
+
+        [Tooltip("Animator that gets the Attacking bool. Found in the children when empty.")]
+        [SerializeField] private Animator animator;
+
+        [Tooltip("Animator bool parameter that is true while a swing runs. Belongs to this enemy's animator controller.")]
+        [SerializeField] private string attackingParameter = "Attacking";
+
+        [SerializeField] private LayerMask hitMask = ~0;
+
+        [Tooltip("Most colliders one overlap query can return. Extra colliders are ignored with a one-time warning.")]
+        [SerializeField, Min(1)] private int maxColliders = 8;
+
+        private EnemyAttackSettings _settings;
+        private EnemyAttackTimeline _timeline;
+        private HitScanner _scanner;
+        private int _attackingHash;
+        private bool _attacking;
+        private int _startedFrame = -1;
+
+        /// <summary>True during wind-up, hit window and recovery.</summary>
+        public bool IsSwinging => _timeline != null && _timeline.IsSwinging;
+
+        /// <summary>False when the configuration, the hitbox or the health is missing or invalid.</summary>
+        public bool CanSwing => _timeline != null;
+
+        private void Awake()
+        {
+            if (health == null)
+            {
+                health = GetComponent<HealthComponent>();
+            }
+
+            if (animator == null)
+            {
+                animator = GetComponentInChildren<Animator>();
+            }
+
+            _attackingHash = Animator.StringToHash(attackingParameter);
+
+            if (config == null)
+            {
+                Debug.LogError($"{nameof(EnemyAttack)} on '{name}' has no {nameof(EnemyAttackConfig)}; the enemy never swings.", this);
+                return;
+            }
+
+            if (health == null)
+            {
+                Debug.LogError($"{nameof(EnemyAttack)} on '{name}' has no {nameof(HealthComponent)}; the enemy never swings.", this);
+                return;
+            }
+
+            _settings = config.ToSettings().Sanitize(out string error);
+            if (error != null)
+            {
+                string blocked = !_settings.HasValidHitbox && !error.StartsWith("Hitbox")
+                    ? " The hitbox is also invalid, so the enemy never swings."
+                    : string.Empty;
+                Debug.LogError($"{nameof(EnemyAttackConfig)} '{config.name}' used by '{name}': {error}{blocked}", this);
+            }
+
+            if (!_settings.HasValidHitbox)
+            {
+                return;
+            }
+
+            _timeline = new EnemyAttackTimeline(_settings);
+            _timeline.SwingStarted += OnSwingStarted;
+            _timeline.SwingEnded += OnSwingStopped;
+            _timeline.SwingCancelled += OnSwingStopped;
+            _scanner = new HitScanner(maxColliders, name, this);
+            health.Died += OnDied;
+        }
+
+        private void OnDestroy()
+        {
+            if (_timeline != null)
+            {
+                _timeline.SwingStarted -= OnSwingStarted;
+                _timeline.SwingEnded -= OnSwingStopped;
+                _timeline.SwingCancelled -= OnSwingStopped;
+            }
+
+            if (health != null)
+            {
+                health.Died -= OnDied;
+            }
+        }
+
+        /// <summary>
+        /// Starts a swing when this enemy can swing, is alive, is not swinging or cooling down, and
+        /// <paramref name="angleToTargetDegrees"/> is within the configured start-facing tolerance.
+        /// </summary>
+        public bool TryStartSwing(float angleToTargetDegrees)
+        {
+            if (_timeline == null || !enabled || health.IsDead)
+            {
+                return false;
+            }
+
+            if (!(Mathf.Abs(angleToTargetDegrees) <= _settings.StartFacingToleranceDegrees))
+            {
+                return false;
+            }
+
+            if (!_timeline.TryBegin())
+            {
+                return false;
+            }
+
+            _startedFrame = Time.frameCount;
+            return true;
+        }
+
+        /// <summary>Cancels a running swing at once (no damage, no cooldown). Does nothing between swings.</summary>
+        public void Cancel()
+        {
+            _timeline?.Cancel();
+        }
+
+        private void Update()
+        {
+            if (_timeline == null)
+            {
+                return;
+            }
+
+            // A swing requested earlier in this frame starts its wind-up now; its time runs from the next frame,
+            // so the wind-up is never shortened by the frame in which it was requested.
+            if (_startedFrame == Time.frameCount)
+            {
+                return;
+            }
+
+            _timeline.Tick(Time.deltaTime);
+        }
+
+        private void LateUpdate()
+        {
+            if (_timeline == null || !_timeline.HitOpenThisTick)
+            {
+                return;
+            }
+
+            // Covers a death raised by any source that did not reach OnDied before this check.
+            if (health.IsDead)
+            {
+                _timeline.Cancel();
+                return;
+            }
+
+            var attacker = new AttackerInfo(AttackerTeam, health.Health, TargetTeam);
+            _scanner.Scan(
+                transform.TransformPoint(_settings.HitboxCenter),
+                _settings.HitboxSize * 0.5f,
+                transform.rotation,
+                hitMask,
+                attacker,
+                _timeline.SwingId,
+                _settings.Damage,
+                gameObject);
+        }
+
+        private void OnDied()
+        {
+            _timeline.Cancel();
+            SetAttacking(false);
+            enabled = false;
+        }
+
+        private void OnSwingStarted() => SetAttacking(true);
+
+        private void OnSwingStopped() => SetAttacking(false);
+
+        private void SetAttacking(bool attacking)
+        {
+            if (attacking == _attacking)
+            {
+                return;
+            }
+
+            _attacking = attacking;
+            if (animator != null)
+            {
+                animator.SetBool(_attackingHash, attacking);
+            }
+        }
+
+#if UNITY_EDITOR
+        // Selected, outside or inside Play mode: the outline of the swing's hitbox.
+        private void OnDrawGizmosSelected()
+        {
+            if (config == null)
+            {
+                return;
+            }
+
+            EnemyAttackSettings s = config.ToSettings().Sanitize(out _);
+            if (!s.HasValidHitbox)
+            {
+                return;
+            }
+
+            Gizmos.matrix = transform.localToWorldMatrix;
+            Gizmos.color = new Color(1f, 0.3f, 0.1f);
+            Gizmos.DrawWireCube(s.HitboxCenter, s.HitboxSize);
+        }
+
+        // Play mode only: the hitbox filled while its hit window is open, selected or not.
+        private void OnDrawGizmos()
+        {
+            if (!Application.isPlaying || _timeline == null || !_timeline.HitOpenThisTick)
+            {
+                return;
+            }
+
+            Gizmos.matrix = transform.localToWorldMatrix;
+            Gizmos.color = new Color(1f, 0.1f, 0.1f, 0.4f);
+            Gizmos.DrawCube(_settings.HitboxCenter, _settings.HitboxSize);
+        }
+#endif
+    }
+}

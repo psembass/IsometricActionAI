@@ -21,8 +21,15 @@ namespace Game.Enemies
         /// <summary>Raised with (old, new) only on a real change.</summary>
         public event Action<EnemyAiState, EnemyAiState> StateChanged;
 
-        /// <summary>Applies the transition table once and returns the resulting state.</summary>
-        public EnemyAiState Evaluate(bool hasTarget, float distance)
+        /// <summary>Applies the transition table once and returns the resulting state. Same as with no swing running.</summary>
+        public EnemyAiState Evaluate(bool hasTarget, float distance) => Evaluate(hasTarget, distance, false);
+
+        /// <summary>
+        /// Applies the transition table once and returns the resulting state. While <paramref name="swinging"/>
+        /// is true an enemy in Attack that still has a target stays in Attack: the swing is committed, so the
+        /// lose-aggro and exit-margin checks wait for it to end. With no target it still goes to Idle.
+        /// </summary>
+        public EnemyAiState Evaluate(bool hasTarget, float distance, bool swinging)
         {
             switch (State)
             {
@@ -57,6 +64,11 @@ namespace Game.Enemies
                     break;
 
                 case EnemyAiState.Attack:
+                    if (hasTarget && swinging)
+                    {
+                        break;
+                    }
+
                     if (!hasTarget || distance > _settings.LoseAggroRadius)
                     {
                         SetState(EnemyAiState.Idle);

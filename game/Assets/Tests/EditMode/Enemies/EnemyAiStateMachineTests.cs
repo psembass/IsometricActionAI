@@ -148,5 +148,58 @@ namespace Game.Tests.EditMode.Enemies
 
             Assert.AreEqual(2, count);
         }
+
+        // --- enemy-attack: a running swing is committed ---
+
+        [Test]
+        public void SwingBlocksAttackToChase()
+        {
+            GoTo(EnemyAiState.Attack);
+
+            Assert.AreEqual(EnemyAiState.Attack, _machine.Evaluate(true, 2.0f, swinging: true));
+        }
+
+        [Test]
+        public void SwingBlocksAttackToIdleByDistance()
+        {
+            GoTo(EnemyAiState.Attack);
+
+            Assert.AreEqual(EnemyAiState.Attack, _machine.Evaluate(true, 13f, swinging: true));
+        }
+
+        [Test]
+        public void SwingDoesNotBlockIdleWithNoTarget()
+        {
+            GoTo(EnemyAiState.Attack);
+
+            Assert.AreEqual(EnemyAiState.Idle, _machine.Evaluate(false, 0f, swinging: true));
+        }
+
+        [Test]
+        public void ChaseResumesInFirstEvaluateAfterSwingEnds()
+        {
+            GoTo(EnemyAiState.Attack);
+            _machine.Evaluate(true, 2.0f, swinging: true);
+
+            Assert.AreEqual(EnemyAiState.Chase, _machine.Evaluate(true, 2.0f, swinging: false));
+        }
+
+        [Test]
+        public void SwingFlagDoesNotChangeOtherStates()
+        {
+            Assert.AreEqual(EnemyAiState.Chase, _machine.Evaluate(true, 7f, swinging: true));
+            Assert.AreEqual(EnemyAiState.Idle, _machine.Evaluate(true, 13f, swinging: true));
+        }
+
+        [Test]
+        public void TwoArgumentEvaluateMatchesNotSwinging()
+        {
+            var other = new EnemyAiStateMachine(new EnemyAiSettings(4.5f, 40f, 540f, 8f, 12f, 1.6f, 0.3f));
+            float[] distances = { 9f, 7f, 1f, 1.8f, 2.0f, 1f, 13f, 0.5f };
+            foreach (float d in distances)
+            {
+                Assert.AreEqual(other.Evaluate(true, d, false), _machine.Evaluate(true, d), $"distance {d}");
+            }
+        }
     }
 }

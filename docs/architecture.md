@@ -159,13 +159,13 @@ Each orc prefab root holds a capsule, `HealthComponent` (its own HP asset: `OrcA
 | `EnemyHitFeedbackConfig` | **Config.** `ScriptableObject` (`Assets/Data/Combat/EnemyHitFeedbackConfig.asset`), shared by both orcs. |
 | `EnemyHitFeedback` | **Adapter.** Disabled while idle. On `HealthComponent.Damaged` it sets the `Hit` trigger (only if HP is left), then triggers the flash and the shake. On `Died` it resets the `Hit` trigger. `Update` moves only the `Model` child and writes `_EmissionColor` through a property block, clearing both when done. The root and the collider never move. |
 
-The orc materials in `Art/Materials/Enemies/` have emission turned on at black, so the flash colour shows through the property block and the orc looks unchanged otherwise. The controllers use explicit transitions Idle, Move, Attack and Hit to Hit (trigger `Hit`) and Hit to Idle at the end of the clip, and there is no Any State to Hit, so a hit can never pull a dying orc out of Death. Hit is visual only until the AI change decides what a hit interrupts.
+**Known problem: the flash is not visible.** URP Lit only applies `_EmissionColor` when the `_EMISSION` keyword is on, and a property block cannot turn a keyword on. The orc materials in `Art/Materials/Enemies/` had it off (URP clears it for a black emission colour). They now carry a near-black emission colour (0.002) and the keyword, but the editor still reads the keyword as off after an asset refresh, so the flash is parked (see `docs/ai-log.md`). The idea if it is resumed: enable the keyword on per-renderer material instances in `EnemyHitFeedback.Awake`. The shake works (tuned to amplitude 0.07, push 0.11). While an orc swings (4.7), `EnemyHitFeedback` skips the `Hit` trigger so a hit never cuts the Attack clip; flash and shake still play. The controllers use explicit transitions Idle, Move, Attack and Hit to Hit (trigger `Hit`) and Hit to Idle at the end of the clip, and there is no Any State to Hit, so a hit can never pull a dying orc out of Death. Hit is visual only until the AI change decides what a hit interrupts.
 
 **Rule for future enemy AI and movement: stop on `HealthComponent.IsDead`.** `EnemyDeath` sets the root position every frame while the body sinks, so an AI mover that keeps running would fight it. Hits on a dying orc do nothing because `Health` already latches death and the hurtbox is off.
 
 ### 4.6 Enemy AI (`Game.Enemies`): notice, chase, stand and face
 
-Purpose: an orc notices the player, runs at them over a baked NavMesh, stops in attack range and turns to face them. Attack is a placeholder: no damage, hitbox or attack clip yet. Spec: `enemy-ai`.
+Purpose: an orc notices the player, runs at them over a baked NavMesh, stops in attack range and turns to face them. The Attack state only decides that the orc stands and faces the player; the swing itself is section 4.7. Spec: `enemy-ai`.
 
 **States.** Decided by the flat (horizontal) distance to the player against three radii, in `EnemyAiStateMachine`:
 
@@ -203,6 +203,33 @@ The gap between aggro and lose-aggro is the hysteresis for noticing; the exit ma
 
 **Movement option comparison (short).** Direct steering with capsule casts would behave the same on today's flat, empty floor and is fully unit-testable, but it gets stuck behind concave obstacles and makes enemies queue instead of spreading around the player. The NavMesh walks around any baked obstacle and spreads enemies, at the cost of engine-owned movement that EditMode cannot test, a bake step and one baked asset. The user chose NavMesh; the values handed to the agent are tested and the movement is checked in Play mode.
 
+### 4.7 Enemy attack (`Game.Enemies`, `Game.Combat`): orcs swing at the player
+
+Purpose: an orc in Attack range swings at the player with a timed wind-up, hit window, recovery and cooldown, and damages the player through the same hit path the player uses. Animation-only telegraph, no knockback. Spec: `enemy-attack`.
+
+**Timeline.** `EnemyAttackTimeline` runs Ready, WindUp, Active (the hit window), Recovery, Cooldown, then Ready. It is driven by delta time (exact at any frame rate, a long frame carries across phases, `dt = 0` pauses). `TryBegin` is only accepted in Ready. `Cancel` clears the hit flag, raises `HitWindowClosed` once if the window was open and starts no cooldown. Each swing gets a new `SwingId`.
+
+**Commit and cancel rules.** A swing is committed once it starts: the orc stops turning and the hitbox keeps the facing it had at the start. The player's hits cannot interrupt it. Only the orc's death, or the player's death (no target, so Idle), cancels it. A swing is requested only when the orc faces the player within the config's tolerance (20°).
+
+| Script | Role |
+|---|---|
+| `EnemyAttackSettings` | **Logic.** Immutable tunables: wind-up (at least 0.25 s), hit window, recovery, cooldown, damage (at least 1), hitbox centre and size, start-facing tolerance. `Sanitize(out error)` names the first bad field. |
+| `EnemyAttackTimeline` | **Logic.** The phases above, `TryBegin`, `Tick`, `Cancel`, `IsSwinging`, `HitOpenThisTick`, `SwingId`, `HitWindowOpened`/`HitWindowClosed`. |
+| `EnemyAttackConfig` | **Config.** One `ScriptableObject` per enemy type: `OrcAssassinAttackConfig` (wind-up 0.43, window 0.09, recovery 0.33, cooldown 0.60, damage 8) and `OrcDestroyerAttackConfig` (0.80, 0.18, 1.40, 1.20, damage 25) in `Assets/Data/Combat/`. Wind-up, window and recovery add up to the length of the Attack clip (measured, see `docs/ai-log.md`). |
+| `EnemyAttack` | **Adapter**, execution order 100. `Update` ticks the timeline, `LateUpdate` scans the hitbox while the window is open, `TryStartSwing(angle)` starts a swing, `Cancel()`, `IsSwinging`. It sets the animator bool `Attacking`. Died cancels it. Logs one error for a missing config or bad hitbox. Editor-only gizmos: outline when selected, filled while the window is open. |
+| `HitScanner` (`Game.Combat`) | The one overlap, hurtbox lookup, `HitResolver.Resolve` and `TakeDamage` routine, used by `PlayerHitDetector` and `EnemyAttack`. Collider buffer and lists are reused (no allocation per scan). |
+| `HealthLogger` (`Game.Combat`) | Logs "name took N from source (team), HP cur/max" on `Damaged` and "name died" on `Died`. On the Player (and any object a developer wants to watch). |
+
+**Shared hit path.** `AttackerInfo` gained an optional `OnlyTarget` team. `HitResolver.Resolve` drops any target whose team differs from it, so orcs scan with `OnlyTarget = Player` and ignore each other, Neutral dummies and themselves. With `OnlyTarget` null the results are the old ones for every team pair. `SwingHitTracker` still limits each swing to one hit per target.
+
+**The player is hittable.** The Player in `SampleScene` has a `HealthComponent` (`PlayerHealthConfig`, 100 HP), a `Hurtbox` (team Player) and a `HealthLogger`. The player's own attacks do not hurt the player (the player's team is not in its own target list). Nothing handles the player's death yet beyond the orcs going idle.
+
+**AI integration.** `AiTarget` takes the optional `HealthComponent` and `AiTargetRegistry.CurrentHealth` exposes it; both are cleared on unregister and on every Play start. `EnemyAi` treats a dead target as no target, passes `IsSwinging` to `EnemyAiStateMachine.Evaluate(hasTarget, distance, swinging)` (a running swing keeps the Attack state, so the distance rules cannot pull the orc out of it), skips turning while swinging, requests a swing after turning, and cancels the attack on Idle and on death.
+
+**Animator.** Each orc controller has the bool `Attacking`. Idle, Move and Hit go to Attack when it is true (no exit time, 0.05 s); Attack goes back to Idle when it is false or at the end of the clip (0.4 s blend). Assassin uses clip `atack17` at state speed 1.3; Destroyer uses `atack1` (`atack2` has root motion and is kept for a future special attack). `Moving`, `Hit` and `Die` are unchanged, and Death still cannot be left.
+
+**Frame order for an orc.** `EnemyAi.Update` decides and requests the swing, `EnemyAttack.Update` (order 100) ticks the timeline and sets `Attacking`, then `EnemyAttack.LateUpdate` scans the box if the window is open this frame.
+
 ## 5. How the pieces talk to each other
 
 **Frame order.** `PlayerCombat` has execution order -50, so it ticks before everything else. In one frame:
@@ -224,7 +251,7 @@ Two assembly definitions keep tests separate from shipped code:
 - `Game.Runtime` (`Assets/Scripts/`): all gameplay code, references the Input System.
 - `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): Editor-only, references `Game.Runtime` and the Unity test runners.
 
-The suite has **241 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
+The suite has **329 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
 
 | Test file | Covers |
 |---|---|
@@ -245,6 +272,11 @@ The suite has **241 EditMode tests** at the last recorded run (see `docs/ai-log.
 | `DestinationTrackerTests`, `AgentParametersTests` | Re-path threshold and reset; values handed to the agent |
 | `AiTargetRegistryTests` | Register, unregister (current and other) and clear |
 | `EnemyAiConfigTests` | Both orc AI assets load and sanitize cleanly; Assassin faster and quicker to turn, Destroyer longer reach |
+| `EnemyAttackSettingsTests` | Attack tuning validation: negative and NaN values, wind-up below the minimum, empty hit window, damage below 1, bad hitbox size, the error names the field |
+| `EnemyAttackTimelineTests` | Exact phase lengths at 30, 60 and 144 fps, one long frame, cooldown, `TryBegin` refused outside Ready, pause, cancel from each phase, new swing id per swing |
+| `EnemyAttackConfigTests` | Both attack assets load; Assassin lighter and faster than Destroyer; each hitbox reaches its AI attack range and no more than 0.5 m beyond |
+| `HitRulesTests` (extended) | `OnlyTarget`: Enemy attacker skips Enemy and itself, hits Player once per swing, null `OnlyTarget` keeps the old results |
+| `EnemyAiStateMachineTests` (extended), `AiTargetRegistryTests` (extended) | A running swing blocks Attack to Chase and Attack to Idle by distance; the registry's current health follows, clears on unregister and on clear |
 
 The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked by hand in Play mode, with steps recorded for each change.
 
@@ -269,6 +301,6 @@ game/Assets/
   Prefabs/ Audio/ UI/ Scenes/ Settings/
 ```
 
-Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, hit detection, and two orc enemies that can be hit, die and be removed, and that notice, chase over a baked NavMesh, stop in range and face the player (no enemy damage yet).
+Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, hit detection, and two orc enemies that can be hit, die and be removed, and that notice, chase over a baked NavMesh, stop in range, face the player and swing at them for damage (the player has 100 HP; its death is not handled yet).
 
 Planned in the scope (not implemented): knockback and hit-stop, a heavy attack, dodge with an invulnerability window, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.

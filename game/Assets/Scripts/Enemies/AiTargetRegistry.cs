@@ -1,3 +1,4 @@
+using Game.Combat;
 using UnityEngine;
 
 namespace Game.Enemies
@@ -10,24 +11,30 @@ namespace Game.Enemies
     {
         public static Transform Current { get; private set; }
 
+        /// <summary>Health of <see cref="Current"/>, or null when it has none. Enemies treat a dead one as no target.</summary>
+        public static HealthComponent CurrentHealth { get; private set; }
+
         // Static state survives when domain reload is off, so it is cleared on every Play mode start.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Clear()
         {
             Current = null;
+            CurrentHealth = null;
         }
 
-        public static void Register(Transform target)
+        public static void Register(Transform target, HealthComponent health = null)
         {
             Current = target;
+            CurrentHealth = health;
         }
 
-        /// <summary>Clears <see cref="Current"/> only when it is <paramref name="target"/>.</summary>
+        /// <summary>Clears <see cref="Current"/> and its health only when it is <paramref name="target"/>.</summary>
         public static void Unregister(Transform target)
         {
             if (Current == target)
             {
                 Current = null;
+                CurrentHealth = null;
             }
         }
     }

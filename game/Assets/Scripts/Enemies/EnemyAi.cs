@@ -25,6 +25,9 @@ namespace Game.Enemies
         [Tooltip("Agent that moves this enemy. Found on this object when empty.")]
         [SerializeField] private NavMeshAgent agent;
 
+        [Tooltip("Swing executor. Found on this object when empty. With none the Attack state does nothing, as before the enemy-attack change.")]
+        [SerializeField] private EnemyAttack attack;
+
         [Tooltip("Animator that gets the Moving bool. Found in the children when empty.")]
         [SerializeField] private Animator animator;
 
@@ -51,6 +54,11 @@ namespace Game.Enemies
             if (agent == null)
             {
                 agent = GetComponent<NavMeshAgent>();
+            }
+
+            if (attack == null)
+            {
+                attack = GetComponent<EnemyAttack>();
             }
 
             if (animator == null)
@@ -121,18 +129,21 @@ namespace Game.Enemies
         private void Update()
         {
             Transform target = AiTargetRegistry.Current;
-            bool hasTarget = target != null;
-            Vector3 position = transform.position;
-            Vector3 toTarget = hasTarget ? target.position - position : Vector3.zero;
-            toTarget.y = 0f;
-
-            if (!hasTarget && !_warnedNoTarget)
+            if (target == null && !_warnedNoTarget)
             {
                 _warnedNoTarget = true;
                 Debug.LogWarning($"{nameof(EnemyAi)} on '{name}' has no target; add an {nameof(AiTarget)} to the player. The enemy stays idle.", this);
             }
 
-            EnemyAiState state = _machine.Evaluate(hasTarget, toTarget.magnitude);
+            // A dead target counts as no target, so the enemy stops swinging and goes idle.
+            HealthComponent targetHealth = AiTargetRegistry.CurrentHealth;
+            bool hasTarget = target != null && (targetHealth == null || !targetHealth.IsDead);
+            Vector3 position = transform.position;
+            Vector3 toTarget = hasTarget ? target.position - position : Vector3.zero;
+            toTarget.y = 0f;
+
+            bool swinging = attack != null && attack.IsSwinging;
+            EnemyAiState state = _machine.Evaluate(hasTarget, toTarget.magnitude, swinging);
 
             Vector3 facing = Vector3.zero;
             if (state == EnemyAiState.Chase)
@@ -148,8 +159,9 @@ namespace Game.Enemies
                     facing = toTarget;
                 }
             }
-            else if (state == EnemyAiState.Attack)
+            else if (state == EnemyAiState.Attack && !swinging)
             {
+                // A running swing locks the facing: the hitbox keeps the direction it had when the swing started.
                 facing = toTarget;
             }
 
@@ -157,6 +169,13 @@ namespace Game.Enemies
             {
                 float yaw = FacingSolver.Step(transform.eulerAngles.y, facing, _settings.TurnSpeedDegrees, Time.deltaTime);
                 transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+
+            // Ask for a swing after turning, so the angle is the one the swing will start with. The attack
+            // ignores the request while cooling down or outside its start-facing tolerance.
+            if (state == EnemyAiState.Attack && !swinging && attack != null && toTarget != Vector3.zero)
+            {
+                attack.TryStartSwing(Vector3.SignedAngle(transform.forward, toTarget, Vector3.up));
             }
 
             SetMoving(state != EnemyAiState.Dead && agent.velocity.sqrMagnitude > MovingSpeedThreshold * MovingSpeedThreshold);
@@ -176,6 +195,11 @@ namespace Game.Enemies
                 _tracker.Reset();
             }
 
+            if (newState == EnemyAiState.Idle && attack != null)
+            {
+                attack.Cancel();
+            }
+
             if (newState == EnemyAiState.Idle || newState == EnemyAiState.Attack)
             {
                 agent.isStopped = true;
@@ -187,6 +211,11 @@ namespace Game.Enemies
         private void OnDied()
         {
             _machine.Kill();
+            if (attack != null)
+            {
+                attack.Cancel();
+            }
+
             SetMoving(false);
             if (agent != null && agent.enabled)
             {

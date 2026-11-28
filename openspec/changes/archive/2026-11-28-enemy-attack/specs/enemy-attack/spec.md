@@ -1,0 +1,201 @@
+## ADDED Requirements
+
+### Requirement: An enemy in Attack swings in four timed phases
+An enemy whose AI state is Attack SHALL run a swing made of, in order: a wind-up, an active hit window, a recovery, and then a cooldown. Only during the hit window may the swing damage anything. After the cooldown the enemy MAY start the next swing if it is still in Attack and its target is alive. Every phase SHALL follow game time, so nothing advances while the time scale is 0.
+
+#### Scenario: Full timeline of an Assassin swing
+- **WHEN** an Orc Assassin enters Attack facing the player and nothing interrupts it
+- **THEN** the wind-up lasts 0.43 s, the hit window then lasts 0.09 s, the recovery then lasts 0.33 s, and the next swing can start no earlier than 0.60 s after the recovery ends
+
+#### Scenario: First swing starts at once
+- **WHEN** an enemy that has not swung yet enters Attack with the player in range and in front of it
+- **THEN** its wind-up starts in that frame, without waiting for a cooldown
+
+#### Scenario: Repeats while the player stays
+- **WHEN** the player stands still next to an Orc Destroyer for 10 s
+- **THEN** the Destroyer swings repeatedly, and consecutive swings start at least 0.80 + 0.18 + 1.40 + 1.20 s apart
+
+#### Scenario: Paused
+- **WHEN** the time scale is 0 during a wind-up
+- **THEN** the wind-up does not advance and no damage is dealt until time runs again
+
+#### Scenario: One long frame
+- **WHEN** a single frame is longer than a whole hit window and spans its start and end
+- **THEN** the swing still passes through the hit window and damages a target that is inside the hitbox, once
+
+### Requirement: Each orc's swing is tuned by its own configuration
+Each enemy type SHALL take its damage, wind-up time, hit-window time, recovery time, cooldown time, hitbox centre and size, and start-facing tolerance from its own designer-editable configuration. Orc Assassin's wind-up, recovery and cooldown MUST be shorter than Orc Destroyer's, and Orc Assassin's damage MUST be lower than Orc Destroyer's. Changing the configuration SHALL need no code change.
+
+#### Scenario: Assassin is quicker and lighter
+- **WHEN** both orcs swing at the same player from their own attack range
+- **THEN** the Assassin's hit lands sooner and removes less HP than the Destroyer's
+
+#### Scenario: Retune in the asset
+- **WHEN** a designer sets the Destroyer's damage to 40
+- **THEN** the Destroyer's next hit removes 40 HP, and the Assassin is unchanged
+
+### Requirement: Swing tuning is validated
+A negative or non-number time or damage MUST be reported as an error naming the field and enemy, and that field SHALL be used as 0. A wind-up shorter than the minimum telegraph time, a hit window of 0 or less, or a damage below 1 MUST also be reported as an error naming the field; the field SHALL be raised to the minimum telegraph time, to the smallest positive hit window, or to 1. A hitbox size that is not greater than zero on every axis MUST be reported as an error naming the field, and the enemy SHALL not swing. A missing configuration MUST be reported as an error naming the enemy, which SHALL then never swing.
+
+The minimum telegraph time is 0.25 s.
+
+#### Scenario: Wind-up too short to read
+- **WHEN** an orc's wind-up is set to 0.1 s
+- **THEN** an error naming the wind-up field is logged and the wind-up is 0.25 s
+
+#### Scenario: Missing configuration
+- **WHEN** an orc has no attack configuration and Play mode starts
+- **THEN** one error naming the orc is logged, the orc still chases and faces the player, and it never deals damage
+
+### Requirement: A swing starts only when the enemy faces its target
+A swing SHALL start only when the angle between the enemy's facing and the direction to the target is at or below the configured start-facing tolerance. Until then the enemy SHALL keep turning toward the target at its turn speed, as in Attack today, and SHALL not start a wind-up.
+
+#### Scenario: Arrives facing away
+- **WHEN** an Orc Destroyer enters Attack while facing 180 degrees away from the player
+- **THEN** it turns first and starts its wind-up only once the angle is within the tolerance
+
+### Requirement: The swing's hitbox is tested through the player's hit path
+During its hit window, the enemy's swing SHALL find its targets, filter them by team, limit them to one hit per swing and apply damage through the same hit rules that the player's attacks use (hit-detection). The hitbox SHALL be a box whose centre offset and size come from the enemy's configuration and which follows the enemy's position and facing. The hit SHALL carry the swing's damage, the enemy as source and the Enemy team.
+
+#### Scenario: Player in front is hit
+- **WHEN** the player stands 1.2 m in front of an Orc Assassin when its hit window opens
+- **THEN** the player takes 8 damage once, and the damage notification reports the Assassin as source and the Enemy team
+
+#### Scenario: Hit once per swing
+- **WHEN** the player stays inside the Destroyer's hitbox for the whole hit window
+- **THEN** the player takes 25 damage exactly once during that swing
+
+#### Scenario: Next swing hits again
+- **WHEN** the player stays in range through two swings
+- **THEN** the player takes damage once in each swing
+
+#### Scenario: Outside the window
+- **WHEN** the player is inside the hitbox during the wind-up or the recovery but not during the hit window
+- **THEN** the player takes no damage
+
+#### Scenario: Box follows facing
+- **WHEN** the player stands behind an enemy that is swinging at the front
+- **THEN** the player takes no damage
+
+### Requirement: An enemy swing damages only the Player team
+An enemy swing SHALL damage only targets on the Player team. It MUST NOT damage another enemy, a training dummy, a Neutral target or the swinging enemy itself, whatever their position.
+
+#### Scenario: Orcs next to each other
+- **WHEN** an Orc Assassin and an Orc Destroyer stand side by side and the Assassin's hitbox overlaps the Destroyer
+- **THEN** the Destroyer takes no damage and shows no hit feedback
+
+#### Scenario: Player and orc in the box
+- **WHEN** the player and another orc are both inside an Orc Destroyer's hitbox during its hit window
+- **THEN** only the player takes damage
+
+#### Scenario: Neutral target
+- **WHEN** a target on the Neutral team is inside an enemy's active hitbox
+- **THEN** it takes no damage
+
+### Requirement: A swing reaches at least the enemy's attack range
+Each orc's hitbox SHALL reach at least its own attack range in front of the enemy, so a player standing at that distance is hit by a swing that was aimed at them. It MUST NOT reach more than 0.5 m beyond the attack range.
+
+#### Scenario: Player at the edge of the range
+- **WHEN** the player stands exactly 1.6 m from an Orc Assassin that has just started a swing, and stays there
+- **THEN** the player takes 8 damage when the hit window opens
+
+#### Scenario: Far outside the range
+- **WHEN** the player stands 3.0 m in front of an Orc Destroyer during its hit window
+- **THEN** the player takes no damage
+
+#### Scenario: Retuning is caught by a test
+- **WHEN** a designer shortens a hitbox so it no longer reaches its orc's attack range and runs the EditMode tests
+- **THEN** a test fails naming that orc
+
+### Requirement: The wind-up is telegraphed by the Attack animation
+When a swing starts, the enemy SHALL play its Attack animation from the start, in the same frame. The animation is the only telegraph: no extra effect, colour change or sound is added. The wind-up SHALL last at least the minimum telegraph time, so the player always has that long between the animation's start and the first possible damage. When the swing ends or is cancelled, the enemy SHALL return to its Idle animation.
+
+#### Scenario: Animation starts with the wind-up
+- **WHEN** an Orc Destroyer starts a swing
+- **THEN** its Attack animation starts in that frame and the first damage can come no sooner than 0.80 s later
+
+#### Scenario: Back to idle
+- **WHEN** a swing ends and the enemy stays in Attack
+- **THEN** it blends back to its idle clip during the cooldown
+
+#### Scenario: Retuned total length
+- **WHEN** a designer changes a wind-up time
+- **THEN** only the timing of damage changes, and a tooltip on the configuration tells the designer to keep the swing's total length equal to the attack clip's length
+
+### Requirement: A swing is committed once it starts
+Once the wind-up has started, the enemy SHALL keep its facing and position until the swing ends, and the swing MUST NOT be cancelled because the player moved or left the attack range. The hitbox keeps the facing the enemy had when the swing started, so a player who has left the hitbox by the time the hit window opens takes no damage. The AI SHALL not switch from Attack to Chase while a swing runs; it SHALL apply its normal rules again as soon as the swing ends.
+
+#### Scenario: Player steps out during the wind-up
+- **WHEN** the player is in an Orc Destroyer's attack range when its wind-up starts and walks to 3 m before the hit window opens
+- **THEN** the Destroyer finishes the whole swing without moving, the player takes no damage, and the Destroyer then switches to Chase
+
+#### Scenario: Player steps aside
+- **WHEN** the player moves 1.5 m sideways during an Assassin's wind-up and stays out of the box
+- **THEN** the player takes no damage, and the Assassin does not turn toward the player until the swing ends
+
+#### Scenario: Player stays
+- **WHEN** the player stays where the swing was aimed
+- **THEN** the player takes damage when the hit window opens
+
+### Requirement: A swing cannot be interrupted by the player's hits
+Damage taken by the enemy MUST NOT cancel, delay or shorten its swing. A non-lethal hit SHALL leave all four phases running on their own timeline. Only the enemy's death cancels a swing.
+
+#### Scenario: Hit during the wind-up
+- **WHEN** the player hits an Orc Destroyer with a non-lethal attack during its wind-up
+- **THEN** the Destroyer finishes its wind-up on time and its hit window opens at the same time as without the hit
+
+#### Scenario: Three-hit combo on a swinging enemy
+- **WHEN** the player lands a full three-attack combo on an Orc Destroyer during one swing, without killing it
+- **THEN** the swing is not cut short and the Destroyer's hit window still opens and closes on schedule
+
+### Requirement: The enemy dying cancels its swing at once
+When an enemy dies, its swing SHALL be cancelled in that same moment, from any phase. The hit window MUST close, no damage MUST be dealt by that swing afterwards, and no further swing MUST start. This holds even when the enemy dies in the same frame in which its hit window was open.
+
+#### Scenario: Killed during the wind-up
+- **WHEN** the player kills an Orc Assassin during its wind-up
+- **THEN** the swing is cancelled, its hit window never opens and the player takes no damage
+
+#### Scenario: Killed during the hit window
+- **WHEN** the player kills an Orc Destroyer while its hit window is open
+- **THEN** the hit window closes in that frame and the player takes no damage from that swing in that frame or later
+
+#### Scenario: Killed in the frame the window opens
+- **WHEN** the player's lethal hit and the enemy's hit window opening fall in the same frame, whichever script runs first
+- **THEN** the enemy deals no damage
+
+#### Scenario: Dead enemies stay harmless
+- **WHEN** a dead orc's body is inside the player's space
+- **THEN** it deals no damage and shows no attack animation
+
+### Requirement: The player dying cancels the enemy swing
+When the player's health dies, every enemy's running swing SHALL be cancelled in the next frame at the latest, and every enemy SHALL treat the player as no target: it stops swinging, returns to Idle and shows its idle animation. A hit that lands on the player in the same frame as its death MUST NOT cause any further damage notification. What happens to the player itself after death is outside this capability.
+
+#### Scenario: Player dies mid-swing
+- **WHEN** a Destroyer's hit kills the player while a second orc is in its wind-up
+- **THEN** the second orc's swing is cancelled, its hit window never opens and it goes to Idle
+
+#### Scenario: Player already dead
+- **WHEN** the player is dead and an orc stands next to it
+- **THEN** the orc does not start a swing and plays no attack animation
+
+### Requirement: The player can be hit and shows its damage
+The player SHALL have health from a designer-editable configuration (100 max HP by default) and SHALL be hittable by enemy swings as a target on the Player team. Each hit the player takes SHALL be logged to the console with the damage, the attacker and the HP left. A missing player health configuration MUST be reported as an error naming the player object, and then enemy swings pass through the player.
+
+#### Scenario: Hit is logged
+- **WHEN** the player at 100 of 100 HP takes an Orc Assassin's 8-damage hit
+- **THEN** one console line reports 8 damage from the Assassin and 92 of 100 HP left
+
+#### Scenario: Player's own attacks
+- **WHEN** the player attacks with the player's hurtbox on
+- **THEN** the player takes no damage from its own swing
+
+### Requirement: Enemy swing hitboxes can be drawn for debugging in the editor
+In the editor, selecting an enemy SHALL draw the outline of its hitbox. In Play mode, the hitbox SHALL be drawn filled while its hit window is open, whether or not the enemy is selected. This drawing MUST NOT exist in builds.
+
+#### Scenario: Outline when selected
+- **WHEN** an orc prefab instance is selected in the editor
+- **THEN** the outline of its swing hitbox is drawn in front of it
+
+#### Scenario: Filled while active
+- **WHEN** an orc's hit window is open in Play mode with Gizmos enabled
+- **THEN** its hitbox is drawn filled for that time and not afterwards

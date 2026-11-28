@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 3506195312369109005}
   - component: {fileID: 1974033419066955745}
   - component: {fileID: 1590869488959953609}
+  - component: {fileID: 579566437411337489}
   m_Layer: 0
   m_Name: OrcAssassin
   m_TagString: Untagged
@@ -194,6 +195,26 @@ MonoBehaviour:
   animator: {fileID: 5474966152296054164}
   movingParameter: Moving
   repathDistance: 0.25
+--- !u!114 &579566437411337489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7003305858141305557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 940a20f007d1b96428cdf853fbbfb500, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAttack
+  config: {fileID: 11400000, guid: 47205c78250ea7e42abc7d07e296a7c6, type: 2}
+  health: {fileID: 0}
+  animator: {fileID: 5474966152296054164}
+  attackingParameter: Attacking
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  maxColliders: 8
 --- !u!1001 &5474966152288684276
 PrefabInstance:
   m_ObjectHideFlags: 0

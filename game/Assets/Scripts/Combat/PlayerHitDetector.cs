@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Game.Combat
@@ -6,8 +5,8 @@ namespace Game.Combat
     /// <summary>
     /// Thin adapter that turns the combo's hit window into damage. In LateUpdate (after movement has
     /// moved and turned the player) it asks <see cref="PlayerCombat"/> which attack's window was open
-    /// this frame and, if one was, overlaps that attack's hitbox with the physics world. The hit rules
-    /// live in <see cref="HitResolver"/>.
+    /// this frame and, if one was, scans that attack's hitbox through the shared <see cref="HitScanner"/>.
+    /// The hit rules live in <see cref="HitResolver"/>.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerHitDetector : MonoBehaviour
@@ -25,11 +24,7 @@ namespace Game.Combat
         [Tooltip("Most colliders one overlap query can return. Extra colliders are ignored with a one-time warning.")]
         [SerializeField, Min(1)] private int maxColliders = 16;
 
-        private readonly SwingHitTracker _tracker = new SwingHitTracker();
-        private readonly List<HitCandidate> _candidates = new List<HitCandidate>();
-        private readonly List<Health> _results = new List<Health>();
-        private Collider[] _buffer;
-        private bool _warnedBufferFull;
+        private HitScanner _scanner;
 
         private void Awake()
         {
@@ -50,7 +45,7 @@ namespace Game.Combat
                 self = GetComponent<HealthComponent>();
             }
 
-            _buffer = new Collider[maxColliders];
+            _scanner = new HitScanner(maxColliders, name, this);
         }
 
         private void LateUpdate()
@@ -62,40 +57,16 @@ namespace Game.Combat
             }
 
             AttackHitConfig hit = combat.Timings.GetStep(step).hit;
-            _tracker.Begin(combat.HitSwingIdThisTick);
-
-            Vector3 center = transform.TransformPoint(hit.hitboxCenter);
-            int count = Physics.OverlapBoxNonAlloc(
-                center,
+            var attacker = new AttackerInfo(team, self != null ? self.Health : null);
+            _scanner.Scan(
+                transform.TransformPoint(hit.hitboxCenter),
                 hit.hitboxSize * 0.5f,
-                _buffer,
                 transform.rotation,
                 hitMask,
-                QueryTriggerInteraction.Collide);
-
-            if (count >= _buffer.Length && !_warnedBufferFull)
-            {
-                _warnedBufferFull = true;
-                Debug.LogWarning($"{nameof(PlayerHitDetector)} on '{name}' filled its collider buffer ({_buffer.Length}); some targets may be missed. Raise Max Colliders.", this);
-            }
-
-            _candidates.Clear();
-            for (int i = 0; i < count; i++)
-            {
-                if (HurtboxRegistry.TryGet(_buffer[i], out Hurtbox hurtbox) && hurtbox.HealthComponent != null)
-                {
-                    _candidates.Add(new HitCandidate(hurtbox.HealthComponent.Health, hurtbox.Team));
-                }
-            }
-
-            _results.Clear();
-            var attacker = new AttackerInfo(team, self != null ? self.Health : null);
-            HitResolver.Resolve(_candidates, _candidates.Count, attacker, _tracker, _results);
-
-            for (int i = 0; i < _results.Count; i++)
-            {
-                _results[i].TakeDamage(new DamageInfo(hit.damage, gameObject, team));
-            }
+                attacker,
+                combat.HitSwingIdThisTick,
+                hit.damage,
+                gameObject);
         }
 
 #if UNITY_EDITOR

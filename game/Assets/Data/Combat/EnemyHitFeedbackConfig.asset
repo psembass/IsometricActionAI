@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 58e69980ce4927942b28eed7d2b28cb6, type: 3}
   m_Name: EnemyHitFeedbackConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyHitFeedbackConfig
-  flashSeconds: 0.1
-  flashColor: {r: 1, g: 1, b: 1, a: 1}
+  flashSeconds: 0.2
+  flashColor: {r: 3, g: 3, b: 3, a: 1}
   shakeSeconds: 0.15
-  shakeAmplitude: 0.05
+  shakeAmplitude: 0.07
   shakeFrequency: 30
-  pushDistance: 0.08
+  pushDistance: 0.11

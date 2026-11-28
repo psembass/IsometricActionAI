@@ -475,3 +475,91 @@
 - If an agent is turned off and on again (not something the game does), the orc keeps its Chase state without a path until the target moves 0.25 m. Not handled because pooling is not built.
 - The navigation destination is the player's position at the orc's own height, so the player does not need to be on the mesh; I did not test a player standing on a ledge.
 - Nothing is committed. The new `.meta` files, assets, the NavMesh data and the edited scene, prefabs and controllers are all uncommitted.
+
+## 2026-11-26: enemy-attack, groups 1–3 (shared hit path, swing timeline, configs, adapter)
+
+**What I did** (tasks 1.1 to 3.2; 7 of 18 done; groups 4 to 7 are still open)
+- `Game.Combat.HitScanner`: the overlap → `HurtboxRegistry` → `HitResolver` → `TakeDamage` code moved out of `PlayerHitDetector`, which now only computes its box and calls `Scan`. The code was moved, not rewritten. The buffer-full warning now reads "Hit scan of '<name>' filled its collider buffer…" instead of naming `PlayerHitDetector`.
+- `AttackerInfo` got an optional `Team? OnlyTarget` (default null), and `HitResolver.Resolve` got one extra condition.
+- `Game.Enemies`: `EnemyAttackSettings` (with `Sanitize`, `MinWindUp = 0.25`, `MinActive = 0.01`), `EnemyAttackTimeline` (with the `EnemyAttackPhase` enum), the `EnemyAttackConfig` ScriptableObject, and the `EnemyAttack` adapter at `[DefaultExecutionOrder(100)]`. `EnemyAiStateMachine.Evaluate(hasTarget, distance, swinging)` is a new overload, and the two-argument call forwards to it with `false`.
+- Assets: I created `OrcAssassinAttackConfig` (8 dmg, 0.35 / 0.10 / 0.40 / 0.60 s, hitbox centre z 1.0, size 1.2 × 1.6 × 1.8, so it reaches 1.9 m against a 1.6 m range) and `OrcDestroyerAttackConfig` (25 dmg, 0.90 / 0.15 / 0.80 / 1.20 s, centre z 1.2, size 1.6 × 2.0 × 2.2, so it reaches 2.3 m against a 2.0 m range). I made them with an MCP editor script (`CreateInstance` and `CreateAsset`), not by writing YAML. Both have a 20° start-facing tolerance. These are the spec's example values. Task 5.1 replaces the times with values measured from the clips.
+- Tests: EditMode went from 241 to 324, all passing. The new tests are: 15 in `HitRulesTests`, 6 in `EnemyAiStateMachineTests`, plus the new `EnemyAttackSettingsTests`, `EnemyAttackTimelineTests` and `EnemyAttackConfigTests`. No existing test was edited, only appended to. The console was clean after compiling.
+
+**What had to be corrected**
+- You corrected nothing. You approved the file list and asked me to stop after group 3.
+- My own slip: the first asset-creation call ran into a domain reload, and nothing was created. I checked the folder and ran it again.
+
+**Unsure about**
+- `MinActive = 0.01 s`: the spec says "the smallest positive hit window" without a number, so I picked a value.
+- The 20° start-facing tolerance has no value in the spec. It is a starting value.
+- When the AI requests a swing, `EnemyAttack` skips the tick in that frame, so the wind-up's time starts on the next frame. Without that, the wind-up would be one frame shorter than the animation's lead time, because `EnemyAi` (order 0) asks before `EnemyAttack` (order 100) ticks.
+- `EnemyAttackConfigTests` also checks that each hitbox's back edge is not behind the orc. That guards the "player behind is not hit" scenario. The task list did not name this test.
+- I have not yet run the Play-mode part of 1.1 (the three-hit combo on the dummy still dealing 10, 10 and 25 and ending at 455 HP). It is yours to check:
+  1. Open `SampleScene` and press Play.
+  2. Walk to the training dummy and do the full three-hit combo once.
+  3. The console should show 10, 10 and 25 damage, and the dummy should end at 455 HP, with no errors.
+- Nothing is committed.
+
+## 2026-11-27: enemy-attack, group 4 and group 5 (player health, clip measurements, animator, prefabs)
+
+**What I did** (tasks 4.1 to 4.3, 5.1, 5.3; 5.2 built but waiting for your Play-mode check)
+- Player: `HealthLogger`, `PlayerHealthConfig` (100 HP), `AiTarget` and `AiTargetRegistry` now carry an optional `HealthComponent` / `CurrentHealth`; the Player in `SampleScene` has a `HealthComponent`, a Player-team `Hurtbox` and the logger. 5 new registry tests; EditMode is at 329, all passing.
+- 5.1 measured both Attack clips by sampling them on a temporary prefab instance (removed again) and tracking the weapon bone in the orc's local space:
+  - Assassin `atack17`: 1.10 s, weapon arrives in front at about 0.58 s and leaves at about 0.67 s.
+  - Destroyer `atack2` (first choice): 1.208 s, weapon arrives in front at about 0.52 s. Problem: matched to the raw clips, the Destroyer would be quicker than the Assassin, which the spec forbids. You chose to speed up the Assassin: its Attack state now runs at speed 1.3 (clip 0.846 s, weapon arrives at about 0.43 s).
+  - You then pointed out that `atack2` has root motion and is better kept for a special attack, and chose `atack1` for the Destroyer's basic attack. Measured `atack1`: 2.375 s, hips drift under 0.15 m, weapon winds back to 1.4 m behind the orc at about 0.5 s, reaches the front at about 0.80 s (peak 1.84 m at 0.92 s) and sweeps away by about 0.98 s. The Destroyer's Attack state now uses it at speed 1.
+  - Configs now: Assassin 0.43 / 0.09 / 0.33 s (sum 0.85, clip 0.846), Destroyer 0.80 / 0.18 / 1.40 s (sum 2.38, clip 2.375). Cooldowns (0.60 and 1.20 s) and damage (8 and 25) are unchanged. The example values in `specs/enemy-attack/spec.md` and `design.md` are updated to match.
+- 5.2: both controllers got the bool `Attacking`, with `Idle`, `Move` and `Hit` to `Attack` when true, and `Attack` to `Idle` when false or at the end of the clip. `Moving`, `Hit` and `Die` are untouched.
+- 5.3: `EnemyAttack` with its config and the `Model` Animator is on both prefabs.
+
+**What had to be corrected**
+- You chose between the two ways of resolving the Assassin/Destroyer timing conflict; I had not planned for the clips to disagree with the spec.
+- My own slips: my first clip sampling ran on the prefab root and returned a frozen pose, because the clip's bone paths are relative to the child `Model` that holds the Animator; I sampled that object instead. You also told me your hits on orcs print nothing, which is right: only the dummy and the Player have a logger.
+
+**Unsure about**
+- You checked the Animator flag yourself and it works. The first Attack to Idle blend (0.1 s) looked like a snap, so I tried 0.25 s, then 2.5 s as a test to prove the blend works; you chose 0.4 s, which is now set on both orcs' Attack to Idle transitions (both the `Attacking` false one and the end-of-clip one). Earlier note, kept for the record: I could not run the Animator check in Play mode, because the editor did not advance frames while in the background. Your steps: press Play, select an orc's `Model` child, open the Animator window, tick `Attacking` (Attack should play from the start), untick it mid-clip (it should blend back to Idle), then trigger `Die` during Attack (Death should play).
+- The Attack to Idle exit-time transition and the `Idle` to `Attack` transition can replay the clip for a frame if `Attacking` is still true at the clip's end. The swing ends at the same moment, so it should be harmless; the manual checks in 7.1 will show it.
+- The Assassin's hit window (0.09 s) is short on purpose, from the time the weapon is in front. If it feels too tight, widen it and shorten the recovery by the same amount.
+- Nothing is committed.
+
+### 2026-11-27: hit feedback fix (found while checking 6.2)
+- User reported flash and shake not visible on hit, only the Hit animation.
+- Cause of the flash: all 21 orc materials (`Assets/Art/Materials/Enemies/`, URP Lit) had the `_EMISSION` keyword off, so the `_EmissionColor` set through the property block was ignored. Enabled the keyword on all 21 (GI flag set to None) through a script-execute snippet.
+- Shake: no code fault found (config assigned, no clip animates the model position, console clean); the motion was just small. `EnemyHitFeedbackConfig`: flash 0.1 -> 0.2 s, flash colour white -> HDR 3x white, shake amplitude 0.05 -> 0.1, push 0.08 -> 0.15.
+- Unsure: not verified in Play mode by me; the flash may have been missing since enemy-health-death.
+- Update: shake tuned down to amplitude 0.07, push 0.11 (user: first increase was too strong). Flash still not visible: the `_EMISSION` keyword is saved in the 21 material files (emission colour 0.002 so URP keeps it) but reads as off in the editor after an asset refresh. Flash deferred by the user for now. Idea if resumed: enable the keyword on per-renderer material instances in `EnemyHitFeedback.Awake`. The 21 material edits are left in place (invisible).
+- 6.1 and 6.2 confirmed by the user in Play mode (orc walks up, turns, swings, swings again after cooldown; non-lethal hit on a swinging orc shakes it without cutting Attack; hit during cooldown plays Hit). Flash excluded, see above.
+
+## 2026-11-28: enemy-attack, groups 6 and 7 (AI integration, docs, final entry)
+
+**What I did (whole change).** Added the shared `HitScanner` and `AttackerInfo.OnlyTarget`; the plain C# `EnemyAttackSettings` and `EnemyAttackTimeline` with the `swinging` overload of `EnemyAiStateMachine.Evaluate`; `EnemyAttackConfig` plus the two attack assets; the `EnemyAttack` adapter (order 100); `HealthLogger`, `PlayerHealthConfig`, player `HealthComponent` and `Hurtbox`, and `AiTarget`/`AiTargetRegistry` health; the `Attacking` animator bool and transitions on both orcs; `EnemyAi` and `EnemyHitFeedback` integration. `docs/architecture.md` got section 4.7 and updated test table. `docs/assets.md` is unchanged (no new assets). EditMode suite: 329 of 329 (241 before, 88 new). Existing tests were only extended (1.2, 2.3, 4.2), nothing deleted or changed.
+
+**What I had to correct.**
+- Clip/spec conflict: the Destroyer clip was quicker than the Assassin's; user chose to speed up the Assassin (state speed 1.3). User also picked `atack1` for the Destroyer (`atack2` has root motion).
+- Attack to Idle blend looked missing at 0.1 s; a 2.5 s diagnostic proved it works; set to 0.4 s.
+- I miscounted progress after group 4 (said 11/18, was 10/18).
+- Hit feedback: the user saw only the Hit animation. Found the flash was never visible (URP `_EMISSION` keyword off on the orc materials; enabling it was not reliable) and the shake was too small. Shake tuned (0.07 / 0.11). Flash parked by the user.
+
+**What I was unsure about.**
+- The two provisional answers in the design (Assassin's speed-up of the clip, and Destroyer using `atack1`) were resolved by the user as above; the example values in the spec were updated to the measured ones.
+- I could not run Play mode checks myself (the editor does not advance frames in the background), so all Play-mode behaviour was checked by the user: 6.1 and 6.2 pass, 7.1 below is pending.
+- The flash remains unresolved (see the hit feedback entry above).
+- The player's death is not handled beyond orcs going idle; the player still responds to input.
+
+**7.1 manual checks (Play mode, `SampleScene`).** Open the Console, press Play, then report pass or fail for each:
+- a. Walk into the Assassin's reach and stay. Each swing logs one "Player took 8 from OrcAssassin (Enemy), HP n/100" and never two for one swing.
+- b. Do the same with the Destroyer: the wind-up is visibly longer and one hit logs 25.
+- c. Stand directly behind and then beside an orc while it swings: no damage log.
+- d. Stand in front, then walk out of the box during the wind-up: no damage; the orc still finishes the swing and then chases.
+- e. Put both orcs side by side, with the player away: neither takes damage from the other, and each hitbox gizmo overlaps the other orc without effect.
+- f. Kill an orc during its wind-up, then another during the hit window (watch the gizmo fill): no damage logged for that swing.
+- g. Let the orcs reduce the player to 0 mid-swing: "Player died" is logged, every orc goes idle, and no more damage appears.
+- h. Set Time Scale to 0 (Edit > Project Settings > Time) in Play mode: swings, cooldowns and animations stop; restore 1 afterwards.
+- i. Select an orc in the Hierarchy with Gizmos on: the hitbox outline shows, and it fills while the hit window is open.
+- Finish with the Console clean of errors and warnings.
+- 7.1 reported by the user as "all seems ok" for checks a to i (not itemised pass/fail per check). All 18 tasks ticked. The flash is the one known gap.
+
+## 2026-11-28: enemy-attack archived
+- Synced the five delta specs into the main specs by hand (agent-driven merge): new `enemy-attack` (14 requirements, Purpose written by me since the delta had none); `enemy-ai` (rename plus three modified requirements, Purpose line now points to enemy-attack); `enemy-hit-feedback`, `enemy-visual` (modified plus one added) and `hit-detection` (two added). Checked every delta requirement and scenario exists in its main spec. `openspec validate --specs`: 10 of 10 pass, length warnings only.
+- Archived as `openspec/changes/archive/2026-11-28-enemy-attack` (`--skip-specs`, since the sync was already done).
+- Unsure: the synced specs still say a hit flashes the orc, but the flash is not visible yet (parked). Nothing is committed.
