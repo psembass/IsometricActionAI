@@ -30,6 +30,9 @@ namespace Game.Movement
         private static readonly int Attack2RecoveryHash = Animator.StringToHash("Attack2_Recovery");
         private static readonly int Attack3Hash = Animator.StringToHash("Attack3");
 
+        // Added by the player-death-and-hud change. Entered only from PlayDeath.
+        private static readonly int DeathHash = Animator.StringToHash("Death");
+
         [Tooltip("Optional. Its combo state changes crossfade the attack animations. Found on this object when empty.")]
         [SerializeField] private PlayerCombat combat;
 
@@ -98,6 +101,20 @@ namespace Game.Movement
 
                     break;
             }
+        }
+
+        /// <summary>
+        /// Crossfades to the one-shot Death state and then disables this component, so neither combo
+        /// state changes nor the Speed write can replace the death animation. The last pose is held.
+        /// </summary>
+        public void PlayDeath(float crossfadeSeconds)
+        {
+            if (animator != null)
+            {
+                CrossFade(DeathHash, crossfadeSeconds);
+            }
+
+            enabled = false;
         }
 
         // Time offset 0 restarts a state even when it is entered again, such as a buffered Attack1.

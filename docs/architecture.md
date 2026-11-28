@@ -230,6 +230,16 @@ Purpose: an orc in Attack range swings at the player with a timed wind-up, hit w
 
 **Frame order for an orc.** `EnemyAi.Update` decides and requests the swing, `EnemyAttack.Update` (order 100) ticks the timeline and sets `Attacking`, then `EnemyAttack.LateUpdate` scans the box if the window is open this frame.
 
+### 4.8 Player death, restart and HUD (`Game.Combat`, `Game.UI`)
+
+**Death flow.** `PlayerDeath` (thin adapter on the Player) listens to `HealthComponent.Died`. In order it: cancels the combo, switches off `PlayerCombat`, `PlayerHitDetector` and `PlayerMovement` (which also disables the `Player` input map), calls `PlayerAnimation.PlayDeath` (crossfade to the `Death` state, then the component disables itself so nothing replaces the pose), and calls `PlayerDeathSequence.NotifyDied()`. The plain C# `PlayerDeathSequence` (`Alive → Dead → PromptShown → Restarting`) owns the prompt delay and the single-restart rule; `PlayerDeath.Update` only ticks it. Tuning comes from `PlayerDeathConfig` (prompt delay 2.37 s = `Death_D` clip length 2.167 s + 0.2 s; death crossfade 0.1 s). A missing config logs one error and falls back to `PlayerDeathTimings.Zero`, so the prompt still appears next frame. Restart reloads the active scene by build index, at most once per death.
+
+**Frame order of same-frame hits (unchanged, documented only).** `PlayerCombat.Update` (-50) → `PlayerMovement`/`EnemyAi.Update` (0) → `EnemyAttack.Update` (100) → `PlayerHitDetector.LateUpdate` (0) → `EnemyAttack.LateUpdate` (100, enemy damage lands). The player's own hit for a frame therefore resolves before the lethal enemy hit and stands; from the next frame the detector is off. `Health` ignores damage after `IsDead`, so a second enemy hit in the same pass raises no event.
+
+**HUD.** `HealthBarModel` (plain C#, `Game.UI`) turns a damage result into fill and "current / max" label and never reads `Health`. `HealthBarView` (uGUI) builds it in `Start`, subscribes to `Damaged`, and sets `fill.anchorMax.x` plus a TMP label; no `Update`. `DeathPromptView` shows the panel, selects the Restart button and polls the `UI/Restart` action (R, gamepad Start) only while shown. The Restart action lives in the `UI` map because the `Player` map is disabled on death. The scene has a `HUD` Canvas and an `EventSystem` with `InputSystemUIInputModule`.
+
+**Known limit.** While `PlayerMovement` is off the player is not moved, so a death in mid-air would leave it floating. No arena has gaps yet; when jump or falling arrives, `PlayerDeath` should keep a gravity step.
+
 ## 5. How the pieces talk to each other
 
 **Frame order.** `PlayerCombat` has execution order -50, so it ticks before everything else. In one frame:

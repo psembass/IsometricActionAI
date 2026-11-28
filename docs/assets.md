@@ -17,3 +17,8 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 |---|---|---|---|---|
 | Orc Assassin (Asset Store product 117169, listed as "orc assasin"), version **TO CONFIRM** | `Assets/Art/Thirdparty/AssetStore/Orkassasin/` | Publisher Andryuha1981, Asset Store link **TO CONFIRM** | Unity Asset Store EULA (standard terms assumed, store page **TO CONFIRM**) | Unity Asset Store / Package Manager import |
 | Orc Destroyer 2 (Asset Store product 126970), version **TO CONFIRM** | `Assets/Art/Thirdparty/AssetStore/OrkDestroyer2/` | Publisher Andryuha1981, Asset Store link **TO CONFIRM** | Unity Asset Store EULA (standard terms assumed, store page **TO CONFIRM**) | Unity Asset Store / Package Manager import |
+
+## TextMeshPro essentials (player-death-and-hud)
+| Asset | Path | Source | License | Tool |
+|---|---|---|---|---|
+| TMP Essential Resources (LiberationSans SDF font asset, TMP settings, shaders) | `Assets/TextMesh Pro/` | Bundled with `com.unity.ugui` 2.0.0 (`TMP Essential Resources.unitypackage`); font is Liberation Sans | Unity package license; Liberation Sans is SIL Open Font License 1.1 | Unity menu Window > TextMeshPro > Import TMP Essential Resources |

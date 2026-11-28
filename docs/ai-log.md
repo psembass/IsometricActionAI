@@ -563,3 +563,25 @@
 - Synced the five delta specs into the main specs by hand (agent-driven merge): new `enemy-attack` (14 requirements, Purpose written by me since the delta had none); `enemy-ai` (rename plus three modified requirements, Purpose line now points to enemy-attack); `enemy-hit-feedback`, `enemy-visual` (modified plus one added) and `hit-detection` (two added). Checked every delta requirement and scenario exists in its main spec. `openspec validate --specs`: 10 of 10 pass, length warnings only.
 - Archived as `openspec/changes/archive/2026-11-28-enemy-attack` (`--skip-specs`, since the sync was already done).
 - Unsure: the synced specs still say a hit flashes the orc, but the flash is not visible yet (parked). Nothing is committed.
+
+## 2026-11-28: player-death-and-hud (implementation, in progress)
+**What I did.**
+- Plain C# logic with EditMode tests: `PlayerDeathTimings`, `PlayerDeathSequence`, `HealthBarModel`, plus `PlayerDeathHitRulesTests` against `Health`. EditMode suite: 352 of 352 pass.
+- Thin parts: `PlayerDeathConfig` (+ asset), `PlayerDeath`, `HealthBarView`, `DeathPromptView`, `PlayerAnimation.PlayDeath`; `Game.Runtime.asmdef` references `UnityEngine.UI` and `Unity.TextMeshPro` (manifest unchanged).
+- Via MCP: `UI/Restart` action (R, gamepad Start), a `Death` state in `Player.controller`, the HUD Canvas, health bar, death prompt, EventSystem, and `PlayerDeath` on the Player.
+- `Death_D` measured at 2.167 s, so the default prompt delay is 2.37 s.
+- Play mode via MCP: bar "100 / 100" at start, "92 / 100" after 8 damage, "0 / 100" after a 200 hit with a following 8 ignored, combat/hit/movement/animation components off after death, prompt hidden at start.
+
+**What I had to correct.** TMP Essential Resources were not imported, so no TMP label could render; the user chose to import them (listed in `docs/assets.md`) and clicked Import in Unity's dialog. My first attempt to read the TMP default font threw a NullReference because of this.
+
+**What I was unsure about.**
+- The editor does not advance frames reliably in the background, so I could not check the death animation, mid-combo death without an idle flash, prompt timing, restart by click/Enter/R/Start, double-restart, or the missing-setup cases (tasks 4.2, 4.4, 6.1 to 6.3). Those need a manual Play-mode pass.
+- The prompt view sits on an always-active `DeathPrompt` object with an inactive `Panel` child, so its `Awake` runs before the prompt shows (a small deviation from "inactive DeathPrompt panel").
+- Saving `InputSystem_Actions` also added a `"version": 1` line.
+- Nothing is committed.
+- Update: the user ran the manual Play-mode checks (4.2, 4.3, 4.4, 6.1 to 6.3) and reported "All working" (not itemised per check). All 18 tasks ticked. Not archived, nothing committed.
+
+## 2026-11-28: player-death-and-hud archived
+- Synced the five delta specs into the main specs by hand: new `player-death` (8 requirements) and `player-hud` (5), with the delta Purpose copied; one added requirement each in `player-combat`, `player-movement` and `player-visual` (kept their CRLF line endings). Checked every delta requirement exists in its main spec; `openspec validate --specs`: 12 of 12 pass, length warnings only.
+- Archived as `openspec/changes/archive/2026-11-28-player-death-and-hud`.
+- Unsure: the manual Play checks were confirmed by the user as "All working" without per-check detail. Nothing is committed.
