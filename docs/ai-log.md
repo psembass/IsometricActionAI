@@ -585,3 +585,9 @@
 - Synced the five delta specs into the main specs by hand: new `player-death` (8 requirements) and `player-hud` (5), with the delta Purpose copied; one added requirement each in `player-combat`, `player-movement` and `player-visual` (kept their CRLF line endings). Checked every delta requirement exists in its main spec; `openspec validate --specs`: 12 of 12 pass, length warnings only.
 - Archived as `openspec/changes/archive/2026-11-28-player-death-and-hud`.
 - Unsure: the manual Play checks were confirmed by the user as "All working" without per-check detail. Nothing is committed.
+
+## 2026-11-29: PlayerAnimPreview prefab
+- Diagnosed why clips in `retargeted_animations.fbx` showed no motion in the Inspector preview: all rigs are Generic (no Humanoid Avatar), clips use bone paths like `root/pelvis/...`, and the player's Animator sits on `Skinned_Mesh_0`, which has `root` as a direct child. In the model FBX the skeleton is one level deeper (`Null/Skinned_Mesh_0/root`), so the paths do not resolve when the whole FBX is dropped into the preview.
+- Created `Assets/Art/Models/Characters/Preview/PlayerAnimPreview.prefab` (via MCP, in a preview scene, so SampleScene is untouched): root `PlayerAnimPreview` has an Animator and `root` as direct child, plus the `Skinned_Mesh_0.001` mesh (66 bones, none null). Use it as the preview model.
+- What I had to correct: my first suggestion (Humanoid Avatar setup) was wrong, since nothing here is Humanoid. The user's earlier import changes to `retargeted_animations.fbx.meta` were not needed.
+- Unsure: I could not open the Inspector preview myself, so the prefab is not confirmed to animate there. Nothing is committed.
