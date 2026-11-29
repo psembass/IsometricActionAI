@@ -23,6 +23,10 @@ namespace Game.Combat
         [SerializeField] private AttackStepConfig attack3 = new AttackStepConfig(0.75f, 0f, 0f, 0.917f, 0.5f, 0.15f,
             new AttackHitConfig(0.25f, 0.45f, 25, new Vector3(0f, 1f, 1.2f), new Vector3(2.4f, 1.2f, 1.8f)));
 
+        [Header("Dash attack")]
+        [Tooltip("Entered from a forward dash. Stands alone: the chain window is unused. After a dash the attack carries on the dash's remaining movement, so the lunge fields here only apply without a dash, and duration should be at least the dash duration. Sword_Dash_RM is 1.58 s, so duration plus recovery duration should be fitted to it. Hit values are placeholders to tune against the blade.")]
+        [SerializeField] private AttackStepConfig dashAttack = ComboTimings.DefaultDashAttack;
+
         [Header("Input")]
         [Tooltip("How long before a chain window opens, or before a recovery ends, a press is remembered.")]
         [SerializeField, Min(0f)] private float inputBufferSeconds = 0.25f;
@@ -43,7 +47,8 @@ namespace Game.Combat
                 inputBufferSeconds,
                 attackCrossfadeSeconds,
                 recoveryCrossfadeSeconds,
-                exitCrossfadeSeconds);
+                exitCrossfadeSeconds,
+                dashAttack);
         }
     }
 }

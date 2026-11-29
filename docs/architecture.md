@@ -19,9 +19,10 @@ Everything tunable (speeds, timings, hit points) lives in `ScriptableObject`s or
 
 ```mermaid
 flowchart TD
-    Input["Input System actions<br/>Player/Move, Player/Attack"]
+    Input["Input System actions<br/>Player/Move, Attack, Dash, Jump"]
 
     subgraph Adapters["Thin MonoBehaviour adapters (scene layer)"]
+        PMob["PlayerMobility"]
         PC["PlayerCombat"]
         PM["PlayerMovement"]
         PA["PlayerAnimation"]
@@ -29,22 +30,30 @@ flowchart TD
     end
 
     subgraph Logic["Plain C# logic (no Unity objects, unit tested)"]
+        MSM["MobilityStateMachine"]
         CSM["ComboStateMachine"]
         MS["MovementSolver"]
         H["Health"]
     end
 
     subgraph Config["Tuning data (ScriptableObjects)"]
+        MCfg["MobilityConfig → MobilityTimings"]
         CC["ComboConfig → ComboTimings"]
         HCfg["HealthConfig"]
         MSet["MovementSettings"]
     end
 
+    Input --> PMob --> MSM
     Input --> PC --> CSM
     Input --> PM --> MS
+    MCfg --> PMob
     CC --> PC
     HCfg --> HC --> H
     MSet -.-> PM
+    PMob -- "Cancel / StartDashAttack / attack gate" --> PC
+    PMob -- "IsInvulnerable" --> HC
+    PMob -- "phase, dash displacement, launch speed" --> PM
+    PMob -- "PhaseChanged" --> PA
     PC -- "AttackStarted / StateChanged / IsBusy / lunge" --> PM
     PC -- "StateChanged" --> PA
     PM -- "CharacterController velocity" --> PA
@@ -84,8 +93,8 @@ Purpose: camera-relative ground movement that feels responsive and cannot be exp
 | `MovementSolver` | **Logic.** Turns a move input plus the camera yaw into a horizontal velocity and a facing angle. Clamps the input vector (not each axis) so diagonals never exceed max speed, scales speed with partial stick deflection, and turns at a configurable rate. `SnapFacing` sets the facing instantly at the start of an attack. |
 | `MovementState` | Small immutable result of one solver step: velocity and yaw. |
 | `MovementSettings` | Tunables (max speed, turn rate) and their defaults, shared by the component and the tests. |
-| `PlayerMovement` | **Adapter.** Reads `Player/Move`, resolves the camera yaw (with a serialized fallback so it works before a camera exists), calls the solver and applies the result through a `CharacterController` so walls stop the player. Adds gravity. While a combo is active it ignores move input and applies the attack lunge instead. |
-| `PlayerAnimation` | **Adapter.** Drives the Animator. Locomotion is a blend tree fed by the real horizontal speed of the `CharacterController`, so pushing into a wall plays idle, not run. It also crossfades into the attack animations when the combo state changes. It contains no gameplay rules. |
+| `PlayerMovement` | **Adapter.** Reads `Player/Move`, resolves the camera yaw (with a serialized fallback so it works before a camera exists), calls the solver and applies the result through a `CharacterController` so walls stop the player. Applies gravity through `VerticalMotion`. While a combo is active it ignores move input and applies the attack lunge instead. With `PlayerMobility` present, a dash moves it by the dash displacement (no turning), a dash recovery or landing holds it still, and the jump's launch speed is applied on takeoff (section 4.9). `EnterDeadMode()` locks input and horizontal motion but keeps gravity. |
+| `PlayerAnimation` | **Adapter.** Drives the Animator. Locomotion is a blend tree fed by the real horizontal speed of the `CharacterController`, so pushing into a wall plays idle, not run. It also crossfades into the attack animations when the combo state changes, and into the dash, dodge and jump animations when the mobility phase changes (section 4.9). It contains no gameplay rules. |
 
 ### 4.2 Combat (`Game.Combat`): the attack combo
 
@@ -93,11 +102,12 @@ Purpose: a Devil May Cry style three-hit sword combo with chain windows, input b
 
 | Script | Role |
 |---|---|
-| `ComboStateMachine` | **Logic.** The whole attack timeline: phases (Idle, Attack, Recovery) and step (1 to 3), the windows in which a press chains to the next attack (a chain can cut the recovery), a one-press input buffer, restart after the last recovery, `Cancel()` for a future dodge or jump, and an exact per-tick lunge distance. Raises `StateChanged` and `AttackStarted` events. Timing is driven by state-machine time, not animation events, so it is deterministic and testable. |
-| `ComboTimings` | Immutable snapshot of every timing. Validates itself (for example, a chain window must fit inside the attack plus its recovery) and returns an error naming the bad field. |
+| `ComboStateMachine` | **Logic.** The whole attack timeline: phases (Idle, Attack, Recovery) and step (1 to 3, plus the dash attack as step 4, section 4.9), the windows in which a press chains to the next attack (a chain can cut the recovery), a one-press input buffer, restart after the last recovery, `Cancel()` for dash and jump, and an exact per-tick lunge distance. Raises `StateChanged` and `AttackStarted` events. Timing is driven by state-machine time, not animation events, so it is deterministic and testable. |
+| `ComboTimings` | Immutable snapshot of every timing. Validates itself (for example, a chain window must fit inside the attack plus its recovery) and returns an error naming the bad field. `StepCount` stays 3; `DashAttackStep = 4` and `GetStep(4)` return the dash attack, which is validated without the chain-window rules. |
 | `AttackStepConfig` | Plain data for one attack: duration, recovery, chain window, lunge. |
 | `ComboConfig` | **Config.** The `ScriptableObject` edited in the Inspector. Converts to `ComboTimings`. The asset is `Assets/Data/Combat/PlayerComboConfig.asset`. |
-| `PlayerCombat` | **Adapter.** Ticks the state machine with game time, forwards one attack press per button press (holding does not repeat), validates the config and disables itself with a clear error if it is invalid. Runs first in the frame (execution order -50). |
+| `IAttackGate` | One-member interface (`BlocksAttackPress`) that lets another component veto attack presses, so Combat never depends on Movement. |
+| `PlayerCombat` | **Adapter.** Ticks the state machine with game time, forwards one attack press per button press (holding does not repeat) unless the registered `IAttackGate` blocks it, validates the config and disables itself with a clear error if it is invalid. `StartDashAttack(distance, seconds)` enters step 4. Runs early in the frame (execution order -50). |
 
 ### 4.3 Health and damage (`Game.Combat`)
 
@@ -105,7 +115,7 @@ Purpose: one hit-point model shared by the player, enemies and training dummies.
 
 | Script | Role |
 |---|---|
-| `Health` | **Logic.** Integer HP, damage, healing, an invulnerability flag (timing is left to the future dodge feature), and `Damaged` and `Died` events. State is updated before events are raised and death is latched, so a listener that deals more damage cannot make `Died` fire twice. |
+| `Health` | **Logic.** Integer HP, damage, healing, an invulnerability flag (a plain flag with no timer; `PlayerMobility` is its single writer, see 4.9), and `Damaged` and `Died` events. State is updated before events are raised and death is latched, so a listener that deals more damage cannot make `Died` fire twice. |
 | `DamageInfo` | Immutable description of one hit: amount, source object and source team. New fields (knockback, direction) can be added as optional constructor parameters without breaking callers. |
 | `DamageResult` | What actually happened: damage removed and HP left, raised with `Damaged`. |
 | `Team` | `Neutral`, `Player`, `Enemy`. `Neutral` is the default so an unset value is never mistaken for a real side. |
@@ -127,12 +137,14 @@ The hit window is part of the combo timeline: each attack in `ComboConfig` has a
 | `HitResolver` | **Logic.** From the candidates in a hitbox, picks the targets to damage: drops null health, the attacker itself, forbidden teams and already-hit targets. |
 | `HurtboxRegistry` | Static collider-to-`Hurtbox` map, so an overlap result is resolved by a dictionary lookup, not `GetComponent`. Cleared on every Play start. |
 | `Hurtbox` | **Adapter.** Makes an object hittable: links its colliders to a `HealthComponent` and a team. Logs an error and disables itself without health. |
-| `PlayerHitDetector` | **Adapter.** In `LateUpdate`, if a hit window was open this frame, runs one non-allocating `Physics.OverlapBoxNonAlloc` with that attack's box, resolves targets and applies `DamageInfo(damage, player, team)`. Editor-only Gizmos draw the three boxes when selected, and the active box filled in Play mode. |
+| `PlayerHitDetector` | **Adapter.** In `LateUpdate`, if a hit window was open this frame, runs one non-allocating `Physics.OverlapBoxNonAlloc` with that attack's box, resolves targets and applies `DamageInfo(damage, player, team)`. Editor-only Gizmos draw the four boxes (the dash attack's in light blue) when selected, and the active box filled in Play mode. |
 | `TrainingDummy` | A static capsule on the Enemy team with 500 HP (`DummyHealthConfig`) that logs each hit. Prefab: `Assets/Prefabs/TrainingDummy.prefab`. |
 
 Limits: one box sampled once per frame (not swept), no hits during recoveries, and the overlap mask is Everything until a hurtbox layer is added.
 
 **How the hit windows and boxes were set (change `attack-hit-timing`).** Damage lands the first frame the window is open with a target in the box, so the window start is the moment the sword must look like it touches. The values were measured, not guessed: the player model was sampled in a preview scene with `AnimationClip.SampleAnimation` at 60 Hz and the sword tip (the sword mesh's vertex farthest from the grip) was read in the player's local space (z forward, origin at the middle of the body capsule, so the floor is about 1 m below it). The tip first passes 1.0 m in front of the player at about 0.228 s (Attack1, `Sword_Regular_A`), 0.238 s (Attack2, `_B`) and 0.652 s (Attack3, `_C`, whose 0.6 s wind-up is why it is late). Windows are 0.23 to 0.29 s, 0.24 to 0.29 s and 0.655 to 0.74 s. The boxes sit lower (centre y -0.35 and -0.5, bottom at -1.1) and stop just past the blade's reach (z 1.8 and 2.2); the earlier boxes were centred 1 m above the origin, over an orc's head. `PlayerComboConfigTests` holds the crossing times and fails if a window drifts more than 0.03 s from them. If the animations or the sword change, repeat the measurement and update the config and the test constants together.
+
+**How the dash attack's box was set (change `player-dash-and-jump`).** The same method, with the sword mesh's whole vertex set instead of the tip: `Sword_Dash_RM` was sampled on a temporary copy of the model at the animation speed the attack plays at (1.44), and the sword's extent in the player's local space was taken over the hit window (0.15 to 0.30 s). The slash sweeps from the left, across the front, to the right: x from -0.8 to 1.7, y from -0.6 to 0.6, z from -0.5 to 1.8. The box is centre (0.45, 0, 0.65), size (2.5, 1.2, 2.3). Narrower windows (0.17 to 0.28 s, 0.19 to 0.28 s) gave nearly the same extent, so the window was left alone. Unlike the other boxes it is centred on the blade at hip height. A test swing into a copy of the training dummy removed 20 HP once.
 
 ### 4.5 Enemies (`Game.Enemies`): health and death
 
@@ -238,19 +250,42 @@ Purpose: an orc in Attack range swings at the player with a timed wind-up, hit w
 
 **HUD.** `HealthBarModel` (plain C#, `Game.UI`) turns a damage result into fill and "current / max" label and never reads `Health`. `HealthBarView` (uGUI) builds it in `Start`, subscribes to `Damaged`, and sets `fill.anchorMax.x` plus a TMP label; no `Update`. `DeathPromptView` shows the panel, selects the Restart button and polls the `UI/Restart` action (R, gamepad Start) only while shown. The Restart action lives in the `UI` map because the `Player` map is disabled on death. The scene has a `HUD` Canvas and an `EventSystem` with `InputSystemUIInputModule`.
 
-**Known limit.** While `PlayerMovement` is off the player is not moved, so a death in mid-air would leave it floating. No arena has gaps yet; when jump or falling arrives, `PlayerDeath` should keep a gravity step.
+**Death with dash and jump (change `player-dash-and-jump`).** `PlayerDeath` no longer disables `PlayerMovement`. It first calls `PlayerMobility.Stop()` and disables it (ending any dash or jump and clearing invulnerability in that frame), then cancels the combo and switches off combat and hit detection as before, and calls `PlayerMovement.EnterDeadMode()`: the `Player` input map is disabled as before, horizontal motion and turning stop, and only the vertical step still runs. A ground death behaves exactly as before; an air death falls straight down and rests. This replaces the earlier known limit (a mid-air death floating).
+
+### 4.9 Dash and jump (`Game.Movement`, `Game.Combat`)
+
+Purpose: a dodge with an invulnerability window, a forward dash that can become a dash attack, and a jump with air control. Spec: `player-dash`, `player-jump`, and the modified `player-combat`, `player-movement`, `player-visual`, `player-death`.
+
+| Script | Role |
+|---|---|
+| `DashDirection`, `DashKind` | **Logic.** `Resolve` turns the held move input and the camera yaw into the unit dash direction (straight back from the facing when there is no input). `Classify` picks Forward (under 45°), Back (over 135°) or Left/Right (45° to 135° inclusive) from the angle to the facing. |
+| `MobilityTimings`, `MobilityConfig` | **Config.** Distance, duration, recovery, invulnerability window, cooldown, crossfades, jump height and landing time. `MobilityTimings.Validate()` returns an error naming the field. The player's asset is `Assets/Data/Movement/PlayerMobilityConfig.asset`. Gravity is passed in from `PlayerMovement`, so the launch speed (`sqrt(2·g·h)`) has one source. |
+| `MobilityStateMachine` | **Logic.** Phases None, Dash, DashRecovery, Rising, Falling, Landing in one machine, so the mutual-exclusion rules (no jump mid-dash, no dash in the air) are local. The dash displacement is `distance × (min(t1,dur) − min(t0,dur)) / dur` per tick, which sums exactly to the distance at any frame rate. The cooldown starts when the dash's movement ends. `EndForDashAttack()` ends a Forward dash and reports the remaining distance and time; `EndForAction()` cuts a recovery or landing; `Stop()` is for death. |
+| `VerticalMotion` | **Logic.** Midpoint vertical integration (exact under constant gravity), plus the grounded clamp. The old "add gravity, then move by the new velocity" lost about 6 cm of a 1.2 m jump at 60 fps. |
+| `PlayerMobility` | **Adapter**, execution order -60. Ticks the machine with last frame's grounded flag and vertical velocity, then arbitrates presses. A Dash or Jump press that the machine allows first calls `PlayerCombat.Cancel()` and then starts (so the new action's crossfade is the last of the frame). An Attack press during a Forward dash ends the dash and calls `StartDashAttack`; during a recovery or landing it ends that phase so `PlayerCombat` sees a normal Attack1; during other dashes and in the air it is dropped (it is the `IAttackGate`). It writes `HealthComponent.IsInvulnerable` only on change and clears it in `OnDisable`, so it is the single writer: a second source (a hit stun, say) would need a counter. A missing or invalid config logs one error and disables it, and move and attack keep working. |
+
+**The dash attack is combat step 4.** It reuses the combo's hit window, swing id, facing snap, cancel and death path. When a Forward dash becomes the dash attack it *continues the dash*: `StartDashAttack(distance, seconds)` replaces the configured lunge with the dash's remaining movement, so the player covers the full dash distance whenever the press comes. The carried movement only runs during the attack phase, so the dash attack's duration (0.3 s) must be at least the dash duration. The attack does not chain to Attack2 or 3. Its recovery (0.8 s) can be cut by an attack press, which starts Attack1 and then the normal combo; a press during the attack phase is dropped, not remembered.
+
+**Animation.** `Player.controller` has the states `Dash_Forward`, `Dodge_Back`, `Dodge_Left`, `Dodge_Right`, `DashAttack`, `Jump_Rising`, `Jump_Falling` and `Jump_Landing`, with no transitions, plus the float `ActionSpeed` bound to each state's speed. `PlayerAnimation` sets `ActionSpeed` on entry so each clip fits its configured time: dash and dodge states use clip length / (dash duration + recovery), the dash attack uses clip length / (duration + recovery), rising uses clip length / the rise time, landing uses clip length / the landing duration, and falling uses 1 (the clip does not loop, so a long fall holds its last frame). One state covers a dash and its recovery, like Attack3. Entering `None` crossfades back to Locomotion. Clip lengths are serialized references, read once.
+
+**Root drift.** Root motion is off and the Animator has no avatar (Generic rig), so a root bone that travels in a clip would slide the model away from the player object and snap it back. `Sword_Dash_RM` and `Shield_Dash_RM` moved the `root` bone about 3.8 m and 1 m. Both clips now use the avatar mask `Assets/Art/Animations/Sword_Dash_RM_NoRoot.mask` in their import settings, which leaves every bone active except `root`; the player object's own lunge and dash movement supply the travel. Other clips in `retargeted_animations.fbx` were checked and do not move the root. Re-check any new clip with a root travel curve before use.
+
+**Input.** `Player/Dash` is on Left Shift and gamepad East; `Jump` is on Space and gamepad South. East was removed from `Crouch`. `Sprint` also uses Left Shift but has no reader; two actions on one key do not conflict.
 
 ## 5. How the pieces talk to each other
 
-**Frame order.** `PlayerCombat` has execution order -50, so it ticks before everything else. In one frame:
+**Frame order.** `PlayerMobility` has execution order -60 and `PlayerCombat` -50, so they tick before everything else. In one frame:
 
-1. `PlayerCombat.Update` ticks the state machine and forwards the attack press.
-2. `PlayerMovement.Update` reads `PlayerCombat.IsBusy`. If an attack is active it skips the solver and moves the player only by the lunge distance; otherwise it runs `MovementSolver`. Either way a single `CharacterController.Move` call applies movement and gravity.
-3. `PlayerAnimation.LateUpdate` reads the velocity that move produced and sets the animator `Speed` value.
+1. `PlayerMobility.Update` ticks the mobility machine, then handles the Dash, Jump and Attack presses (cancelling or starting combat as needed) and writes the invulnerability flag.
+2. `PlayerCombat.Update` ticks the state machine and forwards the attack press, unless the attack gate blocks it.
+3. `PlayerMovement.Update` reads the mobility phase and `PlayerCombat.IsBusy`. A dash moves the player by the dash displacement; a dash recovery or landing holds it still; an active attack skips the solver and moves it only by the lunge distance; otherwise it runs `MovementSolver`. Either way a single `CharacterController.Move` call applies movement and the vertical step (the jump's launch speed is applied here on the takeoff frame).
+4. `PlayerAnimation.LateUpdate` reads the velocity that move produced and sets the animator `Speed` value.
+
+Because `PlayerMobility` reads the grounded flag and vertical velocity from the previous frame, the start of a landing can lag by one frame.
 
 **Events instead of polling.** `PlayerCombat` exposes `AttackStarted` and `StateChanged`. `PlayerMovement` listens to `AttackStarted` to snap the facing to the held direction. `PlayerAnimation` listens to `StateChanged` to crossfade animations. The animator states for attacks have no transitions; the code is the single place that decides what plays.
 
-**Dependency direction.** Movement and animation depend on `PlayerCombat`. `PlayerCombat` knows nothing about them. Adding dodge later means calling `PlayerCombat.Cancel()`; the combo code does not change.
+**Dependency direction.** Movement and animation depend on `PlayerCombat`. `PlayerCombat` knows nothing about them: dash and jump call `PlayerCombat.Cancel()` and `StartDashAttack`, and veto attack presses through the `IAttackGate` interface that Combat owns.
 
 **Performance and WebGL rules** (from AGENTS.md, followed throughout): no `Find*` or `GetComponent` in `Update` (references are cached in `Awake`), the new Input System only, no threads or blocking waits.
 
@@ -261,7 +296,7 @@ Two assembly definitions keep tests separate from shipped code:
 - `Game.Runtime` (`Assets/Scripts/`): all gameplay code, references the Input System.
 - `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): Editor-only, references `Game.Runtime` and the Unity test runners.
 
-The suite has **329 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
+The suite has **455 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
 
 | Test file | Covers |
 |---|---|
@@ -288,6 +323,13 @@ The suite has **329 EditMode tests** at the last recorded run (see `docs/ai-log.
 | `HitRulesTests` (extended) | `OnlyTarget`: Enemy attacker skips Enemy and itself, hits Player once per swing, null `OnlyTarget` keeps the old results |
 | `EnemyAiStateMachineTests` (extended), `AiTargetRegistryTests` (extended) | A running swing blocks Attack to Chase and Attack to Idle by distance; the registry's current health follows, clears on unregister and on clear |
 
+| `DashDirectionTests` | Forward, back, left, right; the 45° and 135° boundaries count as sides; no input gives back; camera yaw |
+| `MobilityTimingsTests` | Defaults valid; each rejection rule names its field; the launch speed reaches the jump height |
+| `MobilityStateMachineTests` | Exact 4 m over uneven ticks and any frame rate, fixed direction, recovery, the invulnerability window, cooldown, no dash in the air, no jump mid-dash, launch speed, Rising → Falling → Landing → None, zero landing, `EndForAction`, remaining dash for the dash attack, pause, `Stop` |
+| `VerticalMotionTests` | The apex is within 0.05 m of the jump height at 30, 60 and 144 fps; the grounded clamp matches the old code |
+| `ComboStateMachineDashAttackTests` | Entry from idle, mid-attack and recovery; no chaining; presses dropped during the attack and cutting the recovery into Attack1 (then a 1-2-3 combo); the carried dash movement replaces the configured lunge; hit window and cancel |
+| `ComboTimingsTests` (extended) | Dash attack validation by name, unused chain window accepted, step 4 and its defaults |
+
 The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked by hand in Play mode, with steps recorded for each change.
 
 ## 7. Process: how the project is built
@@ -311,6 +353,6 @@ game/Assets/
   Prefabs/ Audio/ UI/ Scenes/ Settings/
 ```
 
-Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, the health model, hit detection, and two orc enemies that can be hit, die and be removed, and that notice, chase over a baked NavMesh, stop in range, face the player and swing at them for damage (the player has 100 HP; its death is not handled yet).
+Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, a dash and dodge with an invulnerability window, a dash attack and a jump, the health model, hit detection, and two orc enemies that can be hit, die and be removed, and that notice, chase over a baked NavMesh, stop in range, face the player and swing at them for damage (the player has 100 HP; its death is not handled yet).
 
-Planned in the scope (not implemented): knockback and hit-stop, a heavy attack, dodge with an invulnerability window, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.
+Planned in the scope (not implemented): knockback and hit-stop, a heavy attack, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.

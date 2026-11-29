@@ -38,10 +38,27 @@ namespace Game.Movement
         [Tooltip("Optional. While its combo is active, move input is ignored and the attack lunge moves the player. Found on this object when empty.")]
         [SerializeField] private PlayerCombat combat;
 
+        [Header("Mobility")]
+        [Tooltip("Optional. Supplies the dash displacement, the jump launch and the phases that freeze or hold movement. Found on this object when empty.")]
+        [SerializeField] private PlayerMobility mobility;
+
         private CharacterController _controller;
         private InputAction _moveAction;
         private MovementSolver _solver;
         private float _verticalVelocity;
+        private bool _dead;
+
+        /// <summary>Vertical speed in m/s after the last update. Read by <see cref="PlayerMobility"/> to detect the apex.</summary>
+        public float VerticalVelocity => _verticalVelocity;
+
+        /// <summary>The player's gravity in m/s² (negative), the single source for the jump's launch speed.</summary>
+        public float Gravity => gravity;
+
+        /// <summary>Yaw of the camera the move input is read in.</summary>
+        public float CameraYaw => ResolveCameraYaw();
+
+        /// <summary>The player's current facing in degrees, where 0 looks along world +Z.</summary>
+        public float FacingYaw => _solver != null ? _solver.YawDegrees : transform.eulerAngles.y;
 
         private void Awake()
         {
@@ -52,6 +69,22 @@ namespace Game.Movement
             {
                 combat = GetComponent<PlayerCombat>();
             }
+
+            if (mobility == null)
+            {
+                mobility = GetComponent<PlayerMobility>();
+            }
+        }
+
+        /// <summary>
+        /// Death: locks every Player input (the whole action map, as disabling this component used to),
+        /// stops all horizontal motion and turning, but keeps applying gravity so an airborne player falls
+        /// to the ground instead of floating.
+        /// </summary>
+        public void EnterDeadMode()
+        {
+            _dead = true;
+            _moveAction?.actionMap?.Disable();
         }
 
         private void OnEnable()
@@ -76,13 +109,38 @@ namespace Game.Movement
         // Relies on PlayerCombat running first (execution order -50) so its state is this frame's.
         private void Update()
         {
-            Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             float deltaTime = Time.deltaTime;
-            bool attacking = combat != null && combat.IsBusy;
+            Vector3 displacement = _dead ? Vector3.zero : HorizontalDisplacement(deltaTime);
 
-            Vector3 displacement = Vector3.zero;
-            if (!attacking)
+            if (mobility != null && mobility.LaunchSpeedThisTick > 0f)
             {
+                _verticalVelocity = mobility.LaunchSpeedThisTick;
+            }
+
+            VerticalStep vertical = VerticalMotion.Step(_verticalVelocity, gravity, deltaTime, _controller.isGrounded, groundedVerticalSpeed);
+            _verticalVelocity = vertical.Velocity;
+
+            displacement.y = vertical.Displacement;
+            _controller.Move(displacement);
+        }
+
+        private Vector3 HorizontalDisplacement(float deltaTime)
+        {
+            MobilityPhase phase = mobility != null ? mobility.Phase : MobilityPhase.None;
+            bool attacking = combat != null && combat.IsBusy;
+            Vector3 displacement = Vector3.zero;
+
+            // The dash's last tick moves the player and ends the dash in the same update, so the phase
+            // already reads DashRecovery then: check the displacement, not only the phase.
+            Vector3 dashDisplacement = mobility != null ? mobility.DashDisplacementThisTick : Vector3.zero;
+            if (phase == MobilityPhase.Dash || dashDisplacement != Vector3.zero)
+            {
+                // Only the dash moves the player, and facing is held: no solver step, no turning.
+                displacement = dashDisplacement;
+            }
+            else if (!attacking && phase != MobilityPhase.DashRecovery && phase != MobilityPhase.Landing)
+            {
+                Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
                 var settings = new MovementSettings(maxSpeed, turnDegreesPerSecond);
                 MovementState state = _solver.Step(input, ResolveCameraYaw(), deltaTime, settings);
                 displacement = state.Velocity * deltaTime;
@@ -95,29 +153,20 @@ namespace Game.Movement
                 displacement += transform.forward * combat.LungeDistanceThisTick;
             }
 
-            ApplyGravity(deltaTime);
-
-            displacement.y = _verticalVelocity * deltaTime;
-            _controller.Move(displacement);
+            return displacement;
         }
 
         /// <summary>Snaps facing to the held move direction once, as each attack starts.</summary>
         private void OnAttackStarted(int step)
         {
-            Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-            _solver.SnapFacing(input, ResolveCameraYaw());
-            transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
-        }
-
-        private void ApplyGravity(float deltaTime)
-        {
-            if (_controller.isGrounded && _verticalVelocity < 0f)
+            if (_dead)
             {
-                _verticalVelocity = groundedVerticalSpeed;
                 return;
             }
 
-            _verticalVelocity += gravity * deltaTime;
+            Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+            _solver.SnapFacing(input, ResolveCameraYaw());
+            transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
         }
 
         /// <summary>Camera yaw is cached as a reference; the fallback keeps movement usable before the camera exists.</summary>

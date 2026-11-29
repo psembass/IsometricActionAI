@@ -9,6 +9,7 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 |---|---|---|---|---|
 | Rigged character with sword | `Assets/Art/Models/Characters/Character_retargeted_textured_sword.fbx` | Rigged from the Hunyuan 3D character model (see Main character), exported with a sword attached to `hand_r/weapon_slot_r` | Same as the Hunyuan 3D model; Mesh2Motion terms **TO CONFIRM** | Mesh2Motion (rigging), Hunyuan 3D (mesh) |
 | Sword animations (24 clips incl. `Idle_Sword`, `Sprint`) | `Assets/Art/Animations/retargeted_animations.fbx` | Mesh2Motion animation library, retargeted to the character rig | Mesh2Motion terms **TO CONFIRM** | Mesh2Motion |
+| Shield dash animation (`Shield_Dash_RM`, 1.08 s) | `Assets/Art/Animations/Shield_dash.fbx` | Mesh2Motion animation library, retargeted to the character rig (same as the sword animations; confirmed by the project owner) | Mesh2Motion terms **TO CONFIRM** | Mesh2Motion |
 | Body textures `char_albedo`, `char_normal` | `Assets/Art/Textures/Character/SwordCharacter/` | Extracted from the model FBX | Same as the model | Mesh2Motion export |
 | Sword textures `sword_albedo/normal/metallic/roughness` | `Assets/Art/Textures/Props/` | Generating tool **TO CONFIRM** (provided with the model export) | **TO CONFIRM** | **TO CONFIRM** |
 

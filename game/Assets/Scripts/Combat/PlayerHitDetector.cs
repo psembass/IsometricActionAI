@@ -75,6 +75,7 @@ namespace Game.Combat
             new Color(1f, 0.9f, 0.2f),
             new Color(1f, 0.55f, 0.1f),
             new Color(1f, 0.2f, 0.8f),
+            new Color(0.2f, 0.8f, 1f),
         };
 
         // Selected, outside or inside Play mode: the outline of each attack's hitbox.
@@ -87,7 +88,7 @@ namespace Game.Combat
             }
 
             Gizmos.matrix = transform.localToWorldMatrix;
-            for (int step = 1; step <= ComboTimings.StepCount; step++)
+            for (int step = 1; step <= ComboTimings.DashAttackStep; step++)
             {
                 AttackHitConfig hit = timings.GetStep(step).hit;
                 if (!hit.HasWindow)

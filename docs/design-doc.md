@@ -57,7 +57,8 @@ Keyboard and mouse are the focus, designed so that every action maps cleanly ont
 | Move | WASD | Left stick |
 | Light attack | Left mouse | West button |
 | Heavy attack | Right mouse | North button |
-| Dodge | Space | South button |
+| Dodge / dash | Left Shift | East button |
+| Jump | Space | South button |
 | Restart (on win/lose) | R | Start |
 
 All input goes through Input System actions, so adding gamepad bindings does not change gameplay code. Aiming is not needed (attacks are directional from movement or facing), which keeps gamepad parity cheap.

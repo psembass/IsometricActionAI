@@ -12,6 +12,16 @@ namespace Game.Combat
         /// <summary>Number of attacks in a combo.</summary>
         public const int StepCount = 3;
 
+        /// <summary>
+        /// Step number of the dash attack. It stands outside the chain (<see cref="StepCount"/> stays 3):
+        /// it is entered from a forward dash and never chains.
+        /// </summary>
+        public const int DashAttackStep = 4;
+
+        /// <summary>Placeholder dash attack values, tuned in Play mode against the Sword_Dash_RM blade.</summary>
+        public static AttackStepConfig DefaultDashAttack => new AttackStepConfig(0.3f, 0f, 0f, 0.8f, 1.5f, 0.2f,
+            new AttackHitConfig(0.15f, 0.30f, 20, new Vector3(0f, 1f, 1.2f), new Vector3(1.6f, 1.2f, 1.8f)));
+
         private readonly AttackStepConfig[] _steps;
 
         public ComboTimings(
@@ -21,9 +31,10 @@ namespace Game.Combat
             float inputBufferSeconds,
             float attackCrossfadeSeconds,
             float recoveryCrossfadeSeconds,
-            float exitCrossfadeSeconds)
+            float exitCrossfadeSeconds,
+            AttackStepConfig? dashAttack = null)
         {
-            _steps = new[] { attack1, attack2, attack3 };
+            _steps = new[] { attack1, attack2, attack3, dashAttack ?? DefaultDashAttack };
             InputBufferSeconds = inputBufferSeconds;
             AttackCrossfadeSeconds = attackCrossfadeSeconds;
             RecoveryCrossfadeSeconds = recoveryCrossfadeSeconds;
@@ -35,12 +46,15 @@ namespace Game.Combat
         public float RecoveryCrossfadeSeconds { get; }
         public float ExitCrossfadeSeconds { get; }
 
-        /// <summary>Returns the configuration of an attack. <paramref name="step"/> is 1 to 3.</summary>
+        /// <summary>The dash attack's configuration, the same as <c>GetStep(DashAttackStep)</c>.</summary>
+        public AttackStepConfig DashAttack => _steps[DashAttackStep - 1];
+
+        /// <summary>Returns the configuration of an attack. <paramref name="step"/> is 1 to 3, or 4 for the dash attack.</summary>
         public AttackStepConfig GetStep(int step)
         {
-            if (step < 1 || step > StepCount)
+            if (step < 1 || step > DashAttackStep)
             {
-                throw new ArgumentOutOfRangeException(nameof(step), step, "Combo step must be 1 to 3.");
+                throw new ArgumentOutOfRangeException(nameof(step), step, "Combo step must be 1 to 4.");
             }
 
             return _steps[step - 1];
@@ -57,7 +71,7 @@ namespace Game.Combat
                 return $"Input buffer seconds must not be negative (was {InputBufferSeconds}).";
             }
 
-            for (int step = 1; step <= StepCount; step++)
+            for (int step = 1; step <= DashAttackStep; step++)
             {
                 string error = ValidateStep(step, _steps[step - 1]);
                 if (error != null)
@@ -71,7 +85,7 @@ namespace Game.Combat
 
         private static string ValidateStep(int step, AttackStepConfig config)
         {
-            string name = $"Attack{step}";
+            string name = step == DashAttackStep ? "DashAttack" : $"Attack{step}";
 
             if (!(config.duration > 0f))
             {
@@ -83,7 +97,7 @@ namespace Game.Combat
                 return $"{name} recovery duration must be greater than zero (was {config.recoveryDuration}).";
             }
 
-            // Attack3 never chains, so its window fields are unused and not checked.
+            // Attack3 and the dash attack never chain, so their window fields are unused and not checked.
             if (step < StepCount)
             {
                 if (!(config.chainWindowStart >= 0f))

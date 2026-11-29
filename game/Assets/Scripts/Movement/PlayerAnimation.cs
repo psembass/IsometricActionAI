@@ -30,11 +30,42 @@ namespace Game.Movement
         private static readonly int Attack2RecoveryHash = Animator.StringToHash("Attack2_Recovery");
         private static readonly int Attack3Hash = Animator.StringToHash("Attack3");
 
+        // Added by the player-dash-and-jump change. DashAttack covers both the dash attack and its recovery
+        // (like Attack3) and plays at ActionSpeed, so the clip is fitted to the configured timings.
+        private static readonly int DashAttackHash = Animator.StringToHash("DashAttack");
+        private static readonly int ActionSpeedHash = Animator.StringToHash("ActionSpeed");
+
+        [Tooltip("Sword_Dash_RM. Its length is read once to fit the clip to the dash attack's duration plus recovery.")]
+        [SerializeField] private AnimationClip dashAttackClip;
+
+        // Dash, dodge and jump states. Like the attacks they have no transitions and play at ActionSpeed.
+        private static readonly int DashForwardHash = Animator.StringToHash("Dash_Forward");
+        private static readonly int DodgeBackHash = Animator.StringToHash("Dodge_Back");
+        private static readonly int DodgeLeftHash = Animator.StringToHash("Dodge_Left");
+        private static readonly int DodgeRightHash = Animator.StringToHash("Dodge_Right");
+        private static readonly int JumpRisingHash = Animator.StringToHash("Jump_Rising");
+        private static readonly int JumpFallingHash = Animator.StringToHash("Jump_Falling");
+        private static readonly int JumpLandingHash = Animator.StringToHash("Jump_Landing");
+
         // Added by the player-death-and-hud change. Entered only from PlayDeath.
         private static readonly int DeathHash = Animator.StringToHash("Death");
 
         [Tooltip("Optional. Its combo state changes crossfade the attack animations. Found on this object when empty.")]
         [SerializeField] private PlayerCombat combat;
+
+        [Tooltip("Optional. Its phase changes crossfade the dash, dodge and jump animations. Found on this object when empty.")]
+        [SerializeField] private PlayerMobility mobility;
+
+        [Header("Mobility clips (lengths are read once, to fit each clip to its configured timing)")]
+        [Tooltip("Shield_Dash_RM, the forward dash.")]
+        [SerializeField] private AnimationClip dashForwardClip;
+        [SerializeField] private AnimationClip dodgeBackClip;
+        [SerializeField] private AnimationClip dodgeLeftClip;
+        [SerializeField] private AnimationClip dodgeRightClip;
+        [Tooltip("Jump_Start, played while rising.")]
+        [SerializeField] private AnimationClip jumpRisingClip;
+        [Tooltip("Jump_Land, played while landing.")]
+        [SerializeField] private AnimationClip jumpLandingClip;
 
         private CharacterController _controller;
 
@@ -51,6 +82,11 @@ namespace Game.Movement
                 combat = GetComponent<PlayerCombat>();
             }
 
+            if (mobility == null)
+            {
+                mobility = GetComponent<PlayerMobility>();
+            }
+
             if (animator == null)
             {
                 Debug.LogError($"{nameof(PlayerAnimation)} found no Animator on the player or its children.", this);
@@ -64,6 +100,11 @@ namespace Game.Movement
             {
                 combat.StateChanged += OnComboStateChanged;
             }
+
+            if (mobility != null)
+            {
+                mobility.PhaseChanged += OnMobilityPhaseChanged;
+            }
         }
 
         private void OnDisable()
@@ -71,6 +112,99 @@ namespace Game.Movement
             if (combat != null)
             {
                 combat.StateChanged -= OnComboStateChanged;
+            }
+
+            if (mobility != null)
+            {
+                mobility.PhaseChanged -= OnMobilityPhaseChanged;
+            }
+        }
+
+        /// <summary>
+        /// Crossfades to the clip of the new dash or jump phase, at a speed that fits the clip to the configured
+        /// timing. PlayerMobility ends its own phase before it calls into combat, so when an action cuts a
+        /// recovery the last crossfade of the frame is the new action's.
+        /// </summary>
+        private void OnMobilityPhaseChanged(MobilityPhase from, MobilityPhase to)
+        {
+            MobilityTimings timings = mobility.Timings;
+            if (timings == null)
+            {
+                return;
+            }
+
+            switch (to)
+            {
+                case MobilityPhase.Dash:
+                    // One state covers the dash and its recovery, like the dash attack.
+                    SetActionSpeed(FitSpeed(DashClip(mobility.DashKind), timings.DashDuration + timings.DashRecovery));
+                    CrossFade(DashHash(mobility.DashKind), timings.DashCrossfade);
+                    break;
+
+                case MobilityPhase.Rising:
+                    SetActionSpeed(FitSpeed(jumpRisingClip, RiseSeconds(timings)));
+                    CrossFade(JumpRisingHash, timings.JumpCrossfade);
+                    break;
+
+                case MobilityPhase.Falling:
+                    // Jump_air is longer than any fall and does not loop, so a long fall holds its last frame.
+                    SetActionSpeed(1f);
+                    CrossFade(JumpFallingHash, timings.JumpCrossfade);
+                    break;
+
+                case MobilityPhase.Landing:
+                    SetActionSpeed(FitSpeed(jumpLandingClip, timings.LandingDuration));
+                    CrossFade(JumpLandingHash, timings.LandCrossfade);
+                    break;
+
+                case MobilityPhase.None:
+                    CrossFade(LocomotionHash, ExitCrossfadeSeconds());
+                    break;
+
+                // DashRecovery: the dash state keeps playing.
+            }
+        }
+
+        private static float RiseSeconds(MobilityTimings timings)
+        {
+            return timings.LaunchSpeed / Mathf.Abs(timings.Gravity);
+        }
+
+        private float ExitCrossfadeSeconds()
+        {
+            return combat != null && combat.Timings != null ? combat.Timings.ExitCrossfadeSeconds : 0.15f;
+        }
+
+        private void SetActionSpeed(float speed)
+        {
+            animator.SetFloat(ActionSpeedHash, speed);
+        }
+
+        /// <summary>Speed that plays <paramref name="clip"/> in <paramref name="seconds"/>. 1 when unknown.</summary>
+        private static float FitSpeed(AnimationClip clip, float seconds)
+        {
+            return clip != null && clip.length > 0f && seconds > 0f ? clip.length / seconds : 1f;
+        }
+
+        private AnimationClip DashClip(DashKind kind)
+        {
+            switch (kind)
+            {
+                case DashKind.Back: return dodgeBackClip;
+                case DashKind.Left: return dodgeLeftClip;
+                case DashKind.Right: return dodgeRightClip;
+                default: return dashForwardClip;
+            }
+        }
+
+        private static int DashHash(DashKind kind)
+        {
+            switch (kind)
+            {
+                case DashKind.Back: return DodgeBackHash;
+                case DashKind.Left: return DodgeLeftHash;
+                case DashKind.Right: return DodgeRightHash;
+                default: return DashForwardHash;
             }
         }
 
@@ -89,11 +223,19 @@ namespace Game.Movement
                     break;
 
                 case ComboPhase.Attack:
+                    if (to.Step == ComboTimings.DashAttackStep)
+                    {
+                        AttackStepConfig dash = timings.DashAttack;
+                        float clipLength = dashAttackClip != null ? dashAttackClip.length : 0f;
+                        float window = dash.duration + dash.recoveryDuration;
+                        animator.SetFloat(ActionSpeedHash, clipLength > 0f && window > 0f ? clipLength / window : 1f);
+                    }
+
                     CrossFade(AttackHash(to.Step), timings.AttackCrossfadeSeconds);
                     break;
 
                 case ComboPhase.Recovery:
-                    // Sword_Regular_C includes its own recovery, so Attack3's recovery keeps it playing.
+                    // Sword_Regular_C and Sword_Dash_RM include their own recovery, so those recoveries keep them playing.
                     if (to.Step < ComboTimings.StepCount)
                     {
                         CrossFade(RecoveryHash(to.Step), timings.RecoveryCrossfadeSeconds);
@@ -125,7 +267,13 @@ namespace Game.Movement
 
         private static int AttackHash(int step)
         {
-            return step == 1 ? Attack1Hash : step == 2 ? Attack2Hash : Attack3Hash;
+            switch (step)
+            {
+                case 1: return Attack1Hash;
+                case 2: return Attack2Hash;
+                case ComboTimings.DashAttackStep: return DashAttackHash;
+                default: return Attack3Hash;
+            }
         }
 
         private static int RecoveryHash(int step)

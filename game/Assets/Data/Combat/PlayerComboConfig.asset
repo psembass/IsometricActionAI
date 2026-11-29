@@ -51,6 +51,19 @@ MonoBehaviour:
       damage: 25
       hitboxCenter: {x: 0, y: -0.5, z: 1.3}
       hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
+  dashAttack:
+    duration: 0.3
+    chainWindowStart: 0
+    chainWindowEnd: 0
+    recoveryDuration: 0.8
+    lungeDistance: 1.5
+    lungeDuration: 0.2
+    hit:
+      hitWindowStart: 0.15
+      hitWindowEnd: 0.3
+      damage: 20
+      hitboxCenter: {x: 0.45, y: 0, z: 0.65}
+      hitboxSize: {x: 2.5, y: 1.2, z: 2.3}
   inputBufferSeconds: 0.25
   attackCrossfadeSeconds: 0.05
   recoveryCrossfadeSeconds: 0.1

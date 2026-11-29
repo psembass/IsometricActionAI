@@ -242,6 +242,82 @@ namespace Game.Tests.EditMode.Combat
             Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate());
         }
 
+        // ---- dash attack ----
+
+        [Test]
+        public void DashAttackHitWindowEndingPastItsDurationIsRejectedByName()
+        {
+            var dash = TestTimings.DashAttack;
+            var hit = dash.hit;
+            hit.hitWindowEnd = 0.6f; // lasts 0.3
+            dash.hit = hit;
+
+            string error = TestTimings.With(dashAttack: dash).Validate();
+
+            StringAssert.Contains("dashattack.hit.hitWindowEnd", error);
+        }
+
+        [Test]
+        public void DashAttackWithAZeroToZeroChainWindowIsAccepted()
+        {
+            var dash = TestTimings.DashAttack;
+            dash.chainWindowStart = 0f;
+            dash.chainWindowEnd = 0f;
+
+            Assert.IsNull(TestTimings.With(dashAttack: dash).Validate());
+        }
+
+        [Test]
+        public void DashAttackChainWindowIsNotChecked()
+        {
+            var dash = TestTimings.DashAttack;
+            dash.chainWindowStart = 9f;
+            dash.chainWindowEnd = -1f;
+
+            Assert.IsNull(TestTimings.With(dashAttack: dash).Validate());
+        }
+
+        [Test]
+        public void DashAttackIsCheckedByTheOtherRules()
+        {
+            var dash = TestTimings.DashAttack;
+            dash.duration = 0f;
+            StringAssert.Contains("DashAttack duration", TestTimings.With(dashAttack: dash).Validate());
+
+            dash = TestTimings.DashAttack;
+            dash.recoveryDuration = 0f;
+            StringAssert.Contains("DashAttack recovery duration", TestTimings.With(dashAttack: dash).Validate());
+
+            dash = TestTimings.DashAttack;
+            dash.lungeDuration = dash.duration + 0.1f;
+            StringAssert.Contains("DashAttack lunge duration", TestTimings.With(dashAttack: dash).Validate());
+        }
+
+        [Test]
+        public void StepFourIsTheDashAttackAndStepFiveIsOutOfRange()
+        {
+            ComboTimings timings = TestTimings.Default();
+
+            Assert.AreEqual(ComboTimings.DashAttackStep, 4);
+            Assert.AreEqual(timings.DashAttack.duration, timings.GetStep(4).duration);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => timings.GetStep(5));
+            Assert.AreEqual(3, ComboTimings.StepCount, "the chain still has three attacks");
+        }
+
+        [Test]
+        public void DefaultDashAttackMatchesTheDesign()
+        {
+            AttackStepConfig dash = ComboTimings.DefaultDashAttack;
+
+            Assert.AreEqual(0.3f, dash.duration);
+            Assert.AreEqual(0.8f, dash.recoveryDuration);
+            Assert.AreEqual(1.5f, dash.lungeDistance);
+            Assert.AreEqual(0.2f, dash.lungeDuration);
+            Assert.AreEqual(0.15f, dash.hit.hitWindowStart);
+            Assert.AreEqual(0.30f, dash.hit.hitWindowEnd);
+            Assert.AreEqual(20, dash.hit.damage);
+        }
+
         [Test]
         public void NaNIsRejected()
         {
@@ -259,6 +335,8 @@ namespace Game.Tests.EditMode.Combat
         public static readonly AttackStepConfig Attack2 = new AttackStepConfig(0.542f, 0.25f, 0.90f, 0.958f, 0.3f, 0.10f);
         public static readonly AttackStepConfig Attack3 = new AttackStepConfig(0.75f, 0f, 0f, 0.917f, 0.5f, 0.15f);
 
+        public static AttackStepConfig DashAttack => ComboTimings.DefaultDashAttack;
+
         public static ComboTimings Default()
         {
             return With();
@@ -268,7 +346,8 @@ namespace Game.Tests.EditMode.Combat
             AttackStepConfig? attack1 = null,
             AttackStepConfig? attack2 = null,
             AttackStepConfig? attack3 = null,
-            float buffer = 0.25f)
+            float buffer = 0.25f,
+            AttackStepConfig? dashAttack = null)
         {
             return new ComboTimings(
                 attack1 ?? Attack1,
@@ -277,7 +356,8 @@ namespace Game.Tests.EditMode.Combat
                 buffer,
                 0.05f,
                 0.1f,
-                0.15f);
+                0.15f,
+                dashAttack);
         }
     }
 }

@@ -591,3 +591,35 @@
 - Created `Assets/Art/Models/Characters/Preview/PlayerAnimPreview.prefab` (via MCP, in a preview scene, so SampleScene is untouched): root `PlayerAnimPreview` has an Animator and `root` as direct child, plus the `Skinned_Mesh_0.001` mesh (66 bones, none null). Use it as the preview model.
 - What I had to correct: my first suggestion (Humanoid Avatar setup) was wrong, since nothing here is Humanoid. The user's earlier import changes to `retargeted_animations.fbx.meta` were not needed.
 - Unsure: I could not open the Inspector preview myself, so the prefab is not confirmed to animate there. Nothing is committed.
+
+## 2026-11-29: player-dash-and-jump (implementation)
+**What I did.**
+- Plain C# logic with EditMode tests: `DashDirection`/`DashKind`, `MobilityTimings`, `MobilityStateMachine`, `VerticalMotion`, and the dash attack as combo step 4 (`ComboTimings.DashAttackStep`, `ComboStateMachine.StartDashAttack`). EditMode suite: 455 of 455 pass.
+- Thin parts: `MobilityConfig` (+ `PlayerMobilityConfig.asset`), `PlayerMobility` (execution order -60, also the `IAttackGate` of `PlayerCombat`), `PlayerMovement` (dash, freeze, launch, `EnterDeadMode`), `PlayerDeath` (stops mobility, keeps gravity), `PlayerAnimation` (phase crossfades, `ActionSpeed` fitting).
+- Via MCP: the `Player/Dash` action (Left Shift, gamepad East, East removed from `Crouch`), eight new states and the `ActionSpeed` parameter in `Player.controller`, `Shield_dash.fbx` import and mask, the `PlayerMobility` component and clip references on the Player.
+- Play mode via MCP (frames stepped with `EditorApplication.Step`, presses made by calling the state machine through reflection, because Unity ignores injected key input while the editor window is unfocused): back dash 4.00 m with invulnerability for the first 0.25 s; jump apex 1.20 m at the first height and 2.0 m after the change; each dash kind and each jump phase enters its animator state; a forward dash turned into a dash attack covered 4.01 m with no stop; a dummy copy took 20 damage once per dash attack (500 to 480); a missing config logs exactly one error naming the Player.
+- Clip fit: no import-range trims were needed (the user judged all clips fine at the fitted speeds, which are 2.2 to 2.4 times for dashes, 4.2 for rising, 15.8 for landing, 1.44 for the dash attack). So there are no chosen frames to record.
+- `Shield_dash.fbx` is listed in `docs/assets.md` as Mesh2Motion, retargeted to the character rig, same terms **TO CONFIRM** as the sword animations (the user confirmed the source).
+
+**What I had to correct (the user's feedback and my own bugs).**
+- Jump height: the design's 1.2 m was too low; the user asked for at least 2.0 m. I changed the asset only (the code default is still 1.2 m).
+- The dash attack first played the Attack3 animation (no state for step 4 existed yet); I added `DashAttack` with `Sword_Dash_RM`.
+- `Sword_Dash_RM` moved the model about 3.8 m during the clip and snapped it back, because the rig is Generic with no avatar, so "bake into pose" does not apply. I fixed it with an avatar mask that disables only the `root` bone (`Sword_Dash_RM_NoRoot.mask`), applied to the dash attack clip and later to `Shield_Dash_RM`. Only these two clips had root travel.
+- The dash attack stopped the player (the old rule gave it its own 1.5 m lunge). The user wanted it to continue the dash, so the attack now carries the dash's remaining distance and time (`DashRemainingDistance`/`DashRemainingSeconds`). I updated the spec first and lowered the default duration to 0.3 s and raised the recovery to 0.8 s.
+- The dash attack's recovery was too long. I first let a press cut it and also remembered a press near the end of the swing; the user then said only the recovery may be cut. I removed the remembered press and updated the spec.
+- My own bugs: the dash lost its last tick's movement (3.73 m instead of 4 m) because `PlayerMovement` only applied the displacement while the phase was Dash; and the first versions of a few tests assumed wrong boundary timings (landing and a hit window ending exactly at the attack's end).
+- My Play-mode test of a forward dash first did nothing visible: with the isometric camera, "up" is exactly 45° from the facing, which counts as a side dodge. The tests now point the input along the facing.
+
+**What I was unsure about.**
+- The user reported the dash "seems ok", so 7.1 (dash rules) and 7.2 (dash attack) were ticked on that statement, not on an itemised check. 4.2 and 4.4 were likewise ticked after the user played the game. The user then ran the jump check (7.3) and the death check (7.4, which also covers 4.3: ground death, death at the top of a jump, death mid-dash, restart) and reported "all ok", not itemised per step. All 25 tasks are ticked. Not archived.
+- While checking the dash the user saw the Orc Assassin's hit window open before its animation strikes (the hitbox gizmo hits the player during the wind-up). That is an enemy-attack timing issue, not part of this change; it was proposed as a separate task.
+- Gamepad East and South were checked only in the input asset, not with a controller.
+- The dash attack's swing is a fixed 0.3 s from the press, so it ends slightly after the dash would have; whether the 0.3 s / 0.8 s split matches the visible swing in `Sword_Dash_RM` was not checked frame by frame.
+- `retargeted_animations.fbx.meta` has a large diff (the user's earlier uncommitted changes plus Unity's rewrite when the clip mask was set); it should be reviewed before committing. The scene diff also contains the user's earlier uncommitted changes.
+- Nothing is committed.
+
+## 2026-11-29: player-dash-and-jump archived
+- Synced the six delta specs into the main specs by hand (agent-driven merge): new `player-dash` (14 requirements) and `player-jump` (12), each created from the delta's Purpose and ADDED requirements; `player-combat` (one modified requirement plus four added), `player-movement` (two modified plus one added), `player-death` (one modified) and `player-visual` (five added). The files that use CRLF line endings (`player-combat`, `player-movement`, `player-visual`) kept them; `player-death` kept LF.
+- Before syncing I corrected one phrase in the `player-visual` delta (the dash attack moves by the carried dash movement, not by its own lunge), which was left over from the dash-attack change. I checked every delta requirement and scenario exists in its main spec (0 missing). `openspec validate --specs`: 14 of 14 pass, length warnings only.
+- Archived as `openspec/changes/archive/2026-11-29-player-dash-and-jump` (the sync was done first, then the change was moved).
+- Unsure: the new `player-dash` and `player-jump` Purpose sections carry the delta's example-values paragraph verbatim (for example a 1.2 m jump), while the player's asset is now 2.0 m; they are examples, not defaults. Nothing is committed.

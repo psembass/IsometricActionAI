@@ -61,6 +61,11 @@ namespace Game.Combat
         private bool _bufferedPress;
         private bool _hitOpen;
 
+        // Set only by StartDashAttack(distance, seconds); replaces the dash attack's configured lunge.
+        private bool _carriedLunge;
+        private float _carriedLungeDistance;
+        private float _carriedLungeSeconds;
+
         public ComboStateMachine(ComboTimings timings)
         {
             _timings = timings ?? throw new ArgumentNullException(nameof(timings));
@@ -69,7 +74,7 @@ namespace Game.Combat
         /// <summary>Raised on every state change, with the state left and the state entered.</summary>
         public event Action<ComboState, ComboState> StateChanged;
 
-        /// <summary>Raised when an attack starts, with its number (1 to 3). Raised after <see cref="StateChanged"/>.</summary>
+        /// <summary>Raised when an attack starts, with its number (1 to 3, or 4 for the dash attack). Raised after <see cref="StateChanged"/>.</summary>
         public event Action<int> AttackStarted;
 
         /// <summary>Raised when an attack's hit window opens, with the attack number (1 to 3).</summary>
@@ -165,6 +170,8 @@ namespace Game.Combat
                         PressInChainWindow(_elapsed);
                     }
 
+                    // The dash attack (step 4) has no chain window: a press during it is dropped, not
+                    // remembered. Only its recovery can be cut (see PressDuringRecovery).
                     break;
 
                 case ComboPhase.Recovery:
@@ -188,9 +195,39 @@ namespace Game.Combat
             SetState(ComboState.Idle);
         }
 
+        /// <summary>
+        /// Starts the dash attack (step 4) at once from any phase, ending a running attack or recovery.
+        /// Raises <see cref="AttackStarted"/> with 4. Call after <see cref="Tick"/> in the same frame.
+        /// </summary>
+        public void StartDashAttack()
+        {
+            EnterAttack(ComboTimings.DashAttackStep);
+        }
+
+        /// <summary>
+        /// Starts the dash attack as the continuation of a dash: instead of its configured lunge it moves
+        /// <paramref name="carriedDistance"/> meters evenly over <paramref name="carriedSeconds"/>, the
+        /// dash's remaining movement. The carried lunge only runs while the attack phase lasts. Zero or
+        /// negative values mean no lunge.
+        /// </summary>
+        public void StartDashAttack(float carriedDistance, float carriedSeconds)
+        {
+            EnterAttack(ComboTimings.DashAttackStep);
+            _carriedLunge = true;
+            _carriedLungeDistance = carriedDistance;
+            _carriedLungeSeconds = carriedSeconds;
+        }
+
         private void PressDuringRecovery()
         {
             int step = _state.Step;
+            if (step == ComboTimings.DashAttackStep)
+            {
+                // The dash attack has no chain window, but its long recovery can be cut by a new combo.
+                EnterAttack(1);
+                return;
+            }
+
             if (step >= ComboTimings.StepCount)
             {
                 // The last recovery has no window: any press cuts it and starts a new combo.
@@ -324,6 +361,7 @@ namespace Game.Combat
         private void EnterAttack(int step)
         {
             _bufferedPress = false;
+            _carriedLunge = false;
             SwingId++;
             SetState(new ComboState(ComboPhase.Attack, step));
 
@@ -374,15 +412,17 @@ namespace Game.Combat
         private float LungeOverlap(float from, float to)
         {
             AttackStepConfig config = _timings.GetStep(_state.Step);
-            if (config.lungeDistance <= 0f || config.lungeDuration <= 0f)
+            float distance = _carriedLunge ? _carriedLungeDistance : config.lungeDistance;
+            float duration = _carriedLunge ? _carriedLungeSeconds : config.lungeDuration;
+            if (distance <= 0f || duration <= 0f)
             {
                 return 0f;
             }
 
-            float start = Math.Min(from, config.lungeDuration);
-            float end = Math.Min(to, config.lungeDuration);
+            float start = Math.Min(from, duration);
+            float end = Math.Min(to, duration);
             float overlap = Math.Max(end - start, 0f);
-            return overlap * (config.lungeDistance / config.lungeDuration);
+            return overlap * (distance / duration);
         }
     }
 }

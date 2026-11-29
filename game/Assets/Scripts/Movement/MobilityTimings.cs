@@ -1,0 +1,150 @@
+namespace Game.Movement
+{
+    /// <summary>
+    /// Immutable snapshot of every dash and jump tuning value, built from <see cref="MobilityConfig"/>.
+    /// The state machine only sees this type, so EditMode tests construct it without assets. All times
+    /// are seconds, distances and heights are meters. Defaults are play-testing starting points.
+    /// </summary>
+    public sealed class MobilityTimings
+    {
+        public const float DefaultDashDistance = 4f;
+        public const float DefaultDashDuration = 0.3f;
+        public const float DefaultDashRecovery = 0.15f;
+        public const float DefaultInvulnerabilityStart = 0f;
+        public const float DefaultInvulnerabilityEnd = 0.25f;
+        public const float DefaultDashCooldown = 0.4f;
+        public const float DefaultDashCrossfade = 0.05f;
+        public const float DefaultJumpHeight = 1.2f;
+        public const float DefaultLandingDuration = 0.1f;
+        public const float DefaultJumpCrossfade = 0.05f;
+        public const float DefaultLandCrossfade = 0.05f;
+        public const float DefaultGravity = -25f;
+
+        public MobilityTimings(
+            float dashDistance = DefaultDashDistance,
+            float dashDuration = DefaultDashDuration,
+            float dashRecovery = DefaultDashRecovery,
+            float invulnerabilityStart = DefaultInvulnerabilityStart,
+            float invulnerabilityEnd = DefaultInvulnerabilityEnd,
+            float dashCooldown = DefaultDashCooldown,
+            float dashCrossfade = DefaultDashCrossfade,
+            float jumpHeight = DefaultJumpHeight,
+            float landingDuration = DefaultLandingDuration,
+            float jumpCrossfade = DefaultJumpCrossfade,
+            float landCrossfade = DefaultLandCrossfade,
+            float gravity = DefaultGravity)
+        {
+            DashDistance = dashDistance;
+            DashDuration = dashDuration;
+            DashRecovery = dashRecovery;
+            InvulnerabilityStart = invulnerabilityStart;
+            InvulnerabilityEnd = invulnerabilityEnd;
+            DashCooldown = dashCooldown;
+            DashCrossfade = dashCrossfade;
+            JumpHeight = jumpHeight;
+            LandingDuration = landingDuration;
+            JumpCrossfade = jumpCrossfade;
+            LandCrossfade = landCrossfade;
+            Gravity = gravity;
+        }
+
+        public float DashDistance { get; }
+        public float DashDuration { get; }
+        public float DashRecovery { get; }
+
+        /// <summary>Seconds after the dash starts at which invulnerability begins.</summary>
+        public float InvulnerabilityStart { get; }
+
+        /// <summary>Seconds after the dash starts at which invulnerability ends.</summary>
+        public float InvulnerabilityEnd { get; }
+
+        /// <summary>Seconds after the dash's movement ends before another dash may start.</summary>
+        public float DashCooldown { get; }
+
+        public float DashCrossfade { get; }
+        public float JumpHeight { get; }
+        public float LandingDuration { get; }
+        public float JumpCrossfade { get; }
+        public float LandCrossfade { get; }
+
+        /// <summary>The player's gravity in m/s² (negative), the single source for the launch speed.</summary>
+        public float Gravity { get; }
+
+        /// <summary>Vertical speed at takeoff that reaches <see cref="JumpHeight"/> under <see cref="Gravity"/>.</summary>
+        public float LaunchSpeed => UnityEngine.Mathf.Sqrt(2f * UnityEngine.Mathf.Abs(Gravity) * JumpHeight);
+
+        /// <summary>
+        /// Checks the rejection rules of the player-dash and player-jump specs. Returns null when valid,
+        /// otherwise an error that names the offending field.
+        /// </summary>
+        public string Validate()
+        {
+            if (!(DashDuration > 0f))
+            {
+                return $"Dash duration must be greater than zero (was {DashDuration}).";
+            }
+
+            if (!(DashDistance >= 0f))
+            {
+                return $"Dash distance must not be negative (was {DashDistance}).";
+            }
+
+            if (!(DashRecovery >= 0f))
+            {
+                return $"Dash recovery must not be negative (was {DashRecovery}).";
+            }
+
+            if (!(DashCooldown >= 0f))
+            {
+                return $"Dash cooldown must not be negative (was {DashCooldown}).";
+            }
+
+            if (!(DashCrossfade >= 0f))
+            {
+                return $"Dash crossfade must not be negative (was {DashCrossfade}).";
+            }
+
+            if (!(InvulnerabilityStart >= 0f))
+            {
+                return $"Dash invulnerability window start must not be negative (was {InvulnerabilityStart}).";
+            }
+
+            if (!(InvulnerabilityStart <= InvulnerabilityEnd))
+            {
+                return $"Dash invulnerability window start ({InvulnerabilityStart}) must not be after the invulnerability window end ({InvulnerabilityEnd}).";
+            }
+
+            if (!(InvulnerabilityEnd <= DashDuration))
+            {
+                return $"Dash invulnerability window end ({InvulnerabilityEnd}) must not be after the dash duration ({DashDuration}).";
+            }
+
+            if (!(JumpHeight > 0f))
+            {
+                return $"Jump height must be greater than zero (was {JumpHeight}).";
+            }
+
+            if (!(LandingDuration >= 0f))
+            {
+                return $"Landing duration must not be negative (was {LandingDuration}).";
+            }
+
+            if (!(JumpCrossfade >= 0f))
+            {
+                return $"Jump crossfade must not be negative (was {JumpCrossfade}).";
+            }
+
+            if (!(LandCrossfade >= 0f))
+            {
+                return $"Land crossfade must not be negative (was {LandCrossfade}).";
+            }
+
+            if (!(Gravity < 0f))
+            {
+                return $"Gravity must be negative (was {Gravity}).";
+            }
+
+            return null;
+        }
+    }
+}

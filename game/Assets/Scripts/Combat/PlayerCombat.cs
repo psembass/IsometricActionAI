@@ -25,11 +25,12 @@ namespace Game.Combat
 
         private ComboStateMachine _machine;
         private InputAction _attackAction;
+        private IAttackGate _attackGate;
 
         /// <summary>Raised on every combo state change. Subscribers can rely on this existing before Awake of other components.</summary>
         public event Action<ComboState, ComboState> StateChanged;
 
-        /// <summary>Raised when an attack starts, with its number (1 to 3).</summary>
+        /// <summary>Raised when an attack starts, with its number (1 to 3, or 4 for the dash attack).</summary>
         public event Action<int> AttackStarted;
 
         /// <summary>The assigned combo config, or null. Used by editor Gizmos before Play mode.</summary>
@@ -94,10 +95,35 @@ namespace Game.Combat
             _machine.Tick(Time.deltaTime);
 
             // WasPressedThisFrame fires once per press, so holding the button never repeats.
-            if (_attackAction != null && _attackAction.WasPressedThisFrame())
+            if (_attackAction != null && _attackAction.WasPressedThisFrame()
+                && (_attackGate == null || !_attackGate.BlocksAttackPress))
             {
                 _machine.PressAttack();
             }
+        }
+
+        /// <summary>Registers the component that may veto attack presses (dash and jump). Pass null to clear it.</summary>
+        public void SetAttackGate(IAttackGate gate)
+        {
+            _attackGate = gate;
+        }
+
+        /// <summary>
+        /// Starts the dash attack (step 4) at once, ending any attack or recovery. Called by the mobility
+        /// adapter when an attack press arrives during a forward dash. Does nothing while attacks are disabled.
+        /// </summary>
+        public void StartDashAttack()
+        {
+            _machine?.StartDashAttack();
+        }
+
+        /// <summary>
+        /// As <see cref="StartDashAttack()"/>, but the attack carries on the dash's remaining movement
+        /// (<paramref name="carriedDistance"/> m over <paramref name="carriedSeconds"/>) instead of its own lunge.
+        /// </summary>
+        public void StartDashAttack(float carriedDistance, float carriedSeconds)
+        {
+            _machine?.StartDashAttack(carriedDistance, carriedSeconds);
         }
 
         /// <summary>Ends the combo at once. Dodge and jump call this before starting their own state.</summary>

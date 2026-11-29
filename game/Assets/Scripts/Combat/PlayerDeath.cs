@@ -7,8 +7,8 @@ namespace Game.Combat
 {
     /// <summary>
     /// Thin adapter that plays the player's death. On <see cref="HealthComponent.Died"/> it cancels the
-    /// combo, switches off combat, hit detection and movement (which also disables the Player input
-    /// map), plays the death animation and starts the plain C# <see cref="PlayerDeathSequence"/>, which
+    /// combo, ends any dash or jump, switches off combat and hit detection, puts movement into dead mode
+    /// (which also disables the Player input map), plays the death animation and starts the plain C# <see cref="PlayerDeathSequence"/>, which
     /// owns the prompt delay and the single-restart rule. The prompt's restart reloads the active scene.
     ///
     /// Frame order of same-frame hits (no execution-order changes, see docs/architecture.md):
@@ -16,7 +16,8 @@ namespace Game.Combat
     /// PlayerHitDetector.LateUpdate (0) → EnemyAttack.LateUpdate (100, where enemy damage lands).
     /// So the player's own hit for a frame resolves before the lethal enemy hit and stands; from the next
     /// frame the detector is off. Later enemy hits in the same pass are ignored by <see cref="Health"/>.
-    /// While movement is off the player is not moved, so it stays where it died (no gaps exist yet).
+    /// In dead mode the player is not moved along the ground, so it stays where it died; gravity still
+    /// applies, so one that dies in the air falls straight down.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerDeath : MonoBehaviour
@@ -30,8 +31,11 @@ namespace Game.Combat
         [Tooltip("Switched off on death. Found on this object when empty.")]
         [SerializeField] private PlayerHitDetector hitDetector;
 
-        [Tooltip("Switched off on death, which also disables the Player input map. Found on this object when empty.")]
+        [Tooltip("Put into dead mode on death: it locks the Player input map and holds position, but keeps applying gravity. Found on this object when empty.")]
         [SerializeField] private PlayerMovement movement;
+
+        [Tooltip("Stopped and switched off on death, which ends any dash or jump and its invulnerability. Optional. Found on this object when empty.")]
+        [SerializeField] private PlayerMobility mobility;
 
         [Tooltip("Plays the death animation. Found on this object when empty.")]
         [SerializeField] private PlayerAnimation playerAnimation;
@@ -51,6 +55,7 @@ namespace Game.Combat
             if (combat == null) combat = GetComponent<PlayerCombat>();
             if (hitDetector == null) hitDetector = GetComponent<PlayerHitDetector>();
             if (movement == null) movement = GetComponent<PlayerMovement>();
+            if (mobility == null) mobility = GetComponent<PlayerMobility>();
             if (playerAnimation == null) playerAnimation = GetComponent<PlayerAnimation>();
 
             _timings = BuildTimings();
@@ -110,10 +115,17 @@ namespace Game.Combat
         private void OnDied()
         {
             // Order matters: Cancel may crossfade to Locomotion, PlayDeath then overrides it in the same frame.
+            // Mobility stops first so its phase change is not followed by an animation crossfade after death.
+            if (mobility != null)
+            {
+                mobility.Stop();
+                mobility.enabled = false;
+            }
+
             if (combat != null) combat.Cancel();
             if (combat != null) combat.enabled = false;
             if (hitDetector != null) hitDetector.enabled = false;
-            if (movement != null) movement.enabled = false;
+            if (movement != null) movement.EnterDeadMode();
             if (playerAnimation != null) playerAnimation.PlayDeath(_timings.DeathCrossfadeSeconds);
 
             _sequence.NotifyDied();
