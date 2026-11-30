@@ -18,9 +18,46 @@ namespace Game.Tests.EditMode.Enemies
             float cooldown = 0.60f,
             float tolerance = 20f,
             Vector3? center = null,
-            Vector3? size = null)
+            Vector3? size = null,
+            float playerStun = 0.3f)
         {
-            return new EnemyAttackSettings(damage, windUp, active, recovery, cooldown, center ?? Center, size ?? Size, tolerance);
+            return new EnemyAttackSettings(damage, windUp, active, recovery, cooldown, center ?? Center, size ?? Size, tolerance, playerStun);
+        }
+
+        [Test]
+        public void StunDefaultsToNoStun()
+        {
+            var settings = new EnemyAttackSettings(8, 0.35f, 0.10f, 0.40f, 0.60f, Center, Size, 20f);
+
+            Assert.AreEqual(0f, settings.PlayerStunSeconds);
+        }
+
+        [TestCase(-0.5f)]
+        [TestCase(float.NaN)]
+        public void NegativePlayerStunBecomesZeroAndIsNamed(float stun)
+        {
+            EnemyAttackSettings result = Make(playerStun: stun).Sanitize(out string error);
+
+            StringAssert.Contains("Player stun", error);
+            Assert.AreEqual(0f, result.PlayerStunSeconds);
+        }
+
+        [Test]
+        public void ZeroAndPositivePlayerStunAreAccepted()
+        {
+            Make(playerStun: 0f).Sanitize(out string zeroError);
+            Make(playerStun: 0.5f).Sanitize(out string positiveError);
+
+            Assert.IsNull(zeroError);
+            Assert.IsNull(positiveError);
+        }
+
+        [Test]
+        public void SanitizingKeepsTheStun()
+        {
+            EnemyAttackSettings result = Make(windUp: 0.1f, playerStun: 0.4f).Sanitize(out _);
+
+            Assert.AreEqual(0.4f, result.PlayerStunSeconds);
         }
 
         [Test]

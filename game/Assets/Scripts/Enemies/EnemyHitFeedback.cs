@@ -21,9 +21,6 @@ namespace Game.Enemies
         [Tooltip("Animator that gets the hit trigger. Found in the children when empty.")]
         [SerializeField] private Animator animator;
 
-        [Tooltip("Swing executor. Found on this object when empty. While it swings the Hit animation is skipped, so a hit never cuts the Attack clip; flash and shake still play.")]
-        [SerializeField] private EnemyAttack attack;
-
         [Tooltip("The model child that is shaken (the object holding the Animator). Taken from the animator when empty.")]
         [SerializeField] private Transform model;
 
@@ -61,11 +58,6 @@ namespace Game.Enemies
             if (animator == null)
             {
                 animator = GetComponentInChildren<Animator>();
-            }
-
-            if (attack == null)
-            {
-                attack = GetComponent<EnemyAttack>();
             }
 
             if (model == null && animator != null)
@@ -137,9 +129,9 @@ namespace Game.Enemies
 
         private void OnDamaged(DamageResult result)
         {
-            // A lethal hit goes straight to Death, so it never sets the hit trigger. A swing cannot be
-            // interrupted, so a hit during one skips the Hit animation (flash and shake still play).
-            if (result.CurrentHp > 0 && animator != null && (attack == null || !attack.IsSwinging))
+            // A lethal hit goes straight to Death, so it never sets the hit trigger. A stunning hit during a
+            // swing cancels it (EnemyStun), so every other non-lethal hit plays the Hit animation too.
+            if (result.CurrentHp > 0 && animator != null)
             {
                 animator.SetTrigger(_triggerHash);
             }

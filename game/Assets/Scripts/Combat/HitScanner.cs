@@ -41,7 +41,8 @@ namespace Game.Combat
             in AttackerInfo attacker,
             int swingId,
             int damage,
-            GameObject source)
+            GameObject source,
+            float stunSeconds = 0f)
         {
             _tracker.Begin(swingId);
 
@@ -73,7 +74,7 @@ namespace Game.Combat
 
             for (int i = 0; i < _results.Count; i++)
             {
-                _results[i].TakeDamage(new DamageInfo(damage, source, attacker.Team));
+                _results[i].TakeDamage(new DamageInfo(damage, source, attacker.Team, stunSeconds));
             }
         }
     }

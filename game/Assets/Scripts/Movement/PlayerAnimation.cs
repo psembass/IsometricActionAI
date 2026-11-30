@@ -50,6 +50,15 @@ namespace Game.Movement
         // Added by the player-death-and-hud change. Entered only from PlayDeath.
         private static readonly int DeathHash = Animator.StringToHash("Death");
 
+        // Added by the hit-stun change. Entered only from PlayHit; like the attacks it plays at ActionSpeed.
+        private static readonly int HitHash = Animator.StringToHash("Hit");
+
+        [Tooltip("hit-chest. Its length is read once to fit the Hit animation to the stun's length.")]
+        [SerializeField] private AnimationClip hitClip;
+
+        [Tooltip("Optional. While it is stunned, combo and mobility crossfades are ignored so they cannot replace the Hit animation. Found on this object when empty.")]
+        [SerializeField] private PlayerStun stun;
+
         [Tooltip("Optional. Its combo state changes crossfade the attack animations. Found on this object when empty.")]
         [SerializeField] private PlayerCombat combat;
 
@@ -85,6 +94,11 @@ namespace Game.Movement
             if (mobility == null)
             {
                 mobility = GetComponent<PlayerMobility>();
+            }
+
+            if (stun == null)
+            {
+                stun = GetComponent<PlayerStun>();
             }
 
             if (animator == null)
@@ -128,8 +142,9 @@ namespace Game.Movement
         private void OnMobilityPhaseChanged(MobilityPhase from, MobilityPhase to)
         {
             MobilityTimings timings = mobility.Timings;
-            if (timings == null)
+            if (timings == null || IsStunned)
             {
+                // While stunned only the Hit animation plays.
                 return;
             }
 
@@ -211,7 +226,7 @@ namespace Game.Movement
         private void OnComboStateChanged(ComboState from, ComboState to)
         {
             ComboTimings timings = combat.Timings;
-            if (timings == null)
+            if (timings == null || IsStunned)
             {
                 return;
             }
@@ -243,6 +258,46 @@ namespace Game.Movement
 
                     break;
             }
+        }
+
+        private bool IsStunned => stun != null && stun.IsStunned;
+
+        /// <summary>
+        /// Starts the Hit animation from its start, fitted to the stun's <paramref name="stunSeconds"/>. Called by
+        /// <see cref="PlayerStun"/> after it has ended the combo and any dash recovery, so this is the last
+        /// crossfade of the frame.
+        /// </summary>
+        public void PlayHit(float stunSeconds, float crossfadeSeconds)
+        {
+            if (animator == null || !enabled)
+            {
+                return;
+            }
+
+            SetActionSpeed(FitSpeed(hitClip, stunSeconds));
+            CrossFade(HitHash, crossfadeSeconds);
+        }
+
+        /// <summary>
+        /// Ends the Hit animation when the stun runs out: back to idle or run, or, for a stun in the air, to the
+        /// falling pose.
+        /// </summary>
+        public void EndHit()
+        {
+            if (animator == null || !enabled)
+            {
+                return;
+            }
+
+            MobilityPhase phase = mobility != null ? mobility.Phase : MobilityPhase.None;
+            if (phase == MobilityPhase.Rising || phase == MobilityPhase.Falling)
+            {
+                SetActionSpeed(1f);
+                CrossFade(JumpFallingHash, ExitCrossfadeSeconds());
+                return;
+            }
+
+            CrossFade(LocomotionHash, ExitCrossfadeSeconds());
         }
 
         /// <summary>

@@ -25,8 +25,9 @@ namespace Game.Enemies
             float cooldown,
             Vector3 hitboxCenter,
             Vector3 hitboxSize,
-            float startFacingToleranceDegrees)
-            : this(damage, windUp, active, recovery, cooldown, hitboxCenter, hitboxSize, startFacingToleranceDegrees, IsValidSize(hitboxSize) && IsFinite(hitboxCenter))
+            float startFacingToleranceDegrees,
+            float playerStunSeconds = 0f)
+            : this(damage, windUp, active, recovery, cooldown, hitboxCenter, hitboxSize, startFacingToleranceDegrees, playerStunSeconds, IsValidSize(hitboxSize) && IsFinite(hitboxCenter))
         {
         }
 
@@ -39,8 +40,10 @@ namespace Game.Enemies
             Vector3 hitboxCenter,
             Vector3 hitboxSize,
             float startFacingToleranceDegrees,
+            float playerStunSeconds,
             bool hasValidHitbox)
         {
+            PlayerStunSeconds = playerStunSeconds;
             Damage = damage;
             WindUp = windUp;
             Active = active;
@@ -76,6 +79,9 @@ namespace Game.Enemies
         /// <summary>A swing starts only when the angle to the target is at or below this.</summary>
         public float StartFacingToleranceDegrees { get; }
 
+        /// <summary>Seconds a hit of this swing asks to stun the player. 0 means no stun. Never negative after sanitizing.</summary>
+        public float PlayerStunSeconds { get; }
+
         /// <summary>False when the hitbox size is not greater than zero on every axis (or not a number); the enemy must not swing.</summary>
         public bool HasValidHitbox { get; }
 
@@ -105,6 +111,7 @@ namespace Game.Enemies
             float recovery = Fix(Recovery, "Recovery", ref error);
             float cooldown = Fix(Cooldown, "Cooldown", ref error);
             float tolerance = Fix(StartFacingToleranceDegrees, "Start-facing tolerance", ref error);
+            float playerStun = Fix(PlayerStunSeconds, "Player stun", ref error);
 
             if (windUp < MinWindUp)
             {
@@ -133,7 +140,7 @@ namespace Game.Enemies
 
             return error == null
                 ? this
-                : new EnemyAttackSettings(damage, windUp, active, recovery, cooldown, HitboxCenter, HitboxSize, tolerance, HasValidHitbox);
+                : new EnemyAttackSettings(damage, windUp, active, recovery, cooldown, HitboxCenter, HitboxSize, tolerance, playerStun, HasValidHitbox);
         }
 
         private static float Fix(float value, string field, ref string error)

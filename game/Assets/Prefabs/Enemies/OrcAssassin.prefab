@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 1974033419066955745}
   - component: {fileID: 1590869488959953609}
   - component: {fileID: 579566437411337489}
+  - component: {fileID: 4192061117052465817}
   m_Layer: 0
   m_Name: OrcAssassin
   m_TagString: Untagged
@@ -132,6 +133,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyHitFeedback
   health: {fileID: 2559091037904754147}
   animator: {fileID: 5474966152296054164}
+  attack: {fileID: 0}
   model: {fileID: 5474966152288555646}
   renderers:
   - {fileID: 5474966152291894100}
@@ -192,6 +194,7 @@ MonoBehaviour:
   config: {fileID: 11400000, guid: c716946741cf78b46afa62a85ed2eca3, type: 2}
   health: {fileID: 2559091037904754147}
   agent: {fileID: 1974033419066955745}
+  attack: {fileID: 0}
   animator: {fileID: 5474966152296054164}
   movingParameter: Moving
   repathDistance: 0.25
@@ -215,6 +218,22 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   maxColliders: 8
+--- !u!114 &4192061117052465817
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7003305858141305557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f65194351f5742a41ae909e4d2c14e87, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyStun
+  config: {fileID: 11400000, guid: 06f2d99bfc294ae4b8ba358466b01af9, type: 2}
+  health: {fileID: 0}
+  attack: {fileID: 0}
+  ai: {fileID: 0}
 --- !u!1001 &5474966152288684276
 PrefabInstance:
   m_ObjectHideFlags: 0

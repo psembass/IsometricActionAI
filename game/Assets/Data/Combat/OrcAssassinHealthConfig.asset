@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0e24e3cc1890d27428cdadec07e8c5c1, type: 3}
   m_Name: OrcAssassinHealthConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.HealthConfig
-  maxHp: 60
+  maxHp: 600

@@ -146,6 +146,15 @@ namespace Game.Enemies
             _timeline?.Cancel();
         }
 
+        /// <summary>
+        /// Keeps the enemy from starting a swing for at least <paramref name="seconds"/> (the post-stun delay).
+        /// A cooldown that already has more time left is not shortened. Does nothing during a swing.
+        /// </summary>
+        public void RaiseCooldown(float seconds)
+        {
+            _timeline?.RaiseCooldown(seconds);
+        }
+
         private void Update()
         {
             if (_timeline == null)
@@ -186,7 +195,8 @@ namespace Game.Enemies
                 attacker,
                 _timeline.SwingId,
                 _settings.Damage,
-                gameObject);
+                gameObject,
+                _settings.PlayerStunSeconds);
         }
 
         private void OnDied()

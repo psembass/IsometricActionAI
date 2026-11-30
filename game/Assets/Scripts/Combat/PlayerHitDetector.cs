@@ -56,7 +56,8 @@ namespace Game.Combat
                 return;
             }
 
-            AttackHitConfig hit = combat.Timings.GetStep(step).hit;
+            AttackStepConfig stepConfig = combat.Timings.GetStep(step);
+            AttackHitConfig hit = stepConfig.hit;
             var attacker = new AttackerInfo(team, self != null ? self.Health : null);
             _scanner.Scan(
                 transform.TransformPoint(hit.hitboxCenter),
@@ -66,7 +67,8 @@ namespace Game.Combat
                 attacker,
                 combat.HitSwingIdThisTick,
                 hit.damage,
-                gameObject);
+                gameObject,
+                stepConfig.stunSeconds);
         }
 
 #if UNITY_EDITOR

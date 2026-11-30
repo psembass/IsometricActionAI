@@ -15,7 +15,7 @@ All times are measured from the start of the state they belong to.
 ## Requirements
 
 ### Requirement: Every combo timing comes from one configuration asset
-All combo timings SHALL be read from a designer-editable combo configuration: the `ComboConfig` ScriptableObject, with the player's instance named `PlayerComboConfig`. Each attack's configuration, including the dash attack's, covers its duration, chain window start and end, recovery duration, lunge distance and lunge duration, and its hit values: hit window start and end, damage, and hitbox center offset and size. The dash attack's chain window is not used. The configuration also holds the input buffer duration and the animation crossfade times. These values MUST NOT be hard-coded.
+All combo timings SHALL be read from a designer-editable combo configuration: the `ComboConfig` ScriptableObject, with the player's instance named `PlayerComboConfig`. Each attack's configuration, including the dash attack's, covers its duration, chain window start and end, recovery duration, lunge distance and lunge duration, and its hit values: hit window start and end, damage, stun time, and hitbox center offset and size. The dash attack's chain window is not used. The configuration also holds the input buffer duration and the animation crossfade times. These values MUST NOT be hard-coded.
 
 #### Scenario: Changing a duration changes the timeline
 - **WHEN** a designer changes Attack1's recovery duration from 0.917 s to 0.5 s and the player performs a single attack
@@ -28,6 +28,10 @@ All combo timings SHALL be read from a designer-editable combo configuration: th
 #### Scenario: Changing the dash attack's damage
 - **WHEN** a designer changes the dash attack's damage from 20 to 35 and the dash attack hits the training dummy
 - **THEN** the dummy takes 35 damage
+
+#### Scenario: Changing the stun time
+- **WHEN** a designer changes Attack1's stun time from 0.5 s to 0.7 s and Attack1 hits an Orc Assassin
+- **THEN** the Assassin is stunned for 0.7 s
 
 #### Scenario: Missing configuration
 - **WHEN** the player enters Play mode with no combo configuration assigned
@@ -42,7 +46,8 @@ A configuration SHALL be rejected when any of these hold:
 - the buffer or a lunge distance is negative;
 - a hit window starts before 0, after its end, or ends after its attack's duration;
 - an attack with a non-empty hit window has a damage below 1 or a hitbox size that is not greater than zero on every axis;
-- a damage is negative.
+- a damage is negative;
+- a stun time is negative.
 
 A rejected configuration MUST be reported as an error naming the invalid field, and attacks are disabled.
 
@@ -65,6 +70,14 @@ A rejected configuration MUST be reported as an error naming the invalid field, 
 #### Scenario: Empty hit window disables the hit
 - **WHEN** Attack1's hit window starts and ends at 0.10 s and its damage is 0
 - **THEN** the configuration is accepted and Attack1 never hits anything
+
+#### Scenario: Negative stun time
+- **WHEN** Attack3's stun time is configured as -0.2 s
+- **THEN** an error naming Attack3's stun time is logged, and attack presses do nothing
+
+#### Scenario: Zero stun time is valid
+- **WHEN** Attack1's stun time is configured as 0
+- **THEN** the configuration is accepted and Attack1 damages enemies without stunning them
 
 ### Requirement: An attack press from idle starts the first attack
 When the player is idle and presses attack, Attack1 SHALL start in the same update. Each press counts as one attack request, and holding the button MUST NOT produce further requests.
@@ -287,3 +300,14 @@ The dash attack SHALL follow the same lunge, facing snap, hit window, hit-ending
 #### Scenario: The dash attack's own lunge is not used after a dash
 - **WHEN** the dash attack is configured with a 1.5 m lunge over 0.2 s and starts from a dash
 - **THEN** the carried dash movement applies and the configured lunge does not
+
+### Requirement: A stun ends the combo and blocks attacks
+When the player is stunned, its running combo SHALL end in that frame, from any phase, with any open hit window closed and any remembered press dropped. While the player is stunned, attack presses MUST be ignored and not remembered. These rules come from player-stun and do not change the combo rules for a player that is not stunned.
+
+#### Scenario: Stunned during a hit window
+- **WHEN** the player is stunned while Attack1's hit window is open
+- **THEN** the hit window closes in that frame, and no later frame deals damage from that swing
+
+#### Scenario: Attack after the stun
+- **WHEN** a stun ends and the player then presses attack
+- **THEN** Attack1 starts in that update

@@ -1,6 +1,7 @@
 using Game.Enemies;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 
 namespace Game.Tests.EditMode.Enemies
 {
@@ -69,6 +70,31 @@ namespace Game.Tests.EditMode.Enemies
 
             Assert.GreaterOrEqual(reach, range, $"{orc}: hitbox reach {reach} m is short of its attack range {range} m");
             Assert.LessOrEqual(reach, range + MaxReachBeyondRange, $"{orc}: hitbox reach {reach} m is more than {MaxReachBeyondRange} m beyond its attack range {range} m");
+        }
+
+        [TestCase("Orc Assassin", AssassinAttack)]
+        [TestCase("Orc Destroyer", DestroyerAttack)]
+        public void PlayerStunIsShorterThanTheGapBetweenHits(string orc, string path)
+        {
+            AssertStunShorterThanGap(orc, LoadAttack(path));
+        }
+
+        [Test]
+        public void StunLongerThanTheGapIsCaughtAndNamesTheOrc()
+        {
+            // The Assassin's example swing (0.35 + 0.10 + 0.40, cooldown 0.60) with a 1.5 s stun.
+            var tooLong = new EnemyAttackSettings(8, 0.35f, 0.10f, 0.40f, 0.60f, Vector3.one, Vector3.one, 20f, 1.5f);
+
+            var ex = Assert.Throws<AssertionException>(() => AssertStunShorterThanGap("Orc Assassin", tooLong));
+            StringAssert.Contains("Orc Assassin", ex.Message);
+        }
+
+        private static void AssertStunShorterThanGap(string orc, EnemyAttackSettings raw)
+        {
+            EnemyAttackSettings attack = raw.Sanitize(out _);
+            float gap = attack.Recovery + attack.Cooldown + attack.WindUp;
+
+            Assert.Less(attack.PlayerStunSeconds, gap, $"{orc}: player stun {attack.PlayerStunSeconds} s is not shorter than recovery + cooldown + wind-up ({gap} s)");
         }
 
         [TestCase("Orc Assassin", AssassinAttack)]

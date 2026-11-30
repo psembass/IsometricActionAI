@@ -32,6 +32,9 @@ namespace Game.Combat
         [Tooltip("When this attack's hit window opens and closes, its damage and its hitbox.")]
         public AttackHitConfig hit;
 
+        [Tooltip("Seconds an enemy hit by this attack is stunned, before the enemy's own stun scale. Must not be negative. 0 means this attack does not stun.")]
+        public float stunSeconds;
+
         public AttackStepConfig(
             float duration,
             float chainWindowStart,
@@ -50,7 +53,8 @@ namespace Game.Combat
             float recoveryDuration,
             float lungeDistance,
             float lungeDuration,
-            AttackHitConfig hit)
+            AttackHitConfig hit,
+            float stunSeconds = 0f)
         {
             this.duration = duration;
             this.chainWindowStart = chainWindowStart;
@@ -59,6 +63,7 @@ namespace Game.Combat
             this.lungeDistance = lungeDistance;
             this.lungeDuration = lungeDuration;
             this.hit = hit;
+            this.stunSeconds = stunSeconds;
         }
     }
 

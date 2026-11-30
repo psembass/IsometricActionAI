@@ -37,6 +37,9 @@ namespace Game.Combat
         [Tooltip("Stopped and switched off on death, which ends any dash or jump and its invulnerability. Optional. Found on this object when empty.")]
         [SerializeField] private PlayerMobility mobility;
 
+        [Tooltip("Stopped first on death, which ends any stun and its immunity. Optional. Found on this object when empty.")]
+        [SerializeField] private PlayerStun stun;
+
         [Tooltip("Plays the death animation. Found on this object when empty.")]
         [SerializeField] private PlayerAnimation playerAnimation;
 
@@ -56,6 +59,7 @@ namespace Game.Combat
             if (hitDetector == null) hitDetector = GetComponent<PlayerHitDetector>();
             if (movement == null) movement = GetComponent<PlayerMovement>();
             if (mobility == null) mobility = GetComponent<PlayerMobility>();
+            if (stun == null) stun = GetComponent<PlayerStun>();
             if (playerAnimation == null) playerAnimation = GetComponent<PlayerAnimation>();
 
             _timings = BuildTimings();
@@ -116,6 +120,8 @@ namespace Game.Combat
         {
             // Order matters: Cancel may crossfade to Locomotion, PlayDeath then overrides it in the same frame.
             // Mobility stops first so its phase change is not followed by an animation crossfade after death.
+            // The stun stops before everything else, so no stun-end crossfade can follow the death animation.
+            if (stun != null) stun.Stop();
             if (mobility != null)
             {
                 mobility.Stop();

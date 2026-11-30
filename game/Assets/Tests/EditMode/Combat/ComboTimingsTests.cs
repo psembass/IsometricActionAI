@@ -242,6 +242,40 @@ namespace Game.Tests.EditMode.Combat
             Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate());
         }
 
+        // ---- stun ----
+
+        [Test]
+        public void NegativeStunIsRejectedByName()
+        {
+            var attack3 = TestTimings.Attack3;
+            attack3.stunSeconds = -0.1f;
+            StringAssert.Contains("Attack3 stun seconds", TestTimings.With(attack3: attack3).Validate());
+
+            var dash = TestTimings.DashAttack;
+            dash.stunSeconds = -0.1f;
+            StringAssert.Contains("DashAttack stun seconds", TestTimings.With(dashAttack: dash).Validate());
+        }
+
+        [Test]
+        public void NaNStunIsRejected()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.stunSeconds = float.NaN;
+
+            StringAssert.Contains("Attack1 stun seconds", TestTimings.With(attack1: attack1).Validate());
+        }
+
+        [Test]
+        public void ZeroAndPositiveStunAreAccepted()
+        {
+            var attack1 = TestTimings.Attack1;
+            attack1.stunSeconds = 0f;
+            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
+
+            attack1.stunSeconds = 0.3f;
+            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
+        }
+
         // ---- dash attack ----
 
         [Test]

@@ -29,9 +29,13 @@ namespace Game.Enemies
 
         private readonly EnemyAttackSettings _settings;
 
+        // Length of the current cooldown: the configured one, or longer after RaiseCooldown.
+        private float _cooldownLength;
+
         public EnemyAttackTimeline(EnemyAttackSettings settings)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            _cooldownLength = _settings.Cooldown;
         }
 
         public EnemyAttackPhase Phase { get; private set; } = EnemyAttackPhase.Ready;
@@ -135,6 +139,34 @@ namespace Game.Enemies
             SwingCancelled?.Invoke();
         }
 
+        /// <summary>
+        /// Keeps the enemy from starting a swing for at least <paramref name="seconds"/> more (the post-stun
+        /// delay): from Ready it starts a cooldown of that length, in Cooldown it extends the remaining time
+        /// to <paramref name="seconds"/> when that is longer and never shortens it. Does nothing during a
+        /// swing, or for zero, negative or NaN.
+        /// </summary>
+        public void RaiseCooldown(float seconds)
+        {
+            if (!(seconds > 0f) || IsSwinging)
+            {
+                return;
+            }
+
+            if (Phase == EnemyAttackPhase.Ready)
+            {
+                Phase = EnemyAttackPhase.Cooldown;
+                ElapsedInPhase = 0f;
+                _cooldownLength = seconds;
+                return;
+            }
+
+            float remaining = _cooldownLength - ElapsedInPhase;
+            if (seconds > remaining)
+            {
+                _cooldownLength = ElapsedInPhase + seconds;
+            }
+        }
+
         private void Advance()
         {
             ElapsedInPhase = 0f;
@@ -153,6 +185,7 @@ namespace Game.Enemies
 
                 case EnemyAttackPhase.Recovery:
                     Phase = EnemyAttackPhase.Cooldown;
+                    _cooldownLength = _settings.Cooldown;
                     SwingEnded?.Invoke();
                     break;
 
@@ -169,7 +202,7 @@ namespace Game.Enemies
                 case EnemyAttackPhase.WindUp: return _settings.WindUp;
                 case EnemyAttackPhase.Active: return _settings.Active;
                 case EnemyAttackPhase.Recovery: return _settings.Recovery;
-                case EnemyAttackPhase.Cooldown: return _settings.Cooldown;
+                case EnemyAttackPhase.Cooldown: return _cooldownLength;
                 default: return 0f;
             }
         }

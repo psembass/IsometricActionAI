@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 4636077891482128034}
   - component: {fileID: 1443007568737493899}
   - component: {fileID: 7920900779034150716}
+  - component: {fileID: 4268157968673822372}
   m_Layer: 0
   m_Name: OrcDestroyer
   m_TagString: Untagged
@@ -132,6 +133,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyHitFeedback
   health: {fileID: 8775092090649842065}
   animator: {fileID: 8758096203050185984}
+  attack: {fileID: 0}
   model: {fileID: 8758096203043183356}
   renderers:
   - {fileID: 8758096203054386128}
@@ -193,6 +195,7 @@ MonoBehaviour:
   config: {fileID: 11400000, guid: 7f31b05373d449543a8e5e2a01585d55, type: 2}
   health: {fileID: 8775092090649842065}
   agent: {fileID: 4636077891482128034}
+  attack: {fileID: 0}
   animator: {fileID: 8758096203050185984}
   movingParameter: Moving
   repathDistance: 0.25
@@ -216,6 +219,22 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   maxColliders: 8
+--- !u!114 &4268157968673822372
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 439882075706943919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f65194351f5742a41ae909e4d2c14e87, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyStun
+  config: {fileID: 11400000, guid: 9bbe71cf6d6fb0443bf9d8e1e81b1065, type: 2}
+  health: {fileID: 0}
+  attack: {fileID: 0}
+  ai: {fileID: 0}
 --- !u!1001 &8758096203042783328
 PrefabInstance:
   m_ObjectHideFlags: 0

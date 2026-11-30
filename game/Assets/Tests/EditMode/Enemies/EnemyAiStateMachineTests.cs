@@ -35,6 +35,94 @@ namespace Game.Tests.EditMode.Enemies
         [Test]
         public void StartsIdle() => Assert.AreEqual(EnemyAiState.Idle, _machine.State);
 
+        // ---- Stunned ----
+
+        [TestCase(EnemyAiState.Idle)]
+        [TestCase(EnemyAiState.Chase)]
+        [TestCase(EnemyAiState.Attack)]
+        public void StunWorksFromEveryLiveState(EnemyAiState from)
+        {
+            GoTo(from);
+
+            _machine.Stun();
+
+            Assert.AreEqual(EnemyAiState.Stunned, _machine.State);
+        }
+
+        [Test]
+        public void StunRaisesOneChangeAndASecondStunNone()
+        {
+            GoTo(EnemyAiState.Chase);
+            var changes = new System.Collections.Generic.List<(EnemyAiState, EnemyAiState)>();
+            _machine.StateChanged += (o, n) => changes.Add((o, n));
+
+            _machine.Stun();
+            _machine.Stun();
+
+            CollectionAssert.AreEqual(new[] { (EnemyAiState.Chase, EnemyAiState.Stunned) }, changes);
+        }
+
+        [Test]
+        public void EvaluateHoldsWhileStunnedWhateverTheDistance()
+        {
+            GoTo(EnemyAiState.Attack);
+            _machine.Stun();
+
+            Assert.AreEqual(EnemyAiState.Stunned, _machine.Evaluate(true, 3f));
+            Assert.AreEqual(EnemyAiState.Stunned, _machine.Evaluate(true, 1f, true));
+            Assert.AreEqual(EnemyAiState.Stunned, _machine.Evaluate(false, 0f));
+        }
+
+        [TestCase(1.0f, EnemyAiState.Attack)]
+        [TestCase(1.6f, EnemyAiState.Attack)]
+        [TestCase(5.0f, EnemyAiState.Chase)]
+        [TestCase(12.0f, EnemyAiState.Chase)]
+        [TestCase(12.1f, EnemyAiState.Idle)]
+        public void EndStunAppliesTheRulesFromTheCurrentDistance(float distance, EnemyAiState expected)
+        {
+            GoTo(EnemyAiState.Attack);
+            _machine.Stun();
+
+            _machine.EndStun(true, distance);
+
+            Assert.AreEqual(expected, _machine.State);
+        }
+
+        [Test]
+        public void EndStunWithALostTargetGoesIdle()
+        {
+            GoTo(EnemyAiState.Attack);
+            _machine.Stun();
+
+            _machine.EndStun(false, 1f);
+
+            Assert.AreEqual(EnemyAiState.Idle, _machine.State);
+        }
+
+        [Test]
+        public void EndStunDoesNothingWhenNotStunned()
+        {
+            GoTo(EnemyAiState.Chase);
+
+            _machine.EndStun(true, 1f);
+
+            Assert.AreEqual(EnemyAiState.Chase, _machine.State);
+        }
+
+        [Test]
+        public void KillFromStunnedEntersDeadAndStunCannotLeaveDead()
+        {
+            GoTo(EnemyAiState.Attack);
+            _machine.Stun();
+
+            _machine.Kill();
+            Assert.AreEqual(EnemyAiState.Dead, _machine.State);
+
+            _machine.Stun();
+            _machine.EndStun(true, 1f);
+            Assert.AreEqual(EnemyAiState.Dead, _machine.State);
+        }
+
         [Test]
         public void IdleStaysIdleJustOutsideAggroRadius()
         {

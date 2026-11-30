@@ -138,6 +138,11 @@ namespace Game.Combat
                 return $"{name} lunge duration must be greater than zero when the lunge distance is set (was {config.lungeDuration}).";
             }
 
+            if (!(config.stunSeconds >= 0f))
+            {
+                return $"{name} stun seconds must not be negative (was {config.stunSeconds}).";
+            }
+
             return ValidateHit(name, config);
         }
 

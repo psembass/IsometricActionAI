@@ -623,3 +623,31 @@
 - Before syncing I corrected one phrase in the `player-visual` delta (the dash attack moves by the carried dash movement, not by its own lunge), which was left over from the dash-attack change. I checked every delta requirement and scenario exists in its main spec (0 missing). `openspec validate --specs`: 14 of 14 pass, length warnings only.
 - Archived as `openspec/changes/archive/2026-11-29-player-dash-and-jump` (the sync was done first, then the change was moved).
 - Unsure: the new `player-dash` and `player-jump` Purpose sections carry the delta's example-values paragraph verbatim (for example a 1.2 m jump), while the player's asset is now 2.0 m; they are examples, not defaults. Nothing is committed.
+
+## 2026-11-30: hit-stun (implementation)
+**What I did.**
+- Damage path: `DamageInfo.StunSeconds` (optional), `AttackStepConfig.stunSeconds` (validated in `ComboTimings`), and the stun passed through `HitScanner.Scan`, `PlayerHitDetector` and `EnemyAttack`. `Health` ignores it.
+- Enemy stun: plain C# `EnemyStunTimer` (extend to the longer time, pause, `Stop`), a Stunned state with `Stun()`/`EndStun()` in `EnemyAiStateMachine`, `EnemyStunConfig` (scale and post-stun delay, sanitized), and the `EnemyStun` adapter (execution order -10). `EnemyAttackTimeline.RaiseCooldown` implements the post-stun delay. `EnemyHitFeedback` now sets the Hit trigger on every non-lethal hit.
+- Player stun: plain C# `PlayerStunState` (cap, no extension, immunity, `Stop`), `PlayerStunConfig` (0.6 s / 1.0 s / 0.05 s), the `PlayerStun` adapter (order -70), and hooks in `PlayerMobility`, `PlayerMovement`, `PlayerDeath` and `PlayerAnimation`. New `Hit` state in `Player.controller` using the `Hit_Chest` clip of `hit-chest.fbx`.
+- Via MCP: the three stun configs, `EnemyStun` on both orc prefabs, `PlayerStun` on the Player and its references, the Hit state, the orc attack configs' player stun (0.3 / 0.5 s), `PlayerComboConfig` stun times (0.5 / 0.5 / 0.8 / 0.7 s) and the post-stun delays (0.5 s / 0.3 s). The orc controllers already had an Attack to Hit path.
+- EditMode: 537 of 538 pass. The one failure, `DestroyerHasMoreHpThanAssassin`, comes from the user's own playtest value (Assassin HP 600), not from this change. `openspec validate hit-stun --strict` passes.
+
+**What I had to correct (the user's feedback).**
+- The first stuns were too short and an orc swung the moment its stun ended, so a combo could not land. I updated the spec first: a per-enemy post-stun delay (Assassin 0.5 s, Destroyer 0.3 s) and longer player stun times.
+- The user removed the `Unstoppable` flag (it was per config, not per attack). I removed it from the spec, code and docs; a per-attack flag is for a later change.
+- The user did not want a dash to break a stun (dash before the hit, or after the stun). I removed `PlayerStunState.Break()` and now drop Dash presses while stunned; the spec changed first.
+- The user felt the Assassin's hit landed before its sword. I sampled the attack clip (the strike is fastest between 0.42 s and 0.58 s) and moved 0.05 s from recovery to wind-up (0.48 s / 0.28 s). The user also asked for a faster Attack1 hit; I tried 0.15 s, but the existing test `HitWindowOpensWhenTheBladeArrives` (blade arrives at about 0.228 s) failed, so I put it back to 0.23 s.
+- My own mistakes: a timer test needed a tick a hair past the remaining time (float rounding); and Unity does not advance game time while the editor is in the background, so my Play-mode smoke test could not check stun timing.
+
+**What I was unsure about.**
+- `hit-chest.fbx` stayed a Generic import (not Humanoid as task 4.4 said), like the other clips and the Player's Animator. The clip's bone paths were compared by count only (66 against 67); the user played it and accepted it.
+- Task 1.3's Play-mode check (the dummy's damage notification shows Attack3's stun time) was never done separately; the stun times were seen working in play, so it is left unticked on purpose.
+- The user's play-test ("good enough for this stage") closed 3.7, 4.6, 6.4 and 7.2; no itemised timings were measured (for example the 0.5 s post-stun delay or the 1.0 s immunity).
+- A longer Assassin wind-up (a real telegraph) would need its Attack animation slowed to fit; not built.
+- Licence terms for `hit-chest.fbx` are listed as Mesh2Motion with terms **TO CONFIRM**, like the neighbouring clips.
+- The working tree also holds changes that are not mine (`Packages/manifest.json`, `packages-lock.json`, a skill file, the scene and the Assassin HP). Nothing is committed.
+
+## 2026-11-30: hit-stun archived
+- Synced the 11 delta specs into the main specs with a small merge script (kept outside the project): nine existing specs got their MODIFIED requirements replaced whole and their ADDED ones appended (`enemy-ai`, `enemy-attack`, `enemy-hit-feedback`, `health`, `hit-detection`, `player-combat` (+1), `player-dash`, `player-jump`, `player-movement` (+1)), and `enemy-stun` (7 requirements) and `player-stun` (11) were created from the deltas' Purpose and ADDED requirements. I checked that every delta requirement block is in its main spec, that no delta headers are left, and `openspec validate --specs` passes (16 of 16).
+- Archived as `openspec/changes/archive/2026-11-30-hit-stun`, with task 1.3 (the Play-mode check of the dummy's stun log) left open on purpose, as the user chose.
+- Unsure: the new `enemy-stun` and `player-stun` Purpose sections carry the deltas' example-values paragraph (stun times, scales, delays), which can drift from the assets. The validator warns about a few long requirements in `player-combat`, `hit-detection` and `player-movement`; I left them as written. Nothing is committed.

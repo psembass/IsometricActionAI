@@ -42,6 +42,10 @@ namespace Game.Movement
         [Tooltip("Optional. Supplies the dash displacement, the jump launch and the phases that freeze or hold movement. Found on this object when empty.")]
         [SerializeField] private PlayerMobility mobility;
 
+        [Header("Stun")]
+        [Tooltip("Optional. While it is stunned, move input is ignored and the player does not turn; gravity still applies. Found on this object when empty.")]
+        [SerializeField] private PlayerStun stun;
+
         private CharacterController _controller;
         private InputAction _moveAction;
         private MovementSolver _solver;
@@ -73,6 +77,11 @@ namespace Game.Movement
             if (mobility == null)
             {
                 mobility = GetComponent<PlayerMobility>();
+            }
+
+            if (stun == null)
+            {
+                stun = GetComponent<PlayerStun>();
             }
         }
 
@@ -138,8 +147,10 @@ namespace Game.Movement
                 // Only the dash moves the player, and facing is held: no solver step, no turning.
                 displacement = dashDisplacement;
             }
-            else if (!attacking && phase != MobilityPhase.DashRecovery && phase != MobilityPhase.Landing)
+            else if (!attacking && phase != MobilityPhase.DashRecovery && phase != MobilityPhase.Landing
+                && !(stun != null && stun.IsStunned))
             {
+                // Not stunned: a stun skips this step, so the player neither moves nor turns.
                 Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
                 var settings = new MovementSettings(maxSpeed, turnDegreesPerSecond);
                 MovementState state = _solver.Step(input, ResolveCameraYaw(), deltaTime, settings);

@@ -35,7 +35,11 @@ namespace Game.Enemies
         [Tooltip("A swing starts only when the angle between the enemy's facing and the direction to the player is at or below this (degrees).")]
         [SerializeField, Min(0f)] private float startFacingToleranceDegrees = 20f;
 
+        [Tooltip("Seconds a hit of this swing stuns the player. 0 means no stun. Must stay shorter than recovery + cooldown + wind-up, so the player is never stunned back to back.")]
+        [SerializeField, Min(0f)] private float playerStunSeconds;
+
         public EnemyAttackSettings ToSettings() => new EnemyAttackSettings(
-            damage, windUp, hitWindow, recovery, cooldown, hitboxCenter, hitboxSize, startFacingToleranceDegrees);
+            damage, windUp, hitWindow, recovery, cooldown, hitboxCenter, hitboxSize, startFacingToleranceDegrees,
+            playerStunSeconds);
     }
 }

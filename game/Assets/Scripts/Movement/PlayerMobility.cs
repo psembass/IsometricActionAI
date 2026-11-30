@@ -38,6 +38,9 @@ namespace Game.Movement
         [Tooltip("Receives the invulnerability flag. Found on this object when empty.")]
         [SerializeField] private HealthComponent health;
 
+        [Tooltip("Optional. While stunned, Dash, Jump and attack presses are dropped. Found on this object when empty.")]
+        [SerializeField] private PlayerStun stun;
+
         private CharacterController _controller;
         private MobilityStateMachine _machine;
         private InputAction _dashAction;
@@ -68,8 +71,18 @@ namespace Game.Movement
             get
             {
                 MobilityPhase phase = Phase;
-                return phase == MobilityPhase.Dash || phase == MobilityPhase.Rising || phase == MobilityPhase.Falling;
+                return phase == MobilityPhase.Dash || phase == MobilityPhase.Rising || phase == MobilityPhase.Falling
+                    || (stun != null && stun.IsStunned);
             }
+        }
+
+        /// <summary>
+        /// Ends a dash recovery or a landing at once because a stun cuts it. Does nothing in any other phase,
+        /// so a stunned player in the air keeps its jump phases and falls on.
+        /// </summary>
+        public void EndForAction()
+        {
+            _machine?.EndForAction();
         }
 
         private void Awake()
@@ -78,6 +91,7 @@ namespace Game.Movement
             if (movement == null) movement = GetComponent<PlayerMovement>();
             if (combat == null) combat = GetComponent<PlayerCombat>();
             if (health == null) health = GetComponent<HealthComponent>();
+            if (stun == null) stun = GetComponent<PlayerStun>();
 
             if (config == null)
             {
@@ -128,7 +142,8 @@ namespace Game.Movement
         {
             _machine.Tick(Time.deltaTime, _controller.isGrounded, movement.VerticalVelocity);
 
-            if (WasPressed(_dashAction) && _machine.CanDash)
+            // A Dash press while stunned is dropped, not remembered: the player dashes before a hit or after the stun.
+            if (WasPressed(_dashAction) && !(stun != null && stun.IsStunned) && _machine.CanDash)
             {
                 // Cancel first, then start: the dash's crossfade is then the last one this frame.
                 combat?.Cancel();
@@ -136,13 +151,14 @@ namespace Game.Movement
                 _machine.TryDash(input, movement.CameraYaw, movement.FacingYaw);
             }
 
-            if (WasPressed(_jumpAction) && _machine.CanJump(_controller.isGrounded))
+            // A Jump press while stunned is dropped, not remembered.
+            if (WasPressed(_jumpAction) && !(stun != null && stun.IsStunned) && _machine.CanJump(_controller.isGrounded))
             {
                 combat?.Cancel();
                 _machine.TryJump(_controller.isGrounded);
             }
 
-            if (WasPressed(_attackAction))
+            if (WasPressed(_attackAction) && !(stun != null && stun.IsStunned))
             {
                 ArbitrateAttackPress();
             }

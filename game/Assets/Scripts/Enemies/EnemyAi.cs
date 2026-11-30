@@ -126,21 +126,54 @@ namespace Game.Enemies
             }
         }
 
+        /// <summary>True while the enemy is in the Stunned state.</summary>
+        public bool IsStunned => _machine != null && _machine.State == EnemyAiState.Stunned;
+
+        /// <summary>
+        /// Puts the enemy into Stunned in this frame: the agent stops, and it no longer turns or swings
+        /// until <see cref="ExitStun"/>. Does nothing when the AI is not running or the enemy is dead.
+        /// </summary>
+        public void EnterStun()
+        {
+            if (_machine != null && enabled)
+            {
+                _machine.Stun();
+            }
+        }
+
+        /// <summary>Leaves Stunned and applies the normal AI rules at once from the current distance to the target.</summary>
+        public void ExitStun()
+        {
+            if (_machine == null || !enabled)
+            {
+                return;
+            }
+
+            bool hasTarget = ReadTarget(out _, out Vector3 toTarget);
+            _machine.EndStun(hasTarget, toTarget.magnitude);
+        }
+
+        // A dead target counts as no target, so the enemy stops swinging and goes idle.
+        private bool ReadTarget(out Transform target, out Vector3 toTarget)
+        {
+            target = AiTargetRegistry.Current;
+            HealthComponent targetHealth = AiTargetRegistry.CurrentHealth;
+            bool hasTarget = target != null && (targetHealth == null || !targetHealth.IsDead);
+            toTarget = hasTarget ? target.position - transform.position : Vector3.zero;
+            toTarget.y = 0f;
+            return hasTarget;
+        }
+
         private void Update()
         {
-            Transform target = AiTargetRegistry.Current;
+            bool hasTarget = ReadTarget(out Transform target, out Vector3 toTarget);
             if (target == null && !_warnedNoTarget)
             {
                 _warnedNoTarget = true;
                 Debug.LogWarning($"{nameof(EnemyAi)} on '{name}' has no target; add an {nameof(AiTarget)} to the player. The enemy stays idle.", this);
             }
 
-            // A dead target counts as no target, so the enemy stops swinging and goes idle.
-            HealthComponent targetHealth = AiTargetRegistry.CurrentHealth;
-            bool hasTarget = target != null && (targetHealth == null || !targetHealth.IsDead);
             Vector3 position = transform.position;
-            Vector3 toTarget = hasTarget ? target.position - position : Vector3.zero;
-            toTarget.y = 0f;
 
             bool swinging = attack != null && attack.IsSwinging;
             EnemyAiState state = _machine.Evaluate(hasTarget, toTarget.magnitude, swinging);
@@ -178,7 +211,7 @@ namespace Game.Enemies
                 attack.TryStartSwing(Vector3.SignedAngle(transform.forward, toTarget, Vector3.up));
             }
 
-            SetMoving(state != EnemyAiState.Dead && agent.velocity.sqrMagnitude > MovingSpeedThreshold * MovingSpeedThreshold);
+            SetMoving(state != EnemyAiState.Dead && state != EnemyAiState.Stunned && agent.velocity.sqrMagnitude > MovingSpeedThreshold * MovingSpeedThreshold);
         }
 
         private void OnStateChanged(EnemyAiState oldState, EnemyAiState newState)
@@ -200,7 +233,7 @@ namespace Game.Enemies
                 attack.Cancel();
             }
 
-            if (newState == EnemyAiState.Idle || newState == EnemyAiState.Attack)
+            if (newState == EnemyAiState.Idle || newState == EnemyAiState.Attack || newState == EnemyAiState.Stunned)
             {
                 agent.isStopped = true;
                 agent.ResetPath();

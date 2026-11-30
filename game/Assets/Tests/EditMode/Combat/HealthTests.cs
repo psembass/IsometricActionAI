@@ -71,6 +71,29 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(80, h.CurrentHp);
         }
 
+        [TestCase(0f)]
+        [TestCase(0.5f)]
+        public void StunSecondsDoNotChangeTheDamageAndAreReported(float stun)
+        {
+            var h = Make();
+            DamageResult? got = null;
+            h.Damaged += r => got = r;
+
+            h.TakeDamage(new DamageInfo(10, null, Team.Player, stun));
+
+            Assert.AreEqual(90, h.CurrentHp);
+            Assert.IsTrue(got.HasValue);
+            Assert.AreEqual(10, got.Value.HpRemoved);
+            Assert.AreEqual(stun, got.Value.Info.StunSeconds);
+        }
+
+        [Test]
+        public void DamageInfoWithoutStunDefaultsToZero()
+        {
+            Assert.AreEqual(0f, new DamageInfo(10).StunSeconds);
+            Assert.AreEqual(0f, default(DamageInfo).StunSeconds);
+        }
+
         [Test]
         public void DamageWithoutSourceIsReported()
         {
