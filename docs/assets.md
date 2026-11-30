@@ -24,3 +24,8 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 | Asset | Path | Source | License | Tool |
 |---|---|---|---|---|
 | TMP Essential Resources (LiberationSans SDF font asset, TMP settings, shaders) | `Assets/TextMesh Pro/` | Bundled with `com.unity.ugui` 2.0.0 (`TMP Essential Resources.unitypackage`); font is Liberation Sans | Unity package license; Liberation Sans is SIL Open Font License 1.1 | Unity menu Window > TextMeshPro > Import TMP Essential Resources |
+
+## Fort arena (fort-arena-scene)
+| Asset | Path | Source | License | Tool |
+|---|---|---|---|---|
+| Kenney Retro Fantasy Kit 2.0 (walls, towers, floors, roofs, stairs, structures, props, trees) | `Assets/Art/Thirdparty/kenney-retro-fantasy-kit/` | Kenney, www.kenney.nl (kit's `License.txt`) | CC0 1.0 (public domain, no attribution required) | Downloaded from Kenney.nl, used unmodified |
