@@ -280,6 +280,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: OrcAssassin
       objectReference: {fileID: 0}
+    - target: {fileID: 7003305858141305557, guid: 7b0377d670a487a46aa9969359304562, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7277211125243802942, guid: 7b0377d670a487a46aa9969359304562, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -433,7 +437,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 10, y: 1, z: 10}
+  m_LocalScale: {x: 2.4, y: 1, z: 2.4}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -940,13 +944,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 742638412}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
-  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 4.23, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+  m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}
 --- !u!1 &792590501
 GameObject:
   m_ObjectHideFlags: 0
@@ -1026,7 +1030,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -1256,6 +1260,10 @@ PrefabInstance:
     - target: {fileID: 439882075706943919, guid: 70cac94666b74aa4989612a98f0cca4b, type: 3}
       propertyPath: m_Name
       value: OrcDestroyer
+      objectReference: {fileID: 0}
+    - target: {fileID: 439882075706943919, guid: 70cac94666b74aa4989612a98f0cca4b, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5589451456722270930, guid: 70cac94666b74aa4989612a98f0cca4b, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2013,7 +2021,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
-  m_AdditionalShaderChannelsFlag: 0
+  m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
   m_SortingOrder: 0
@@ -2535,6 +2543,8 @@ GameObject:
   - component: {fileID: 2000043788}
   - component: {fileID: 2000043790}
   - component: {fileID: 2000043791}
+  - component: {fileID: 2000043792}
+  - component: {fileID: 2000043793}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2562,6 +2572,8 @@ MonoBehaviour:
   gravity: -25
   groundedVerticalSpeed: -2
   combat: {fileID: 0}
+  mobility: {fileID: 0}
+  stun: {fileID: 2000043793}
 --- !u!143 &2000043779
 CharacterController:
   m_ObjectHideFlags: 0
@@ -2617,7 +2629,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Movement.PlayerAnimation
   animator: {fileID: 0}
   maxSpeed: 6
+  dashAttackClip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+  hitClip: {fileID: -8329453844697678848, guid: e586d8163e59cd44984f2ef44968a113, type: 3}
+  stun: {fileID: 2000043793}
   combat: {fileID: 0}
+  mobility: {fileID: 0}
+  dashForwardClip: {fileID: 239406069302166211, guid: 1293700218c7b9f4f838e09c8609d190, type: 3}
+  dodgeBackClip: {fileID: 1072522427394622652, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+  dodgeLeftClip: {fileID: 2613474013745686602, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+  dodgeRightClip: {fileID: -1512662555010731598, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+  jumpRisingClip: {fileID: -6402709644054655732, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+  jumpLandingClip: {fileID: 3282281275607961068, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
 --- !u!114 &2000043785
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2698,7 +2720,7 @@ MonoBehaviour:
   onDied:
     m_PersistentCalls:
       m_Calls: []
-  debugAmount: 10
+  debugAmount: 100
 --- !u!114 &2000043790
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2727,9 +2749,46 @@ MonoBehaviour:
   combat: {fileID: 0}
   hitDetector: {fileID: 0}
   movement: {fileID: 0}
+  mobility: {fileID: 0}
+  stun: {fileID: 2000043793}
   playerAnimation: {fileID: 0}
   prompt: {fileID: 1796407555}
   config: {fileID: 11400000, guid: b0311882bdaf78c4ebc2cbac48673133, type: 2}
+--- !u!114 &2000043792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000043777}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68a3de77b38ed8d41a01578216d42313, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Movement.PlayerMobility
+  config: {fileID: 11400000, guid: 8bff49ecddda2bd428bbbbcae460d4f3, type: 2}
+  inputActions: {fileID: 0}
+  movement: {fileID: 0}
+  combat: {fileID: 0}
+  health: {fileID: 0}
+  stun: {fileID: 2000043793}
+--- !u!114 &2000043793
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000043777}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbcf829a2cc15e14284d97f92d142c55, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerStun
+  config: {fileID: 11400000, guid: f1aaa8d8858e91140bcfb462ec43efa8, type: 2}
+  health: {fileID: 0}
+  combat: {fileID: 0}
+  mobility: {fileID: 0}
+  playerAnimation: {fileID: 0}
 --- !u!1001 &2076274264
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2741,6 +2800,10 @@ PrefabInstance:
     - target: {fileID: 1765059497435788751, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
       propertyPath: m_Name
       value: TrainingDummy
+      objectReference: {fileID: 0}
+    - target: {fileID: 1765059497435788751, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7988794025354033941, guid: 9e1f6c52a7ef70a468f544d970db5140, type: 3}
       propertyPath: m_LocalPosition.x
