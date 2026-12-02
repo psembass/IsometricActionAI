@@ -298,6 +298,22 @@ Purpose: a dodge with an invulnerability window, a forward dash that can become 
 
 **Input.** `Player/Dash` is on Left Shift and gamepad East; `Jump` is on Space and gamepad South. East was removed from `Crouch`. `Sprint` also uses Left Shift but has no reader; two actions on one key do not conflict.
 
+### 4.10 Enemy waves (`Game.Enemies.Waves`)
+
+Purpose: authored waves of orcs that appear at named spawn points, a delay before the first wave and between waves, and reports when a wave starts, is cleared, and when all are cleared. Spec: `enemy-waves` (`openspec/specs/enemy-waves/spec.md`). All files are in `Assets/Scripts/Enemies/Waves/`.
+
+| Script | Role |
+|---|---|
+| `WaveSet`, `Wave`, `WaveEntry` | **Config.** The designer's `ScriptableObject` (`Assets/Data/Waves/FortArenaWaves.asset`): two delays and a list of waves, each a list of entries "prefab × count, from these spawn point IDs" (empty list = every point). `ToPlan` converts it to a `WavePlan`; distinct prefabs get integer keys and the adapter keeps the key → prefab table. |
+| `WavePlan`, `WaveEntryPlan` | **Logic.** Engine-free snapshot. `Sanitize(errors)` clamps negative delays and drops entries with a missing prefab (or one without `HealthComponent`) or a count below 1, with errors naming wave, entry and field. |
+| `SpawnPointSet`, `SpawnPlanner` | **Logic.** `SpawnPointSet` ignores blank and repeated IDs (first wins). `SpawnPlanner.PlanWave` gives each entry's enemies their listed points in turn, ignores unknown IDs with an error and skips an entry with no usable point. Enemies sharing a point in the wave are placed evenly on its spread-radius circle (one enemy, or radius 0, stands on the point). |
+| `WaveSequence` | **Logic.** Delay timers, alive count and the states waiting / running / intermission / finished / disabled. `Tick(dt)` and `NotifyEnemyGone()` drive it; it raises `WaveStarted(n, total)`, `WaveCleared(n)` and `AllCleared` (once). A wave that spawns nothing clears at once. |
+| `SpawnPoint` | **Adapter.** `id` and `spreadRadius`; draws a disc and the ID label in the Scene view only. |
+| `WaveSpawner` | **Adapter.** Builds the plan in `Awake`, ticks in `Update` with `Time.deltaTime`, samples each slot onto the NavMesh, instantiates the prefab and adds a `SpawnedEnemyTracker`. Re-exposes the events as C# events and `UnityEvent`s, logs each report, and exposes `CurrentWave` and `TotalWaves`. A missing wave set, an empty wave set or no spawn points logs one error and leaves the sequence disabled. |
+| `SpawnedEnemyTracker`, `GoneOnce` | **Adapter / logic.** Reports an enemy gone on `HealthComponent.Died`, or on destroy if it never died, exactly once. A wave clears on the kill, not when the body is removed. |
+
+Spawn points are scene objects and the wave set is an asset, so entries name points by string ID and the spawner resolves them once at start. The spawned orcs need no wiring: `EnemyAi` finds the player through `AiTargetRegistry`.
+
 ## 5. How the pieces talk to each other
 
 **Frame order.** `PlayerMobility` has execution order -60 and `PlayerCombat` -50, so they tick before everything else. In one frame:

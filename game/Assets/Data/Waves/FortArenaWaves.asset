@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 027a659fb0b625444939e1b8525d9e44, type: 3}
+  m_Name: FortArenaWaves
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.Waves.WaveSet
+  firstWaveDelay: 2
+  betweenWaveDelay: 3
+  waves:
+  - entries:
+    - prefab: {fileID: 7003305858141305557, guid: 7b0377d670a487a46aa9969359304562, type: 3}
+      count: 3
+      spawnPointIds: []
+  - entries:
+    - prefab: {fileID: 7003305858141305557, guid: 7b0377d670a487a46aa9969359304562, type: 3}
+      count: 5
+      spawnPointIds: []
+  - entries:
+    - prefab: {fileID: 7003305858141305557, guid: 7b0377d670a487a46aa9969359304562, type: 3}
+      count: 3
+      spawnPointIds: []
+    - prefab: {fileID: 439882075706943919, guid: 70cac94666b74aa4989612a98f0cca4b, type: 3}
+      count: 1
+      spawnPointIds:
+      - North
+  - entries:
+    - prefab: {fileID: 7003305858141305557, guid: 7b0377d670a487a46aa9969359304562, type: 3}
+      count: 4
+      spawnPointIds: []
+    - prefab: {fileID: 439882075706943919, guid: 70cac94666b74aa4989612a98f0cca4b, type: 3}
+      count: 2
+      spawnPointIds:
+      - North
+      - South
