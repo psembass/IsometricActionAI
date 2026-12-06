@@ -1,71 +1,70 @@
 # Scope: Isometric Action Arena (Vertical Slice)
 
-Budget: 4 weeks x 8 hrs/week = **32 hours**, one developer plus an AI assistant.
-Rule of thumb: the Must list is sized at about 26 hrs, leaving about 6 hrs of buffer for bugs, debugging AI output and tuning.
+One developer plus an AI assistant. Plan by **priority, not hours**: estimates proved hard to predict, so the order below says what comes next, and the cut line is "combat feels OK", not a date. Target: finish in about two weeks from 2026-12-05, at the current pace.
 
-## Must
+Approach: build a small combat core that is fun, polish it, then widen the moveset. The core is built with cheap hooks so later features (block, parry, more reaction tiers) are additions, not rewrites.
 
-| # | Item | Est. hrs |
-|---|---|---|
-| M1 | Project setup, Input System actions, folder and namespace structure | 2 |
-| M2 | Isometric/top-down camera, free 3D movement, greybox arena | 3 |
-| M3 | Combat core: light (horizontal) and heavy (vertical) attacks, 2-3 hit combo state machine (plain C#, EditMode tests) | 5 |
-| M4 | Hitboxes, damage rules, knockback, hit-stop (EditMode tests on damage logic) | 3 |
-| M5 | Dodge with invulnerability window | 2 |
-| M6 | Two basic enemies (Grunt, Ranged) with AI state machines, telegraphs, stagger | 4 |
-| M7 | One Elite enemy | 2 |
-| M8 | Wave spawner and wave flow, win/lose, restart | 2 |
-| M9 | Player HUD (player health, enemy health bars, wave counter) | 1.5 |
-| M10 | Placeholder or free-pack art and audio, basic hit VFX and SFX | 2 |
-| M11 | WebGL build, itch.io page, gameplay clip | 2 |
-| | **Total** | **28.5** |
+The starting prompt for each step is in `docs/next-steps.md`.
 
-This is already tight. If week 2 or 3 slips, drop M10 down to primitives only before cutting any combat item.
+## Done
 
-## Should (only if Must is done and combat feels good)
+Project setup and Input System, isometric follow camera, movement, jump, dash, dash attack, 3-hit light combo, hit detection, health, player stun and death, enemy AI with telegraphed attacks, enemy hit feedback, stun and death, player HUD, enemy waves, Fort arena scene.
+
+## Priority order
+
+### Core v1: fun first
+
+1. **Combat timing foundation.** Frame-based move data (60 fps authoring frames): phases (startup, active, recovery) and typed timing windows. Animation is scaled per phase to fit the data. Hitstop. Phase debug view. Timing rules as EditMode tests. Followed by a **WebGL test build**.
+2. **Hit reactions.** One hit-resolution pipeline, reaction tiers (flinch, knockback), per-character poise. The Orc Destroyer becomes the Elite through high poise.
+3. **Attack tokens.** At most N enemies wind up at once, with spaced-out telegraphs.
+4. **DMC-style dodge.** Committed dodge: invulnerability up front, punishable recovery, attack recovery cancels into dodge.
+5. **Heavy attack** (vertical, single target, knockback), plus an **animation pipeline trial** on its clip: retimed library clip vs. hybrid Blender (key poses by the developer, in-betweens and retiming by the AI through Blender MCP).
+6. **Playtest and tuning.** Tune config assets only. Decide whether combat feels OK enough to move on.
+
+### Presentation: once combat feels OK
+
+7. **Character art.** Better models, retopology to a WebGL budget, shared Humanoid skeleton so clips keep working.
+8. **Arena look.** Stylized lighting, materials and props for `FortArena`.
+9. **Release.** WebGL build on itch.io, gameplay clip.
+
+### Later: only if time remains, in this order
+
+1. Block and parry (Royal Guard style), using the guard/parry slot reserved in the hit pipeline
+2. Knockdown and get-up reaction tier
+3. Hitstun decay (hard limit on stunlock)
+4. Ranged enemy
+5. Air launcher, juggling and air attacks
+
+## Should (small extras, any time they fit)
 
 - Gamepad bindings and a gamepad feel pass
-- A special ability on a cooldown
 - Extra combo branches (light-heavy variations)
-- Generated textures, SFX or UI icons from AI tools, with the tool comparison written up
 - Camera shake and extra juice on hits
-
-## Could
-
-- Air launcher and juggling
-- Air attacks
-- Linear level of about 5 minutes
-- Generated or free rigged character models replacing greybox characters
+- Generated textures, SFX or UI icons from AI tools, with the tool comparison written up
 
 ## Won't (this slice)
 
-- Block and parry
 - Boss
+- Special abilities
 - Menus, settings screen
 - Save/load
 - Loot, upgrades, inventory
 - Co-op
 - Minimap
-
-## Week-by-Week Plan
-
-| Week | Focus | Exit criteria |
-|---|---|---|
-| 1 | M1, M2, start M3 | Player moves in a greybox arena with an isometric camera, inputs go through Input System |
-| 2 | M3, M4, M5 | Light and heavy combos, damage, knockback, hit-stop and dodge work against a training dummy, with EditMode tests passing |
-| 3 | M6, M7, M8 | Full wave loop with Grunt, Ranged and Elite, win/lose and restart |
-| 4 | M9, M10, M11 plus buffer | HUD, placeholder polish, WebGL build published, clip recorded |
+- Linear level
 
 ## Risk Notes
 
-- **Combat feel tuning** is the main time sink and can't be fully estimated, so it is protected by keeping Should items optional.
-- **AI-generated code** needs review time. The estimates assume reviewing every diff.
-- **WebGL build issues** surface late if only tested at the end, so do a test build at the end of week 1 and again in week 3.
-- **Asset sourcing** can eat hours, so the cap is greybox plus free packs until week 4.
+- **Combat feel tuning** is the main time sink, so presentation work waits until step 6 says combat is OK.
+- **AI-generated code** needs review time; every diff is reviewed.
+- **WebGL build issues** surface late if only tested at the end, so a test build follows step 1.
+- **Animation quality** may stay rough. Because the data drives the animation, rough clips can be replaced later without changing balance.
+- **Asset sourcing** can eat time, so new art waits for the presentation steps.
 
 ## Cut Order (if time runs short)
 
-1. M10 art and audio: primitives and minimal SFX only
-2. M7 Elite: reuse the Grunt with more HP and a modified attack
-3. Ranged enemy: replace with a second melee variant
-4. Never cut: movement, light/heavy combo, hit feedback, dodge, wave loop, WebGL build
+1. Arena look: keep the current kit with minimal lighting changes
+2. Character art: keep the current models
+3. Animation trial: keep the retimed library clip only
+4. Attack tokens: fall back to a simple per-enemy attack cooldown
+5. Never cut: combat timing foundation, hit reactions, heavy attack, dodge, wave loop, WebGL build

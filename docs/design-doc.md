@@ -23,8 +23,8 @@ Wave outline (to be tuned, values in ScriptableObjects):
 | Wave | Composition |
 |---|---|
 | 1 | A few Grunts |
-| 2 | Grunts plus a Ranged enemy |
-| 3 | A mix of both, with higher counts |
+| 2 | More Grunts |
+| 3 | Grunts with higher counts (plus a Ranged enemy, if it is built) |
 | 4 | Mixed group plus one Elite |
 
 ## 4. Player
@@ -33,20 +33,36 @@ Wave outline (to be tuned, values in ScriptableObjects):
 - **Movement:** free 8-directional-plus (analog-ready) movement on the ground plane, relative to camera.
 - **Light attack (horizontal):** wide sweep, hits several enemies, lower damage. Chains into a 2-3 hit combo.
 - **Heavy attack (vertical):** narrow overhead strike, high damage to a single target, slower, can stagger. Combo branches: at least one light-to-heavy finisher.
-- **Dodge:** short dash with a brief invulnerability window, with a cooldown or recovery to prevent spamming.
+- **Dodge (DMC-style, not Hades-style):** a short, committed dodge. Invulnerability comes up front, then a recovery the enemy can punish. It is the only defensive move in core v1.
+- **Cancels:** an attack's recovery can be cancelled into a dodge; its startup cannot. Cancel windows are part of each move's timing data.
 - **Health:** simple HP pool, shown in the HUD.
 
-Later, not in this slice: block and parry, air launcher and juggling, air combat, special abilities.
+Later, if time remains (see `docs/scope.md`): block and parry in a Royal Guard style first, then air launcher, juggling and air attacks. Special abilities are out of this slice.
+
+### 4.1 Timing Model
+
+- Every move (player and enemy) is data: phases (startup, active, recovery) in 60 fps authoring frames, plus typed timing windows (hit, chain/cancel, invulnerability, armor; guard and parry later).
+- **Data drives animation.** Each clip has markers for its phase starts, and is played faster or slower per phase so its contact frame lands on the first active frame. Clips can be replaced without changing balance.
+- Hitstop pauses both the attacker's and the target's timers and animators.
+- Timing rules are checked by EditMode tests, for example: every enemy attack's startup is at least the reaction time plus the player's dodge startup plus a margin.
 
 ## 5. Enemies
 
 | Type | Role | Behavior sketch |
 |---|---|---|
-| **Grunt** | Basic melee | Approaches, telegraphed melee swing, can be staggered and knocked back |
-| **Ranged** | Basic ranged | Keeps distance, fires a telegraphed projectile, pressures the player to move |
-| **Elite** | Tougher mini-threat | More HP, a heavier attack with a longer telegraph, resists light-attack stagger (heavy staggers it) |
+| **Grunt** (Orc Assassin) | Basic melee | Approaches, telegraphed melee swing, can be staggered and knocked back |
+| **Elite** (Orc Destroyer) | Tougher mini-threat | More HP, a heavier attack with a longer telegraph, high poise: light attacks do not make it react, heavy attacks do |
+| **Ranged** (later) | Basic ranged | Keeps distance, fires a telegraphed projectile, pressures the player to move |
 
 No boss in this slice.
+
+### 5.1 Crowd Control Rules
+
+- **Hit resolution** is one pipeline of ordered checks: invulnerable? → (reserved slot for guard and parry, later) → poise → reaction.
+- **Reaction tiers:** flinch and knockback in core v1. Stagger, knockdown and launch can be added later as new tiers.
+- **Poise:** each character has a poise value. A hit below it causes no reaction, which keeps big enemies from being stunlocked.
+- **Trades (v1 rule):** a hit during an enemy's startup interrupts its attack unless the move has armor.
+- **Attack tokens:** at most N enemies may be winding up an attack at once, with a minimum gap between telegraph starts. Enemies off-screen never attack.
 
 ## 6. Controls
 
@@ -127,5 +143,4 @@ Spec-first (`/openspec`), plan files before editing and wait for approval, one s
 ## 12. Open Questions
 
 - Exact camera angle and field of view.
-- Which tools and models to use for characters, animation, audio and VFX (decided per area when we reach it).
-- Whether the combo allows cancels into dodge (likely yes, tuned in week 2).
+- Which tools and models to use for characters, animation, audio and VFX (decided per area when we reach it). Animation: decided by the trial on the heavy attack (retimed library clip vs. hybrid Blender).
