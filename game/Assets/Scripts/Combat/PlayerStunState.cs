@@ -36,11 +36,12 @@ namespace Game.Combat
 
         /// <summary>
         /// Starts a stun of <paramref name="seconds"/>, capped at the maximum, and returns true. Returns false
-        /// (and changes nothing) when already stunned, immune, stopped, or when the stun would last 0 s.
+        /// (and changes nothing) when already stunned, immune, stopped, <paramref name="armored"/> (an Armor
+        /// window of the player's move is open), or when the stun would last 0 s.
         /// </summary>
-        public bool TryStun(float seconds)
+        public bool TryStun(float seconds, bool armored = false)
         {
-            if (_stopped || IsStunned || IsImmune || !(seconds > 0f))
+            if (_stopped || armored || IsStunned || IsImmune || !(seconds > 0f))
             {
                 return false;
             }

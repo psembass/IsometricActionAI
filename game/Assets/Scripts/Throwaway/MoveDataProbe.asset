@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b409b63672ecafb418da984fb6ef6ca3, type: 3}
+  m_Name: MoveDataProbe
+  m_EditorClassIdentifier: Game.Runtime::Game.Throwaway.MoveDataProbe
+  move:
+    startupFrames: 14
+    activeFrames: 3
+    recoveryFrames: 61
+    windows:
+    - type: 0
+      startFrame: 14
+      endFrame: 17
+    - type: 1
+      startFrame: 12
+      endFrame: 54
+    - type: 2
+      startFrame: 0
+      endFrame: 78
+    hitstopFrames: 0

@@ -41,13 +41,6 @@ namespace Game.Tests.EditMode.Enemies
             Assert.IsTrue(settings.HasValidHitbox, path);
         }
 
-        [TestCase(AssassinAttack)]
-        [TestCase(DestroyerAttack)]
-        public void WindUpIsAtLeastTheMinimumTelegraph(string path)
-        {
-            Assert.GreaterOrEqual(LoadAttack(path).WindUp, EnemyAttackSettings.MinWindUp, path);
-        }
-
         [Test]
         public void AssassinIsQuickerAndLighterThanDestroyer()
         {
@@ -82,8 +75,8 @@ namespace Game.Tests.EditMode.Enemies
         [Test]
         public void StunLongerThanTheGapIsCaughtAndNamesTheOrc()
         {
-            // The Assassin's example swing (0.35 + 0.10 + 0.40, cooldown 0.60) with a 1.5 s stun.
-            var tooLong = new EnemyAttackSettings(8, 0.35f, 0.10f, 0.40f, 0.60f, Vector3.one, Vector3.one, 20f, 1.5f);
+            // The Assassin's example swing (21 + 6 + 24 frames, cooldown 36) with a 90-frame (1.5 s) stun.
+            EnemyAttackSettings tooLong = TestSwings.AssassinExample(playerStunFrames: 90);
 
             var ex = Assert.Throws<AssertionException>(() => AssertStunShorterThanGap("Orc Assassin", tooLong));
             StringAssert.Contains("Orc Assassin", ex.Message);

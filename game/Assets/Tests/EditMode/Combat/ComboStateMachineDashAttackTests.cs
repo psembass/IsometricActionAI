@@ -128,7 +128,7 @@ namespace Game.Tests.EditMode.Combat
             machine.StartDashAttack();
             machine.Tick(0.1f);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
             machine.Tick(0.5f);
 
             Assert.AreEqual(ComboState.Idle, machine.State);
@@ -272,7 +272,7 @@ namespace Game.Tests.EditMode.Combat
             machine.StartDashAttack(2.5f, 0.25f);
             machine.Tick(0.1f);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
             machine.Tick(0.2f);
 
             Assert.AreEqual(0f, machine.LungeDistanceThisTick);
@@ -315,7 +315,7 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.2f);
             Assert.IsTrue(machine.IsHitWindowOpen);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
 
             Assert.AreEqual(ComboState.Idle, machine.State);
             Assert.IsFalse(machine.IsHitWindowOpen);
@@ -330,7 +330,7 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.7f);
             Assert.AreEqual(ComboPhase.Recovery, machine.State.Phase);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
 
             Assert.AreEqual(ComboState.Idle, machine.State);
         }

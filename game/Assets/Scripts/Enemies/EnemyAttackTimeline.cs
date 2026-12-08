@@ -1,4 +1,5 @@
 using System;
+using Game.Combat.Moves;
 
 namespace Game.Enemies
 {
@@ -42,6 +43,40 @@ namespace Game.Enemies
 
         /// <summary>Seconds spent in the current phase.</summary>
         public float ElapsedInPhase { get; private set; }
+
+        /// <summary>Seconds since the running swing started, or 0 between swings.</summary>
+        public float SwingSeconds
+        {
+            get
+            {
+                switch (Phase)
+                {
+                    case EnemyAttackPhase.WindUp: return ElapsedInPhase;
+                    case EnemyAttackPhase.Active: return _settings.WindUp + ElapsedInPhase;
+                    case EnemyAttackPhase.Recovery: return _settings.WindUp + _settings.Active + ElapsedInPhase;
+                    default: return 0f;
+                }
+            }
+        }
+
+        /// <summary>Phase of the running swing as a move phase, or <see cref="MovePhase.None"/> between swings.</summary>
+        public MovePhase CurrentPhase
+        {
+            get
+            {
+                switch (Phase)
+                {
+                    case EnemyAttackPhase.WindUp: return MovePhase.Startup;
+                    case EnemyAttackPhase.Active: return MovePhase.Active;
+                    case EnemyAttackPhase.Recovery: return MovePhase.Recovery;
+                    default: return MovePhase.None;
+                }
+            }
+        }
+
+        /// <summary>True while the running swing has an open window of <paramref name="type"/>. False between swings.</summary>
+        public bool IsMoveWindowOpen(MoveWindowType type) =>
+            IsSwinging && MoveTimeline.IsWindowOpen(_settings.Swing, type, SwingSeconds);
 
         /// <summary>Increments on every started swing, so a second swing is a new swing for hit tracking. 0 before the first.</summary>
         public int SwingId { get; private set; }

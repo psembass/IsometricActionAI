@@ -68,7 +68,9 @@ namespace Game.Combat
                 combat.HitSwingIdThisTick,
                 hit.damage,
                 gameObject,
-                stepConfig.stunSeconds);
+                stepConfig.StunSeconds,
+                stepConfig.move.hitstopFrames,
+                combat.Hitstop);
         }
 
 #if UNITY_EDITOR
@@ -93,7 +95,7 @@ namespace Game.Combat
             for (int step = 1; step <= ComboTimings.DashAttackStep; step++)
             {
                 AttackHitConfig hit = timings.GetStep(step).hit;
-                if (!hit.HasWindow)
+                if (!timings.GetStep(step).HasHitWindow)
                 {
                     continue;
                 }

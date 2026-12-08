@@ -13,11 +13,31 @@ MonoBehaviour:
   m_Name: OrcDestroyerAttackConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAttackConfig
   damage: 25
-  windUp: 0.8
-  hitWindow: 0.18
-  recovery: 1.4
-  cooldown: 1.2
+  swing:
+    startupFrames: 48
+    activeFrames: 11
+    recoveryFrames: 84
+    windows:
+    - type: 0
+      startFrame: 48
+      endFrame: 59
+    hitstopFrames: 0
+    animation:
+      segments:
+      - clip: {fileID: 7400000, guid: abd937aa8ef3ee04dada1c73833a7855, type: 3}
+        animatorState: Attack
+        stateSpeed: 1
+      startup:
+        segmentIndex: 0
+        sourceFrame: 0
+      active:
+        segmentIndex: 0
+        sourceFrame: 19.2
+      recovery:
+        segmentIndex: 0
+        sourceFrame: 23.52
+  cooldownFrames: 72
   hitboxCenter: {x: 0, y: 1, z: 1.2}
   hitboxSize: {x: 1.6, y: 2, z: 2.2}
   startFacingToleranceDegrees: 20
-  playerStunSeconds: 0.5
+  playerStunFrames: 30

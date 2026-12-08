@@ -1,33 +1,23 @@
 using System.Collections.Generic;
 using Game.Combat;
 using NUnit.Framework;
-using UnityEngine;
+
 
 namespace Game.Tests.EditMode.Combat
 {
     /// <summary>
     /// EditMode coverage for the hit window requirements of the player-combat delta. The machine is
-    /// driven with explicit delta times, using the spec's example windows (Attack1 0.10-0.20 s,
-    /// Attack2 0.12-0.25 s).
+    /// driven with explicit delta times, using the spec's example windows (Attack1 frames 6-12 (0.10-0.20 s),
+    /// Attack2 frames 7-15 (0.12-0.25 s)).
     /// </summary>
     public sealed class ComboStateMachineHitTests
     {
-        private static AttackHitConfig Window(float start, float end)
-        {
-            return new AttackHitConfig(start, end, 10, new Vector3(0f, 1f, 1f), Vector3.one);
-        }
-
-        private static AttackStepConfig WithHit(AttackStepConfig step, AttackHitConfig hit)
-        {
-            step.hit = hit;
-            return step;
-        }
-
-        private static ComboTimings Timings(AttackHitConfig? hit1 = null, AttackHitConfig? hit2 = null)
+        // Hit windows in frames: Attack1 6-12 (0.10-0.20 s), Attack2 7-15 (0.12-0.25 s).
+        private static ComboTimings Timings(AttackStepConfig? attack1 = null, AttackStepConfig? attack2 = null)
         {
             return TestTimings.With(
-                attack1: WithHit(TestTimings.Attack1, hit1 ?? Window(0.10f, 0.20f)),
-                attack2: WithHit(TestTimings.Attack2, hit2 ?? Window(0.12f, 0.25f)));
+                attack1: attack1 ?? TestTimings.Attack1.WithHit(6, 12),
+                attack2: attack2 ?? TestTimings.Attack2.WithHit(7, 15));
         }
 
         private static (ComboStateMachine machine, List<int> opened, List<int> closed) Create(ComboTimings timings = null)
@@ -87,7 +77,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void WindowStartingAtZeroOpensOnPress()
         {
-            var (machine, opened, _) = Create(Timings(hit1: Window(0f, 0.10f)));
+            var (machine, opened, _) = Create(Timings(attack1: TestTimings.Attack1.WithHit(0, 6)));
 
             machine.PressAttack();
 
@@ -104,8 +94,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void EmptyWindowNeverOpens()
         {
-            var empty = new AttackHitConfig(0.10f, 0.10f, 0, Vector3.zero, Vector3.zero);
-            var (machine, opened, closed) = Create(Timings(hit1: empty));
+            var (machine, opened, closed) = Create(Timings(attack1: TestTimings.Attack1.WithNoHit()));
             machine.PressAttack();
 
             for (int i = 0; i < 20; i++)
@@ -122,7 +111,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void EmptyWindowAtZeroNeverOpensOnPress()
         {
-            var (machine, opened, _) = Create(Timings(hit1: new AttackHitConfig()));
+            var (machine, opened, _) = Create(Timings(attack1: TestTimings.Attack1.WithNoHit()));
 
             machine.PressAttack();
 
@@ -159,7 +148,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             machine.Tick(0.15f);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
 
             Assert.IsFalse(machine.IsHitWindowOpen);
             CollectionAssert.AreEqual(new[] { 1 }, closed);
@@ -171,7 +160,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void ChainCutsWindowAndNextAttackOpensItsOwn()
         {
-            var (machine, opened, closed) = Create(Timings(hit1: Window(0.10f, 0.30f)));
+            var (machine, opened, closed) = Create(Timings(attack1: TestTimings.Attack1.WithHit(6, 18)));
             machine.PressAttack();
             machine.Tick(0.25f);
             Assert.IsTrue(machine.IsHitWindowOpen);
@@ -194,7 +183,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void HitStepOfCutAttackKeepsItsOwnSwingId()
         {
-            var (machine, _, _) = Create(Timings(hit1: Window(0.10f, 0.30f)));
+            var (machine, _, _) = Create(Timings(attack1: TestTimings.Attack1.WithHit(6, 18)));
             machine.PressAttack();
             int firstSwing = machine.SwingId;
             machine.Tick(0.25f);
@@ -223,7 +212,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack(); // Attack3
             Assert.AreEqual(3, machine.SwingId);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
             Assert.AreEqual(3, machine.SwingId, "ending a swing does not start one");
 
             machine.PressAttack(); // a restarted Attack1

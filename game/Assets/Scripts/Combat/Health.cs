@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Game.Combat
 {
@@ -13,8 +14,45 @@ namespace Game.Combat
         public int CurrentHp { get; private set; }
         public bool IsDead { get; private set; }
 
-        /// <summary>While true, damage is ignored. Healing still applies. Has no duration of its own.</summary>
-        public bool IsInvulnerable { get; set; }
+        /// <summary>
+        /// While true, damage is ignored. Healing still applies. True while any source grants it. The setter
+        /// adds or removes one unnamed source (the dash) and leaves the others alone.
+        /// </summary>
+        public bool IsInvulnerable
+        {
+            get => _invulnerabilitySources.Count > 0;
+            set
+            {
+                if (value)
+                {
+                    AddInvulnerability(_setterSource);
+                }
+                else
+                {
+                    RemoveInvulnerability(_setterSource);
+                }
+            }
+        }
+
+        private readonly HashSet<object> _invulnerabilitySources = new HashSet<object>();
+        private readonly object _setterSource = new object();
+
+        /// <summary>Makes damage ignored until <paramref name="source"/> is removed. Adding it twice counts once.</summary>
+        public void AddInvulnerability(object source)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            _invulnerabilitySources.Add(source);
+        }
+
+        /// <summary>Ends the invulnerability granted by <paramref name="source"/>, if any.</summary>
+        public void RemoveInvulnerability(object source)
+        {
+            _invulnerabilitySources.Remove(source);
+        }
 
         /// <summary>Raised once per hit that removes HP, after state is updated.</summary>
         public event Action<DamageResult> Damaged;

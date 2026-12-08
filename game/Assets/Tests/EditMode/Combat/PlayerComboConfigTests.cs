@@ -34,13 +34,13 @@ namespace Game.Tests.EditMode.Combat
         [TestCase(3)]
         public void HitWindowOpensWhenTheBladeArrives(int attack)
         {
-            AttackHitConfig hit = LoadTimings().GetStep(attack).hit;
+            AttackStepConfig step = LoadTimings().GetStep(attack);
             float crossing = BladeCrossingSeconds[attack - 1];
 
-            Assert.GreaterOrEqual(hit.hitWindowStart, crossing - EarlyTolerance,
-                $"Attack{attack}'s hit window opens at {hit.hitWindowStart} s, before the blade reaches the target (about {crossing} s).");
-            Assert.LessOrEqual(hit.hitWindowStart, crossing + EarlyTolerance,
-                $"Attack{attack}'s hit window opens at {hit.hitWindowStart} s, well after the blade reaches the target (about {crossing} s).");
+            Assert.GreaterOrEqual(step.HitStartSeconds, crossing - EarlyTolerance,
+                $"Attack{attack}'s hit window opens at {step.HitStartSeconds} s, before the blade reaches the target (about {crossing} s).");
+            Assert.LessOrEqual(step.HitStartSeconds, crossing + EarlyTolerance,
+                $"Attack{attack}'s hit window opens at {step.HitStartSeconds} s, well after the blade reaches the target (about {crossing} s).");
         }
 
         [TestCase(1)]
@@ -50,8 +50,8 @@ namespace Game.Tests.EditMode.Combat
         {
             AttackStepConfig step = LoadTimings().GetStep(attack);
 
-            Assert.IsTrue(step.hit.HasWindow, $"Attack{attack} has an empty hit window.");
-            Assert.LessOrEqual(step.hit.hitWindowEnd, step.duration, $"Attack{attack}'s hit window ends after the attack.");
+            Assert.IsTrue(step.HasHitWindow, $"Attack{attack} has an empty hit window.");
+            Assert.LessOrEqual(step.HitEndSeconds, step.AttackSeconds, $"Attack{attack}'s hit window ends after the attack.");
         }
 
         [TestCase(1)]
@@ -60,8 +60,8 @@ namespace Game.Tests.EditMode.Combat
         public void HitboxReachesTheStrikeHeightBelowThePlayerOrigin(int attack)
         {
             // The origin is the middle of the body capsule, so the blade's low strike (about 1 m below it) needs a box reaching below it.
-            AttackHitConfig hit = LoadTimings().GetStep(attack).hit;
-            float bottom = hit.hitboxCenter.y - hit.hitboxSize.y * 0.5f;
+            AttackStepConfig step = LoadTimings().GetStep(attack);
+            float bottom = step.hit.hitboxCenter.y - step.hit.hitboxSize.y * 0.5f;
 
             Assert.LessOrEqual(bottom, -0.9f, $"Attack{attack}'s hitbox bottom is at {bottom} m and misses the blade's low strike.");
         }

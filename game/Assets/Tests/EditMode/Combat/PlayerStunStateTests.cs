@@ -31,6 +31,15 @@ namespace Game.Tests.EditMode.Combat
         }
 
         [Test]
+        public void AHitDuringAnArmorWindowDoesNotStun()
+        {
+            Assert.IsFalse(_state.TryStun(0.3f, armored: true));
+            Assert.IsFalse(_state.IsStunned);
+
+            Assert.IsTrue(_state.TryStun(0.3f), "after the window the same hit stuns");
+        }
+
+        [Test]
         public void AHitStunsForItsTime()
         {
             Assert.IsTrue(_state.TryStun(0.3f));

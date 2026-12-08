@@ -9,7 +9,7 @@ Scenarios below use these example values. Stun on the player per enemy swing: Or
 ## Requirements
 
 ### Requirement: A non-lethal enemy hit that removes HP stuns the player
-When an enemy hit removes HP from the player and leaves it alive, the player SHALL become stunned in that frame for that swing's stun time, unless the player is already stunned or stun-immune. A swing with a stun time of 0 SHALL not stun. A hit that removes no HP, for example during a dash's invulnerability window, MUST NOT stun. A lethal hit MUST NOT stun: the player dies as defined in player-death.
+When an enemy hit removes HP from the player and leaves it alive, the player SHALL become stunned in that frame for that swing's stun time, unless the player is already stunned or stun-immune, or one of the player's current move's Armor windows is open (see move-timing). A swing with a stun time of 0 SHALL not stun. A hit that removes no HP, for example during a dash's invulnerability window, MUST NOT stun. A lethal hit MUST NOT stun: the player dies as defined in player-death.
 
 #### Scenario: Assassin hit stuns
 - **WHEN** an Orc Assassin's swing hits the player at 100 HP
@@ -22,6 +22,10 @@ When an enemy hit removes HP from the player and leaves it alive, the player SHA
 #### Scenario: Lethal hit
 - **WHEN** an orc's hit brings the player to 0 HP
 - **THEN** the player dies and is not stunned
+
+#### Scenario: Hit during an Armor window
+- **WHEN** a designer gives Attack3 an Armor window over its active phase and an orc's swing hits the player during it
+- **THEN** the player takes the damage, is not stunned, and Attack3 continues
 
 ### Requirement: A stun never lasts longer than the configured maximum
 Every stun on the player SHALL last no longer than the maximum stun time from the player's stun configuration. A swing whose stun time is longer SHALL stun for the maximum.

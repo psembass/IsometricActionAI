@@ -21,8 +21,12 @@ namespace Game.Combat
         /// </summary>
         public readonly float StunSeconds;
 
-        public DamageInfo(int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f)
+        /// <summary>Frames of hitstop for both sides when the hit removes HP. <see cref="Health"/> ignores it.</summary>
+        public readonly int HitstopFrames;
+
+        public DamageInfo(int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f, int hitstopFrames = 0)
         {
+            HitstopFrames = hitstopFrames;
             Amount = amount;
             Source = source;
             SourceTeam = sourceTeam;

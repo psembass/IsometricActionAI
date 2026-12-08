@@ -1,4 +1,5 @@
 using System;
+using Game.Combat.Moves;
 
 namespace Game.Combat
 {
@@ -82,7 +83,7 @@ namespace Game.Combat
 
         /// <summary>
         /// Raised when an attack's hit window closes, with the attack number. Also raised when a chain
-        /// or <see cref="Cancel"/> ends the attack while its window is open.
+        /// or <see cref="ForceEnd"/> ends the attack while its window is open.
         /// </summary>
         public event Action<int> HitWindowClosed;
 
@@ -106,6 +107,22 @@ namespace Game.Combat
 
         /// <summary>Seconds spent in the current state.</summary>
         public float Elapsed => _elapsed;
+
+        /// <summary>Seconds since the running attack started, counting through its recovery. 0 while idle.</summary>
+        public float MoveSeconds =>
+            _state.Phase == ComboPhase.Idle ? 0f
+            : _state.Phase == ComboPhase.Recovery ? _timings.GetStep(_state.Step).AttackSeconds + _elapsed
+            : _elapsed;
+
+        /// <summary>Phase of the running move, or <see cref="MovePhase.None"/> while idle.</summary>
+        public MovePhase CurrentPhase =>
+            _state.Phase == ComboPhase.Idle ? MovePhase.None
+            : MoveTimeline.PhaseAt(_timings.GetStep(_state.Step).move, MoveSeconds);
+
+        /// <summary>True while the running move has an open window of <paramref name="type"/>. False while idle.</summary>
+        public bool IsMoveWindowOpen(MoveWindowType type) =>
+            _state.Phase != ComboPhase.Idle
+            && MoveTimeline.IsWindowOpen(_timings.GetStep(_state.Step).move, type, MoveSeconds);
 
         /// <summary>True while an attack or recovery is active.</summary>
         public bool IsBusy => _state.Phase != ComboPhase.Idle;
@@ -181,10 +198,45 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// Ends the combo at once for dodge or jump: goes idle, drops any remembered press and resets
-        /// to Attack1. Does nothing while idle.
+        /// True when another action (dodge, jump) may end the combo now: idle, or the running move has an
+        /// open Cancel window. The timeline counts from the start of the move, through its recovery.
         /// </summary>
-        public void Cancel()
+        public bool CanCancel
+        {
+            get
+            {
+                if (_state.Phase == ComboPhase.Idle)
+                {
+                    return true;
+                }
+
+                AttackStepConfig config = _timings.GetStep(_state.Step);
+                float timeline = _state.Phase == ComboPhase.Recovery ? config.AttackSeconds + _elapsed : _elapsed;
+                return MoveTimeline.IsWindowOpen(config.move, MoveWindowType.Cancel, timeline);
+            }
+        }
+
+        /// <summary>
+        /// Asks to end the combo for dodge or jump. Returns false, and changes nothing, when the move's Cancel
+        /// window is closed. Otherwise goes idle, drops any remembered press and resets to Attack1, and
+        /// returns true. While idle there is nothing to cancel, so it returns true without effect.
+        /// </summary>
+        public bool TryCancel()
+        {
+            if (!CanCancel)
+            {
+                return false;
+            }
+
+            ForceEnd();
+            return true;
+        }
+
+        /// <summary>
+        /// Ends the combo at once whatever its Cancel windows say (death, stun): goes idle, drops any
+        /// remembered press and resets to Attack1. Does nothing while idle.
+        /// </summary>
+        public void ForceEnd()
         {
             if (_state.Phase == ComboPhase.Idle)
             {
@@ -236,8 +288,8 @@ namespace Game.Combat
             }
 
             AttackStepConfig config = _timings.GetStep(step);
-            float timeline = config.duration + _elapsed;
-            if (timeline <= config.chainWindowEnd + BoundaryEpsilon)
+            float timeline = config.AttackSeconds + _elapsed;
+            if (timeline <= config.ChainEndSeconds + BoundaryEpsilon)
             {
                 // Inside or before the window: chain (cutting the recovery), or remember the press.
                 PressInChainWindow(timeline);
@@ -245,7 +297,7 @@ namespace Game.Combat
             }
 
             // The window has closed: only a press near the end of the recovery restarts the combo.
-            float untilEnd = config.recoveryDuration - _elapsed;
+            float untilEnd = config.RecoverySeconds - _elapsed;
             if (untilEnd <= _timings.InputBufferSeconds + BoundaryEpsilon)
             {
                 _bufferedPress = true;
@@ -260,9 +312,9 @@ namespace Game.Combat
         private void PressInChainWindow(float timeline)
         {
             AttackStepConfig config = _timings.GetStep(_state.Step);
-            if (timeline + BoundaryEpsilon >= config.chainWindowStart)
+            if (timeline + BoundaryEpsilon >= config.ChainStartSeconds)
             {
-                if (timeline <= config.chainWindowEnd + BoundaryEpsilon)
+                if (timeline <= config.ChainEndSeconds + BoundaryEpsilon)
                 {
                     EnterAttack(_state.Step + 1);
                 }
@@ -271,7 +323,7 @@ namespace Game.Combat
                 return;
             }
 
-            if (config.chainWindowStart - timeline <= _timings.InputBufferSeconds + BoundaryEpsilon)
+            if (config.ChainStartSeconds - timeline <= _timings.InputBufferSeconds + BoundaryEpsilon)
             {
                 _bufferedPress = true;
             }
@@ -281,15 +333,15 @@ namespace Game.Combat
         private float NextBoundary(out BoundaryKind kind)
         {
             AttackStepConfig config = _timings.GetStep(_state.Step);
-            float best = _state.Phase == ComboPhase.Recovery ? config.recoveryDuration : config.duration;
+            float best = _state.Phase == ComboPhase.Recovery ? config.RecoverySeconds : config.AttackSeconds;
             kind = BoundaryKind.StateEnd;
 
             // A press stored before the window only ever exists while the timeline is before the
             // window start. The start can fall inside the attack or, if later, inside its recovery.
             if (_bufferedPress && _state.Step < ComboTimings.StepCount)
             {
-                float offset = _state.Phase == ComboPhase.Recovery ? config.duration : 0f;
-                float untilWindow = config.chainWindowStart - offset;
+                float offset = _state.Phase == ComboPhase.Recovery ? config.AttackSeconds : 0f;
+                float untilWindow = config.ChainStartSeconds - offset;
                 if (_elapsed < untilWindow && untilWindow <= best)
                 {
                     kind = BoundaryKind.Chain;
@@ -299,20 +351,20 @@ namespace Game.Combat
 
             // Hit window edges win ties, so a window ending exactly at a chain or at the attack's end
             // closes first. Only attacks have a window; recoveries never do.
-            if (_state.Phase == ComboPhase.Attack && config.hit.HasWindow)
+            if (_state.Phase == ComboPhase.Attack && config.HasHitWindow)
             {
                 if (_hitOpen)
                 {
-                    if (config.hit.hitWindowEnd <= best)
+                    if (config.HitEndSeconds <= best)
                     {
                         kind = BoundaryKind.HitClose;
-                        best = config.hit.hitWindowEnd;
+                        best = config.HitEndSeconds;
                     }
                 }
-                else if (_elapsed < config.hit.hitWindowStart && config.hit.hitWindowStart <= best)
+                else if (_elapsed < config.HitStartSeconds && config.HitStartSeconds <= best)
                 {
                     kind = BoundaryKind.HitOpen;
-                    best = config.hit.hitWindowStart;
+                    best = config.HitStartSeconds;
                 }
             }
 
@@ -366,8 +418,8 @@ namespace Game.Combat
             SetState(new ComboState(ComboPhase.Attack, step));
 
             // A window that starts at 0 is open from the first moment, including for a press after Tick.
-            AttackHitConfig hit = _timings.GetStep(step).hit;
-            if (hit.HasWindow && hit.hitWindowStart <= 0f)
+            AttackStepConfig config = _timings.GetStep(step);
+            if (config.HasHitWindow && config.HitStartSeconds <= 0f)
             {
                 OpenHitWindow();
             }
@@ -413,7 +465,7 @@ namespace Game.Combat
         {
             AttackStepConfig config = _timings.GetStep(_state.Step);
             float distance = _carriedLunge ? _carriedLungeDistance : config.lungeDistance;
-            float duration = _carriedLunge ? _carriedLungeSeconds : config.lungeDuration;
+            float duration = _carriedLunge ? _carriedLungeSeconds : config.LungeSeconds;
             if (distance <= 0f || duration <= 0f)
             {
                 return 0f;

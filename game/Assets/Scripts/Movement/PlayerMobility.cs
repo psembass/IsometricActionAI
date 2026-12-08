@@ -143,18 +143,19 @@ namespace Game.Movement
             _machine.Tick(Time.deltaTime, _controller.isGrounded, movement.VerticalVelocity);
 
             // A Dash press while stunned is dropped, not remembered: the player dashes before a hit or after the stun.
-            if (WasPressed(_dashAction) && !(stun != null && stun.IsStunned) && _machine.CanDash)
+            // The combo's Cancel window can refuse: then the press is dropped and the attack carries on.
+            if (WasPressed(_dashAction) && !(stun != null && stun.IsStunned) && _machine.CanDash
+                && (combat == null || combat.TryCancel()))
             {
                 // Cancel first, then start: the dash's crossfade is then the last one this frame.
-                combat?.Cancel();
                 Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
                 _machine.TryDash(input, movement.CameraYaw, movement.FacingYaw);
             }
 
             // A Jump press while stunned is dropped, not remembered.
-            if (WasPressed(_jumpAction) && !(stun != null && stun.IsStunned) && _machine.CanJump(_controller.isGrounded))
+            if (WasPressed(_jumpAction) && !(stun != null && stun.IsStunned) && _machine.CanJump(_controller.isGrounded)
+                && (combat == null || combat.TryCancel()))
             {
-                combat?.Cancel();
                 _machine.TryJump(_controller.isGrounded);
             }
 

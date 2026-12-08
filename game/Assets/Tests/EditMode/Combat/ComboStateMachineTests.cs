@@ -59,8 +59,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void RecoveryDurationFromConfig()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.recoveryDuration = 0.5f;
+            var attack1 = TestTimings.Attack1.WithRecovery(30);
             var (machine, _) = Create(TestTimings.With(attack1: attack1));
             machine.PressAttack();
             machine.Tick(0.417f);
@@ -81,7 +80,7 @@ namespace Game.Tests.EditMode.Combat
 
             machine.Tick(0.5f);
             Assert.AreEqual(Recovery1, machine.State);
-            Assert.AreEqual(0.083f, machine.Elapsed, Tolerance, "overshoot is carried into the recovery");
+            Assert.AreEqual(0.5f - 25f / 60f, machine.Elapsed, Tolerance, "overshoot is carried into the recovery");
 
             machine.Tick(10f);
             Assert.AreEqual(Idle, machine.State);
@@ -205,7 +204,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void PressBeforeBufferIsIgnored()
         {
-            var (machine, log) = Create(TestTimings.With(buffer: 0.1f));
+            var (machine, log) = Create(TestTimings.With(buffer: 6));
             machine.PressAttack();
             machine.Tick(0.05f);
 
@@ -220,10 +219,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void TooEarlyPressWithNoLaterPressEndsInIdle()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.duration = 0.5f;
-            attack1.chainWindowStart = 0.40f;
-            attack1.chainWindowEnd = 0.5f;
+            var attack1 = TestTimings.Attack1.WithAttackFrames(30).WithChain(24, 30); // 0.40-0.50 s
             var (machine, log) = Create(TestTimings.With(attack1: attack1));
             machine.PressAttack();
             machine.Tick(0.10f);
@@ -238,8 +234,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void PressAfterWindowClosedIsIgnored()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.chainWindowEnd = 0.30f;
+            var attack1 = TestTimings.Attack1.WithChain(12, 18); // closes at 0.30 s
             var (machine, log) = Create(TestTimings.With(attack1: attack1));
             machine.PressAttack();
             machine.Tick(0.35f);
@@ -381,8 +376,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void PressBeforeWindowOpensInRecoveryIsBuffered()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.chainWindowStart = 0.60f; // opens 0.183 s into the recovery
+            var attack1 = TestTimings.Attack1.WithChain(36, 48); // opens 0.60 s in, 0.183 s into the recovery
             var (machine, log) = Create(TestTimings.With(attack1: attack1));
             machine.PressAttack();
             machine.Tick(0.45f);
@@ -402,9 +396,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void PressTooEarlyInRecoveryBeforeWindowIsIgnored()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.chainWindowStart = 0.80f;
-            attack1.chainWindowEnd = 1.0f;
+            var attack1 = TestTimings.Attack1.WithChain(48, 60); // 0.80-1.0 s
             var (machine, log) = Create(TestTimings.With(attack1: attack1));
             machine.PressAttack();
             machine.Tick(0.45f); // 0.35 s before the window opens, and the buffer is 0.25 s
@@ -427,7 +419,7 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.1f);
             Assert.AreEqual(Attack2, machine.State);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
 
             Assert.AreEqual(Idle, machine.State);
             Assert.IsFalse(machine.IsBusy);
@@ -446,7 +438,7 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.45f);
             Assert.AreEqual(Recovery1, machine.State);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
             Assert.AreEqual(Idle, machine.State);
 
             int changesAfterCancel = log.To.Count;
@@ -464,7 +456,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             Assert.IsTrue(machine.HasBufferedPress);
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
             machine.Tick(1f);
 
             Assert.IsFalse(machine.HasBufferedPress);
@@ -477,10 +469,112 @@ namespace Game.Tests.EditMode.Combat
         {
             var (machine, log) = Create();
 
-            machine.Cancel();
+            Assert.IsTrue(machine.TryCancel());
 
             Assert.AreEqual(Idle, machine.State);
             Assert.AreEqual(0, log.To.Count, "no state change is raised");
+        }
+
+        // ---- Cancel windows ----
+
+        [Test]
+        public void CancelRefusedOutsideTheCancelWindow()
+        {
+            // Attack3's only Cancel window is its recovery (frames 45-100).
+            var attack3 = TestTimings.Attack3.WithCancel((45, 100));
+            var (machine, log) = Create(TestTimings.With(attack3: attack3));
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.1f); // frame 6 of Attack3: startup
+            Assert.AreEqual(Attack3, machine.State);
+
+            Assert.IsFalse(machine.CanCancel);
+            Assert.IsFalse(machine.TryCancel());
+
+            Assert.AreEqual(Attack3, machine.State, "the move continues");
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, log.AttackSteps);
+        }
+
+        [Test]
+        public void CancelAcceptedOnceTheCancelWindowOpens()
+        {
+            var attack3 = TestTimings.Attack3.WithCancel((45, 100));
+            var (machine, _) = Create(TestTimings.With(attack3: attack3));
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.76f); // 0.76 s = frame 45.6, so the recovery has begun
+            Assert.AreEqual(Recovery3, machine.State);
+
+            Assert.IsTrue(machine.TryCancel());
+
+            Assert.AreEqual(Idle, machine.State);
+        }
+
+        [Test]
+        public void ForceEndIgnoresCancelWindows()
+        {
+            var attack1 = TestTimings.Attack1.WithCancel();
+            var (machine, _) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(0.1f);
+            Assert.IsFalse(machine.TryCancel());
+
+            machine.ForceEnd();
+
+            Assert.AreEqual(Idle, machine.State);
+        }
+
+        [Test]
+        public void CancelWindowIsMeasuredFromTheStartOfTheMoveThroughItsRecovery()
+        {
+            // Window from frame 30: Attack1's attack state ends at frame 25, so frame 30 is 5 frames into the recovery.
+            var attack1 = TestTimings.Attack1.WithCancel((30, 80));
+            var (machine, _) = Create(TestTimings.With(attack1: attack1));
+            machine.PressAttack();
+            machine.Tick(25f / 60f + 4f / 60f); // frame 29
+            Assert.AreEqual(Recovery1, machine.State);
+            Assert.IsFalse(machine.CanCancel);
+
+            machine.Tick(2f / 60f); // frame 31
+
+            Assert.IsTrue(machine.CanCancel);
+        }
+
+        [Test]
+        public void CancelWhileIdleIsAcceptedWithoutEffect()
+        {
+            var (machine, log) = Create(TestTimings.With(attack1: TestTimings.Attack1.WithCancel()));
+
+            Assert.IsTrue(machine.TryCancel());
+
+            Assert.AreEqual(Idle, machine.State);
+            Assert.AreEqual(0, log.To.Count);
+        }
+
+        [Test]
+        public void Attack3PressAtFrameFiftyFallsInRecoveryAndRestartsAttack1()
+        {
+            // The design table's Attack3: 39 startup, 6 active, 55 recovery. Frame 50 is in the recovery (it starts at 45).
+            var attack3 = TestTimings.Step(39, 6, 55, -1, -1, 0.5f, 9);
+            var (machine, log) = Create(TestTimings.With(attack3: attack3));
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(50f / 60f);
+            Assert.AreEqual(Recovery3, machine.State);
+
+            machine.PressAttack();
+
+            Assert.AreEqual(Attack1, machine.State);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 1 }, log.AttackSteps);
         }
 
         // ---- 2.4 Lunge ----
@@ -506,9 +600,7 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void ZeroLungeMovesNothing()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.lungeDistance = 0f;
-            attack1.lungeDuration = 0f;
+            var attack1 = TestTimings.Attack1.WithLunge(0f, 0);
             var (machine, _) = Create(TestTimings.With(attack1: attack1));
             machine.PressAttack();
 

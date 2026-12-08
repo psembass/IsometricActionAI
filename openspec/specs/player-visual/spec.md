@@ -24,6 +24,7 @@ The player object SHALL display the rigged sword character from `Assets/Art/Mode
 #### Scenario: No stray cameras or lights from the model
 - **WHEN** the scene is in Play mode
 - **THEN** the model adds no cameras or lights to the scene, and the game view still renders through the scene's own camera
+
 ### Requirement: The model uses its PBR textures
 The character's body material SHALL show its albedo texture with normal map detail, and the sword's material SHALL show its albedo, normal, metallic and roughness textures. Neither MUST render as an untextured grey surface.
 
@@ -34,6 +35,7 @@ The character's body material SHALL show its albedo texture with normal map deta
 #### Scenario: Sword is textured
 - **WHEN** the sword is viewed in the Scene or Game view
 - **THEN** the sword shows its albedo texture with normal detail, and its metal parts look metallic rather than matte grey
+
 ### Requirement: The model is sized to the controller and stands on the ground
 The displayed model SHALL be 1.8 metres tall and its feet SHALL rest on the bottom of the player's `CharacterController` (the ground), with no visible gap or sinking.
 
@@ -77,6 +79,7 @@ The character SHALL play a looping sword idle animation while horizontal speed i
 #### Scenario: Whole rig is animated
 - **WHEN** either animation plays
 - **THEN** every limb follows the animation, and the character stays in place relative to the player object rather than drifting away from it
+
 ### Requirement: The animation clips loop without visible pops
 Both the idle and run clips SHALL be marked as looping, so the character keeps animating while the state is held.
 
@@ -111,12 +114,12 @@ While the character idles or runs, the sword SHALL NOT visibly pass through the 
 - **THEN** no part of the blade is seen inside the head or torso at any point in the cycle
 
 ### Requirement: The character plays the combo's attack animations
-Each combo state SHALL show a matching animation on the same rig:
-- Attack1 plays `Sword_Regular_A`, and its recovery plays `Sword_Regular_A_Rec`.
-- Attack2 plays `Sword_Regular_B`, and its recovery plays `Sword_Regular_B_Rec`.
-- Attack3 and its recovery play `Sword_Regular_C` through once, without restarting, since that clip includes its own recovery.
+Each combo attack SHALL show its clip segments on the same rig, fitted to the move's phases by its markers as defined in move-animation:
+- Attack1 plays `Sword_Regular_A`, then `Sword_Regular_A_Rec`.
+- Attack2 plays `Sword_Regular_B`, then `Sword_Regular_B_Rec`.
+- Attack3 plays `Sword_Regular_C` through once, without restarting, since that clip includes its own recovery.
 
-Each animation starts when its combo state starts, blended over the configured crossfade time.
+Each attack's animation starts when the attack starts, blended over the configured attack crossfade. Its recovery clip starts when the playback reaches the end of the attack clip, blended over the recovery crossfade.
 
 #### Scenario: Single attack
 - **WHEN** the player presses attack once from idle
@@ -127,12 +130,16 @@ Each animation starts when its combo state starts, blended over the configured c
 - **THEN** `Sword_Regular_A`, then `Sword_Regular_B`, then `Sword_Regular_C` play, and neither `_Rec` clip is shown
 
 #### Scenario: Attack3 recovery does not restart the clip
-- **WHEN** Attack3 ends and its recovery starts
+- **WHEN** Attack3's active phase ends and its recovery starts
 - **THEN** `Sword_Regular_C` continues from where it was rather than starting again
 
 #### Scenario: Attack animations stay in place
 - **WHEN** any attack or recovery animation plays
 - **THEN** the character stays in place relative to the player object, and all movement comes from the lunge
+
+#### Scenario: Blade contact on the first active frame
+- **WHEN** Attack1 starts with the migrated configuration
+- **THEN** `Sword_Regular_A` shows its contact marker pose on Attack1's first active frame (frame 14)
 
 ### Requirement: The character returns to idle or run after the combo
 When the combo returns to idle, by finishing or by being cancelled, the character SHALL blend back to the idle/run animation over the configured crossfade time. The idle/run animation follows the player's speed as before.
@@ -184,11 +191,15 @@ Each dash SHALL show the animation for its kind, on the same rig, with the sword
 - **THEN** the dash animation reaches its end as the recovery ends, without freezing early or being cut off
 
 ### Requirement: The character plays the dash attack animation
-The dash attack and its recovery SHALL play `Sword_Dash_RM` through once on the same rig, without restarting at the recovery, since that clip includes its own recovery. It starts when the dash attack starts, blended over the attack crossfade time.
+The dash attack and its recovery SHALL play `Sword_Dash_RM` through once on the same rig, without restarting at the recovery, since that clip includes its own recovery. Each phase is fitted to its frames by the dash attack's markers, as defined in move-animation. It starts when the dash attack starts, blended over the attack crossfade.
 
 #### Scenario: Dash attack
 - **WHEN** the player presses attack during a forward dash
 - **THEN** the character crossfades from `Shield_dash` to `Sword_Dash_RM`, which plays once to its end through the recovery
+
+#### Scenario: Contact on the first active frame
+- **WHEN** the dash attack's first active frame is reached
+- **THEN** `Sword_Dash_RM` shows its contact marker pose
 
 ### Requirement: The character plays a jump animation for each jump phase
 Each jump phase SHALL show its animation on the same rig, with the sword in the right hand: Rising plays `Jump_Start`, Falling plays `Jump_air`, and Landing plays `Jump_Land`. Each starts when its phase starts, blended over the configured crossfade time. No phase MUST show a frozen, bind or T pose.

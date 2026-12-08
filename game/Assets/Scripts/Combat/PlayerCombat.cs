@@ -1,4 +1,5 @@
 using System;
+using Game.Combat.Moves;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -12,7 +13,7 @@ namespace Game.Combat
     /// </summary>
     [DefaultExecutionOrder(-50)]
     [DisallowMultipleComponent]
-    public sealed class PlayerCombat : MonoBehaviour
+    public sealed class PlayerCombat : MonoBehaviour, IMoveStateSource
     {
         /// <summary>Action path inside the actions asset. Bound to left mouse and gamepad West.</summary>
         private const string AttackActionPath = "Player/Attack";
@@ -23,12 +24,30 @@ namespace Game.Combat
         [Tooltip("Actions asset containing Player/Attack. Falls back to the project-wide actions when empty.")]
         [SerializeField] private InputActionAsset inputActions;
 
+        [Tooltip("Optional. Freezes the combo while the player is in hitstop. Found on this object when empty.")]
+        [SerializeField] private HitstopComponent hitstop;
+
+        [Tooltip("Optional. Made invulnerable during a move's Invulnerability windows. Found on this object when empty.")]
+        [SerializeField] private HealthComponent health;
+
         private ComboStateMachine _machine;
         private InputAction _attackAction;
         private IAttackGate _attackGate;
 
         /// <summary>Raised on every combo state change. Subscribers can rely on this existing before Awake of other components.</summary>
         public event Action<ComboState, ComboState> StateChanged;
+
+        /// <summary>The player's hitstop clock, or null without a <see cref="HitstopComponent"/>.</summary>
+        public HitstopClock Hitstop => hitstop != null ? hitstop.Clock : null;
+
+        /// <summary>Share of this frame the player's animator may play: below 1 during hitstop.</summary>
+        public float HitstopTimeScale { get; private set; } = 1f;
+
+        public MovePhase CurrentPhase => _machine?.CurrentPhase ?? MovePhase.None;
+
+        public bool IsArmored => _machine != null && _machine.IsMoveWindowOpen(MoveWindowType.Armor);
+
+        public bool InHitstop => hitstop != null && hitstop.Clock.IsActive;
 
         /// <summary>Raised when an attack starts, with its number (1 to 3, or 4 for the dash attack).</summary>
         public event Action<int> AttackStarted;
@@ -40,6 +59,9 @@ namespace Game.Combat
         public ComboTimings Timings { get; private set; }
 
         public ComboState State => _machine?.State ?? ComboState.Idle;
+
+        /// <summary>Seconds since the running attack started. See <see cref="ComboStateMachine.MoveSeconds"/>.</summary>
+        public float MoveSeconds => _machine?.MoveSeconds ?? 0f;
 
         /// <summary>True while an attack or recovery is active.</summary>
         public bool IsBusy => _machine != null && _machine.IsBusy;
@@ -61,6 +83,16 @@ namespace Game.Combat
 
         private void Awake()
         {
+            if (hitstop == null)
+            {
+                hitstop = GetComponent<HitstopComponent>();
+            }
+
+            if (health == null)
+            {
+                health = GetComponent<HealthComponent>();
+            }
+
             if (config == null)
             {
                 Debug.LogError($"{nameof(PlayerCombat)} on '{name}' has no {nameof(ComboConfig)} assigned, so attacks are disabled.", this);
@@ -79,7 +111,12 @@ namespace Game.Combat
 
             Timings = timings;
             _machine = new ComboStateMachine(timings);
-            _machine.StateChanged += (from, to) => StateChanged?.Invoke(from, to);
+            _machine.StateChanged += (from, to) =>
+            {
+                // Also covers a move cut short from outside Update (cancel, stun, death).
+                SyncInvulnerability();
+                StateChanged?.Invoke(from, to);
+            };
             _machine.AttackStarted += step => AttackStarted?.Invoke(step);
             _attackAction = ResolveAttackAction();
         }
@@ -92,13 +129,38 @@ namespace Game.Combat
 
         private void Update()
         {
-            _machine.Tick(Time.deltaTime);
+            float deltaTime = Time.deltaTime;
+            if (hitstop != null)
+            {
+                float filtered = hitstop.Clock.Filter(deltaTime);
+                HitstopTimeScale = hitstop.Clock.TimeScaleFor(deltaTime, filtered);
+                deltaTime = filtered;
+            }
+
+            _machine.Tick(deltaTime);
+            SyncInvulnerability();
 
             // WasPressedThisFrame fires once per press, so holding the button never repeats.
             if (_attackAction != null && _attackAction.WasPressedThisFrame()
                 && (_attackGate == null || !_attackGate.BlocksAttackPress))
             {
                 _machine.PressAttack();
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (health != null)
+            {
+                health.RemoveInvulnerability(this);
+            }
+        }
+
+        private void SyncInvulnerability()
+        {
+            if (health != null)
+            {
+                health.SetInvulnerability(this, _machine.IsMoveWindowOpen(MoveWindowType.Invulnerability));
             }
         }
 
@@ -126,11 +188,21 @@ namespace Game.Combat
             _machine?.StartDashAttack(carriedDistance, carriedSeconds);
         }
 
-        /// <summary>Ends the combo at once. Dodge and jump call this before starting their own state.</summary>
-        [ContextMenu("Cancel Combo")]
-        public void Cancel()
+        /// <summary>
+        /// Asks to end the combo for dodge or jump, which call this before starting their own state. Returns
+        /// false, and the combo continues, when the running move's Cancel window is closed. Returns true when
+        /// the combo ended or there was nothing to cancel (idle, or attacks disabled).
+        /// </summary>
+        public bool TryCancel()
         {
-            _machine?.Cancel();
+            return _machine == null || _machine.TryCancel();
+        }
+
+        /// <summary>Ends the combo at once, whatever its Cancel windows say. For death and stun.</summary>
+        [ContextMenu("Force End Combo")]
+        public void ForceEnd()
+        {
+            _machine?.ForceEnd();
         }
 
         private InputAction ResolveAttackAction()

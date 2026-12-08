@@ -24,6 +24,9 @@ namespace Game.Combat
         /// <summary>The underlying model. Null when the config is missing.</summary>
         public Health Health { get; private set; }
 
+        /// <summary>This character's hitstop clock, or null when it has no <see cref="HitstopComponent"/>.</summary>
+        public HitstopClock Hitstop { get; private set; }
+
         public int CurrentHp => Health?.CurrentHp ?? 0;
         public int MaxHp => Health?.MaxHp ?? 0;
         public bool IsDead => Health?.IsDead ?? false;
@@ -40,8 +43,27 @@ namespace Game.Combat
             }
         }
 
+        public void AddInvulnerability(object source) => Health?.AddInvulnerability(source);
+
+        public void RemoveInvulnerability(object source) => Health?.RemoveInvulnerability(source);
+
+        /// <summary>Adds or removes <paramref name="source"/> according to <paramref name="active"/>.</summary>
+        public void SetInvulnerability(object source, bool active)
+        {
+            if (active)
+            {
+                AddInvulnerability(source);
+            }
+            else
+            {
+                RemoveInvulnerability(source);
+            }
+        }
+
         private void Awake()
         {
+            Hitstop = TryGetComponent(out HitstopComponent hitstop) ? hitstop.Clock : null;
+
             if (config == null)
             {
                 Debug.LogError($"{nameof(HealthComponent)} on '{name}' has no {nameof(HealthConfig)} assigned.", this);

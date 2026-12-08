@@ -1,4 +1,5 @@
 using Game.Combat;
+using Game.Combat.Moves;
 using UnityEngine;
 
 namespace Game.Enemies
@@ -16,7 +17,7 @@ namespace Game.Enemies
     /// </summary>
     [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
-    public sealed class EnemyAttack : MonoBehaviour
+    public sealed class EnemyAttack : MonoBehaviour, IMoveStateSource
     {
         // Fixed by the enemy-attack spec, not tunables: an enemy is on the Enemy team and damages only the Player team.
         private const Team AttackerTeam = Team.Enemy;
@@ -34,6 +35,9 @@ namespace Game.Enemies
         [Tooltip("Animator bool parameter that is true while a swing runs. Belongs to this enemy's animator controller.")]
         [SerializeField] private string attackingParameter = "Attacking";
 
+        [Tooltip("Optional. Freezes the swing and the animator while this enemy is in hitstop. Found on this object when empty.")]
+        [SerializeField] private HitstopComponent hitstop;
+
         [SerializeField] private LayerMask hitMask = ~0;
 
         [Tooltip("Most colliders one overlap query can return. Extra colliders are ignored with a one-time warning.")]
@@ -45,12 +49,21 @@ namespace Game.Enemies
         private int _attackingHash;
         private bool _attacking;
         private int _startedFrame = -1;
+        private MoveAnimationMap _animationMap;
+        private float _animatedSeconds;
+        private float _hitstopTimeScale = 1f;
 
         /// <summary>True during wind-up, hit window and recovery.</summary>
         public bool IsSwinging => _timeline != null && _timeline.IsSwinging;
 
         /// <summary>False when the configuration, the hitbox or the health is missing or invalid.</summary>
         public bool CanSwing => _timeline != null;
+
+        public MovePhase CurrentPhase => _timeline?.CurrentPhase ?? MovePhase.None;
+
+        public bool IsArmored => _timeline != null && _timeline.IsMoveWindowOpen(MoveWindowType.Armor);
+
+        public bool InHitstop => hitstop != null && hitstop.Clock.IsActive;
 
         private void Awake()
         {
@@ -62,6 +75,11 @@ namespace Game.Enemies
             if (animator == null)
             {
                 animator = GetComponentInChildren<Animator>();
+            }
+
+            if (hitstop == null)
+            {
+                hitstop = GetComponent<HitstopComponent>();
             }
 
             _attackingHash = Animator.StringToHash(attackingParameter);
@@ -81,15 +99,23 @@ namespace Game.Enemies
             _settings = config.ToSettings().Sanitize(out string error);
             if (error != null)
             {
-                string blocked = !_settings.HasValidHitbox && !error.StartsWith("Hitbox")
-                    ? " The hitbox is also invalid, so the enemy never swings."
+                string blocked = !_settings.CanSwing && error.IndexOf("not swing", System.StringComparison.Ordinal) < 0
+                    ? " The hitbox or the swing's move data is also invalid, so the enemy never swings."
                     : string.Empty;
                 Debug.LogError($"{nameof(EnemyAttackConfig)} '{config.name}' used by '{name}': {error}{blocked}", this);
             }
 
-            if (!_settings.HasValidHitbox)
+            if (!_settings.CanSwing)
             {
                 return;
+            }
+
+            MoveAnimationData animation = _settings.Swing.animation;
+            _animationMap = MoveAnimationMap.Create(
+                EnemyAttackSettings.SwingName, _settings.Swing, animation, animation?.ReadClips());
+            if (_animationMap.Error != null)
+            {
+                Debug.LogError($"{nameof(EnemyAttackConfig)} '{config.name}' used by '{name}': {_animationMap.Error} The Attack animation plays at speed 1.", this);
             }
 
             _timeline = new EnemyAttackTimeline(_settings);
@@ -162,6 +188,14 @@ namespace Game.Enemies
                 return;
             }
 
+            float deltaTime = Time.deltaTime;
+            if (hitstop != null)
+            {
+                float filtered = hitstop.Clock.Filter(deltaTime);
+                _hitstopTimeScale = hitstop.Clock.TimeScaleFor(deltaTime, filtered);
+                deltaTime = filtered;
+            }
+
             // A swing requested earlier in this frame starts its wind-up now; its time runs from the next frame,
             // so the wind-up is never shortened by the frame in which it was requested.
             if (_startedFrame == Time.frameCount)
@@ -169,7 +203,9 @@ namespace Game.Enemies
                 return;
             }
 
-            _timeline.Tick(Time.deltaTime);
+            _timeline.Tick(deltaTime);
+            SyncInvulnerability();
+            AnimateSwing();
         }
 
         private void LateUpdate()
@@ -196,7 +232,9 @@ namespace Game.Enemies
                 _timeline.SwingId,
                 _settings.Damage,
                 gameObject,
-                _settings.PlayerStunSeconds);
+                _settings.PlayerStunSeconds,
+                _settings.Swing.hitstopFrames,
+                hitstop != null ? hitstop.Clock : null);
         }
 
         private void OnDied()
@@ -206,9 +244,58 @@ namespace Game.Enemies
             enabled = false;
         }
 
-        private void OnSwingStarted() => SetAttacking(true);
+        private void OnSwingStarted()
+        {
+            _animatedSeconds = 0f;
+            SyncInvulnerability();
+            SetAttacking(true);
+            SetAnimatorSpeed(_animationMap.Sample(0f).Speed);
+        }
 
-        private void OnSwingStopped() => SetAttacking(false);
+        private void SyncInvulnerability()
+        {
+            health.SetInvulnerability(this, _timeline.IsMoveWindowOpen(MoveWindowType.Invulnerability));
+        }
+
+        private void OnSwingStopped()
+        {
+            SyncInvulnerability();
+            SetAttacking(false);
+            SetAnimatorSpeed(1f);
+        }
+
+        // Runs before the animator evaluates, so the speed covers exactly the time the timeline just advanced.
+        private void AnimateSwing()
+        {
+            float seconds = _timeline.SwingSeconds;
+            if (!_timeline.IsSwinging)
+            {
+                // Hitstop also holds an enemy that is hit while not swinging.
+                SetAnimatorSpeed(1f);
+                return;
+            }
+
+            if (!(seconds > _animatedSeconds))
+            {
+                if (_hitstopTimeScale <= 0f)
+                {
+                    SetAnimatorSpeed(0f);
+                }
+
+                return;
+            }
+
+            SetAnimatorSpeed(_animationMap.Sample(_animatedSeconds, seconds).Speed);
+            _animatedSeconds = seconds;
+        }
+
+        private void SetAnimatorSpeed(float speed)
+        {
+            if (animator != null)
+            {
+                animator.speed = speed * _hitstopTimeScale;
+            }
+        }
 
         private void SetAttacking(bool attacking)
         {

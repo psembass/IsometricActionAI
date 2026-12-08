@@ -103,13 +103,13 @@ namespace Game.Combat
                 return;
             }
 
-            if (!_state.TryStun(result.Info.StunSeconds))
+            if (!_state.TryStun(result.Info.StunSeconds, combat != null && combat.IsArmored))
             {
                 return;
             }
 
             // Order matters: each of these may crossfade to Locomotion, and the Hit crossfade must be the last one.
-            if (combat != null) combat.Cancel();
+            if (combat != null) combat.ForceEnd();
             if (mobility != null) mobility.EndForAction();
             if (playerAnimation != null) playerAnimation.PlayHit(_state.LastStunSeconds, _settings.HitCrossfadeSeconds);
         }

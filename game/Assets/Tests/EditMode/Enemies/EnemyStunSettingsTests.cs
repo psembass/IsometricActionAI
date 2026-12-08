@@ -19,6 +19,16 @@ namespace Game.Tests.EditMode.Enemies
             Assert.AreSame(settings, result);
         }
 
+        [TestCase(0.5f, 1f, 40, false, 0.5f)]
+        [TestCase(0.8f, 0.5f, 40, false, 0.4f)]
+        [TestCase(0.5f, 1f, 40, true, 0f)]
+        [TestCase(0.5f, 1f, 0, false, 0f)]
+        [TestCase(0.5f, 0f, 40, false, 0f)]
+        public void AHitStunsUnlessLethalArmoredOrScaledToZero(float hit, float scale, int hp, bool armored, float expected)
+        {
+            Assert.AreEqual(expected, new EnemyStunSettings(scale).StunSecondsFor(hit, hp, armored), 1e-5f);
+        }
+
         [Test]
         public void DelayDefaultsToZero()
         {

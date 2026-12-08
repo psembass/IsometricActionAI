@@ -1,13 +1,13 @@
 using System.Collections.Generic;
 using Game.Enemies;
 using NUnit.Framework;
-using UnityEngine;
 
 namespace Game.Tests.EditMode.Enemies
 {
     /// <summary>
     /// EditMode coverage for "An enemy in Attack swings in four timed phases", the cancel rules and the swing ids,
-    /// using the Orc Assassin example values (wind-up 0.35, hit window 0.10, recovery 0.40, cooldown 0.60).
+    /// using the Orc Assassin example values (wind-up 21 frames = 0.35 s, active 6 = 0.10 s, recovery 24 = 0.40 s,
+    /// cooldown 36 = 0.60 s).
     /// </summary>
     public sealed class EnemyAttackTimelineTests
     {
@@ -17,8 +17,8 @@ namespace Game.Tests.EditMode.Enemies
         private const float Cooldown = 0.60f;
         private const float Tolerance = 1e-4f;
 
-        private static EnemyAttackSettings Settings() => new EnemyAttackSettings(
-            8, WindUp, Active, Recovery, Cooldown, new Vector3(0f, 1f, 1f), new Vector3(1.2f, 1.5f, 1.4f), 20f);
+        // 21 + 6 + 24 frames and a 36-frame cooldown are the 0.35, 0.10, 0.40 and 0.60 s above.
+        private static EnemyAttackSettings Settings() => TestSwings.AssassinExample();
 
         private EnemyAttackTimeline _timeline;
         private List<string> _events;
@@ -43,6 +43,35 @@ namespace Game.Tests.EditMode.Enemies
             }
 
             Assert.AreEqual(phase, _timeline.Phase);
+        }
+
+        [TestCase(29, 5, 17, 36)]
+        [TestCase(48, 11, 84, 72)]
+        public void PhaseLengthsFollowTheSwingFrames(int windUp, int active, int recovery, int cooldown)
+        {
+            var settings = new EnemyAttackSettings(
+                8, TestSwings.Swing(windUp, active, recovery), cooldown, TestSwings.Center, TestSwings.Size, 20f);
+            var timeline = new EnemyAttackTimeline(settings);
+            timeline.TryBegin();
+
+            AssertPhaseAfterFrames(timeline, windUp - 1, EnemyAttackPhase.WindUp);
+            AssertPhaseAfterFrames(timeline, 1, EnemyAttackPhase.Active);
+            AssertPhaseAfterFrames(timeline, active - 1, EnemyAttackPhase.Active);
+            AssertPhaseAfterFrames(timeline, 1, EnemyAttackPhase.Recovery);
+            AssertPhaseAfterFrames(timeline, recovery - 1, EnemyAttackPhase.Recovery);
+            AssertPhaseAfterFrames(timeline, 1, EnemyAttackPhase.Cooldown);
+            AssertPhaseAfterFrames(timeline, cooldown - 1, EnemyAttackPhase.Cooldown);
+            AssertPhaseAfterFrames(timeline, 1, EnemyAttackPhase.Ready);
+        }
+
+        private static void AssertPhaseAfterFrames(EnemyAttackTimeline timeline, int frames, EnemyAttackPhase expected)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                timeline.Tick(1f / 60f);
+            }
+
+            Assert.AreEqual(expected, timeline.Phase);
         }
 
         [Test]

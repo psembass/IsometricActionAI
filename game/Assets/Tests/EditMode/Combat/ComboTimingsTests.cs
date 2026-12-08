@@ -1,10 +1,15 @@
+using System.Collections.Generic;
 using Game.Combat;
+using Game.Combat.Moves;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace Game.Tests.EditMode.Combat
 {
-    /// <summary>EditMode coverage for the "Invalid configuration is rejected" requirement.</summary>
+    /// <summary>
+    /// EditMode coverage for the "Invalid configuration is rejected" requirement. Attacks are authored in
+    /// 60 fps frames; each rejection names the attack and the field.
+    /// </summary>
     public sealed class ComboTimingsTests
     {
         [Test]
@@ -14,232 +19,232 @@ namespace Game.Tests.EditMode.Combat
         }
 
         [Test]
-        public void WindowEndingAfterItsAttackAndRecoveryIsRejected()
+        public void ChainWindowEndingAfterTheMoveIsRejected()
         {
-            var attack2 = TestTimings.Attack2;
-            attack2.chainWindowEnd = 1.6f; // attack 0.542 + recovery 0.958 = 1.5
+            // Attack2 lasts 90 frames; the window ends at 91.
+            var attack2 = TestTimings.Attack2.WithChain(15, 91);
 
             string error = TestTimings.With(attack2: attack2).Validate();
 
             StringAssert.Contains("Attack2", error);
-            StringAssert.Contains("chain window end", error);
+            StringAssert.Contains("Chain window endFrame", error);
         }
 
         [Test]
-        public void WindowReachingIntoRecoveryIsValid()
+        public void ChainWindowReachingIntoRecoveryIsValid()
         {
-            var attack2 = TestTimings.Attack2;
-            attack2.chainWindowEnd = 1.2f;
+            var attack2 = TestTimings.Attack2.WithChain(15, 72);
 
             Assert.IsNull(TestTimings.With(attack2: attack2).Validate());
         }
 
         [Test]
-        public void WindowEndingExactlyAtRecoveryEndIsValid()
+        public void ChainWindowEndingExactlyAtTheMoveEndIsValid()
         {
             var attack2 = TestTimings.Attack2;
-            attack2.chainWindowEnd = attack2.duration + attack2.recoveryDuration;
+            attack2 = attack2.WithChain(15, attack2.move.TotalFrames);
 
             Assert.IsNull(TestTimings.With(attack2: attack2).Validate());
         }
 
         [Test]
-        public void WindowStartAfterEndIsRejected()
+        public void ChainStartAfterEndIsRejected()
+        {
+            string error = TestTimings.With(attack1: TestTimings.Attack1.WithChain(18, 12)).Validate();
+
+            StringAssert.Contains("Attack1", error);
+            StringAssert.Contains("Chain window startFrame", error);
+        }
+
+        [Test]
+        public void NegativeChainStartIsRejected()
+        {
+            StringAssert.Contains("Chain window startFrame", TestTimings.With(attack1: TestTimings.Attack1.WithChain(-6, 12)).Validate());
+        }
+
+        [Test]
+        public void AttackWithoutAChainWindowIsRejected()
+        {
+            string error = TestTimings.With(attack2: TestTimings.Attack2.WithChain(-1, -1)).Validate();
+
+            StringAssert.Contains("Attack2", error);
+            StringAssert.Contains("Chain window", error);
+        }
+
+        [Test]
+        public void AttackWithTwoChainWindowsIsRejected()
         {
             var attack1 = TestTimings.Attack1;
-            attack1.chainWindowStart = 0.3f;
-            attack1.chainWindowEnd = 0.2f;
+            attack1.move.windows.Add(new MoveWindow(MoveWindowType.Chain, 40, 50));
 
             string error = TestTimings.With(attack1: attack1).Validate();
 
             StringAssert.Contains("Attack1", error);
-            StringAssert.Contains("chain window start", error);
+            StringAssert.Contains("Chain window", error);
         }
 
         [Test]
-        public void NegativeWindowStartIsRejected()
-        {
-            var attack1 = TestTimings.Attack1;
-            attack1.chainWindowStart = -0.1f;
-
-            StringAssert.Contains("chain window start", TestTimings.With(attack1: attack1).Validate());
-        }
-
-        [Test]
-        public void ZeroDurationIsRejected()
+        public void ZeroStartupIsRejected()
         {
             var attack3 = TestTimings.Attack3;
-            attack3.duration = 0f;
+            attack3.move.startupFrames = 0;
+            attack3.move.activeFrames = 45;
 
-            string error = TestTimings.With(attack3: attack3).Validate();
-
-            StringAssert.Contains("Attack3 duration", error);
+            StringAssert.Contains("Attack3.startupFrames", TestTimings.With(attack3: attack3).Validate());
         }
 
         [Test]
-        public void ZeroRecoveryDurationIsRejected()
+        public void ZeroRecoveryIsRejected()
         {
             var attack1 = TestTimings.Attack1;
-            attack1.recoveryDuration = 0f;
+            attack1.move.recoveryFrames = 0;
 
-            StringAssert.Contains("Attack1 recovery duration", TestTimings.With(attack1: attack1).Validate());
+            StringAssert.Contains("Attack1.recoveryFrames", TestTimings.With(attack1: attack1).Validate());
         }
 
         [Test]
         public void NegativeBufferIsRejected()
         {
-            string error = TestTimings.With(buffer: -0.01f).Validate();
+            StringAssert.Contains("Input buffer", TestTimings.With(buffer: -1).Validate());
+        }
 
-            StringAssert.Contains("Input buffer", error);
+        [Test]
+        public void NegativeCrossfadeIsRejected()
+        {
+            var timings = new ComboTimings(TestTimings.Attack1, TestTimings.Attack2, TestTimings.Attack3, 15, -1, 6, 9);
+
+            StringAssert.Contains("crossfade", timings.Validate());
+        }
+
+        [Test]
+        public void NegativeHitstopIsRejected()
+        {
+            var attack2 = TestTimings.Attack2;
+            attack2.move.hitstopFrames = -3;
+
+            string error = TestTimings.With(attack2: attack2).Validate();
+
+            StringAssert.Contains("Attack2.hitstopFrames", error);
         }
 
         [Test]
         public void NegativeLungeDistanceIsRejected()
         {
-            var attack2 = TestTimings.Attack2;
-            attack2.lungeDistance = -0.1f;
-
-            StringAssert.Contains("Attack2 lunge distance", TestTimings.With(attack2: attack2).Validate());
+            StringAssert.Contains("Attack2 lunge distance", TestTimings.With(attack2: TestTimings.Attack2.WithLunge(-0.1f, 6)).Validate());
         }
 
         [Test]
-        public void LungeLongerThanAttackIsRejected()
+        public void LungeLongerThanStartupPlusActiveIsRejected()
         {
             var attack1 = TestTimings.Attack1;
-            attack1.lungeDuration = attack1.duration + 0.1f;
+            attack1 = attack1.WithLunge(0.3f, attack1.move.ActiveEndFrame + 1);
 
-            string error = TestTimings.With(attack1: attack1).Validate();
-
-            StringAssert.Contains("Attack1 lunge duration", error);
+            StringAssert.Contains("Attack1 lunge frames", TestTimings.With(attack1: attack1).Validate());
         }
 
         [Test]
-        public void LungeDistanceWithoutDurationIsRejected()
+        public void LungeDistanceWithoutFramesIsRejected()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.lungeDuration = 0f;
+            StringAssert.Contains("Attack1 lunge frames", TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0.3f, 0)).Validate());
+        }
 
-            StringAssert.Contains("Attack1 lunge duration", TestTimings.With(attack1: attack1).Validate());
+        [Test]
+        public void NegativeLungeFramesIsRejected()
+        {
+            StringAssert.Contains("Attack1 lunge frames", TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0f, -1)).Validate());
         }
 
         [Test]
         public void ZeroLungeIsValid()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.lungeDistance = 0f;
-            attack1.lungeDuration = 0f;
-
-            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
+            Assert.IsNull(TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0f, 0)).Validate());
         }
 
         [Test]
-        public void Attack3WindowIsNotChecked()
+        public void Attack3ChainWindowIsNotChecked()
         {
             var attack3 = TestTimings.Attack3;
-            attack3.chainWindowStart = 5f;
-            attack3.chainWindowEnd = -1f;
+            attack3.move.windows.Add(new MoveWindow(MoveWindowType.Chain, 30, 500));
 
             Assert.IsNull(TestTimings.With(attack3: attack3).Validate());
         }
 
         // ---- hit values ----
 
-        private static AttackStepConfig WithHit(AttackStepConfig step, AttackHitConfig hit)
-        {
-            step.hit = hit;
-            return step;
-        }
-
-        private static AttackHitConfig ValidHit()
-        {
-            return new AttackHitConfig(0.10f, 0.20f, 10, new Vector3(0f, 1f, 1f), new Vector3(1.6f, 1.2f, 1.4f));
-        }
-
         [Test]
         public void ValidHitIsAccepted()
         {
-            Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, ValidHit())).Validate());
+            Assert.IsNull(TestTimings.With(attack1: TestTimings.Attack1.WithHit(6, 12)).Validate());
         }
 
         [Test]
-        public void NegativeHitWindowStartIsRejected()
+        public void HitWindowStartingBeforeActiveIsRejected()
         {
-            var hit = ValidHit();
-            hit.hitWindowStart = -0.1f;
+            // Attack1's active phase is frames 14-25; the window runs 12-17.
+            var attack1 = TestTimings.Attack1.WithHit(14, 17);
+            attack1.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
+            attack1.move.windows.Add(new MoveWindow(MoveWindowType.Hit, 12, 17));
 
-            string error = TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate();
+            string error = TestTimings.With(attack1: attack1).Validate();
 
-            StringAssert.Contains("attack1.hit.hitWindowStart", error);
+            StringAssert.Contains("Attack1", error);
+            StringAssert.Contains("Hit window startFrame", error);
         }
 
         [Test]
-        public void HitWindowStartAfterEndIsRejected()
+        public void HitWindowPastTheActivePhaseIsRejected()
         {
-            var hit = ValidHit();
-            hit.hitWindowStart = 0.3f;
+            // Attack1's active phase is frames 14-25; the Hit window is configured to end at 27.
+            var attack1 = TestTimings.Attack1.WithHit(14, 27);
 
-            string error = TestTimings.With(attack2: WithHit(TestTimings.Attack2, hit)).Validate();
+            string error = TestTimings.With(attack1: attack1).Validate();
 
-            StringAssert.Contains("attack2.hit.hitWindowStart", error);
+            StringAssert.Contains("Attack1", error);
+            StringAssert.Contains("Hit window endFrame", error);
         }
 
         [Test]
-        public void HitWindowEndPastAttackDurationIsRejected()
+        public void HitWindowEndingExactlyAtTheActiveEndIsValid()
         {
-            var hit = ValidHit();
-            hit.hitWindowEnd = 0.5f; // Attack1 lasts 0.417
+            var attack1 = TestTimings.Attack1.WithHit(14, 25); // active 14-25
 
-            string error = TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate();
-
-            StringAssert.Contains("attack1.hit.hitWindowEnd", error);
-        }
-
-        [Test]
-        public void HitWindowEndingExactlyAtDurationIsValid()
-        {
-            var hit = ValidHit();
-            hit.hitWindowEnd = TestTimings.Attack1.duration;
-
-            Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate());
+            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
         }
 
         [Test]
         public void ActiveHitWithZeroDamageIsRejected()
         {
-            var hit = new AttackHitConfig(0.12f, 0.25f, 0, new Vector3(0f, 1f, 1f), Vector3.one);
+            var attack2 = TestTimings.Attack2.WithHit(7, 15, 0);
 
-            string error = TestTimings.With(attack2: WithHit(TestTimings.Attack2, hit)).Validate();
-
-            StringAssert.Contains("attack2.hit.damage", error);
+            StringAssert.Contains("attack2.hit.damage", TestTimings.With(attack2: attack2).Validate());
         }
 
         [Test]
         public void ActiveHitWithFlatHitboxIsRejected()
         {
-            var hit = ValidHit();
-            hit.hitboxSize = new Vector3(1f, 0f, 1f);
+            var attack3 = TestTimings.Attack3.WithHit(30, 40);
+            attack3.hit.hitboxSize = new Vector3(1f, 0f, 1f);
 
-            string error = TestTimings.With(attack3: WithHit(TestTimings.Attack3, hit)).Validate();
-
-            StringAssert.Contains("attack3.hit.hitboxSize", error);
+            StringAssert.Contains("attack3.hit.hitboxSize", TestTimings.With(attack3: attack3).Validate());
         }
 
         [Test]
-        public void NegativeDamageIsRejectedEvenWithEmptyWindow()
+        public void NegativeDamageIsRejectedEvenWithoutAHitWindow()
         {
-            var hit = new AttackHitConfig(0.1f, 0.1f, -5, Vector3.zero, Vector3.zero);
+            var attack1 = TestTimings.Attack1;
+            attack1.hit = new AttackHitConfig(-5, Vector3.zero, Vector3.zero);
 
-            string error = TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate();
-
-            StringAssert.Contains("attack1.hit.damage", error);
+            StringAssert.Contains("attack1.hit.damage", TestTimings.With(attack1: attack1).Validate());
         }
 
         [Test]
-        public void EmptyHitWindowWithZeroDamageIsValid()
+        public void NoHitWindowWithZeroDamageIsValid()
         {
-            var hit = new AttackHitConfig(0.10f, 0.10f, 0, Vector3.zero, Vector3.zero);
+            var attack1 = TestTimings.Attack1;
+            attack1.hit = new AttackHitConfig(0, Vector3.zero, Vector3.zero);
 
-            Assert.IsNull(TestTimings.With(attack1: WithHit(TestTimings.Attack1, hit)).Validate());
+            Assert.IsFalse(attack1.HasHitWindow);
+            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
         }
 
         // ---- stun ----
@@ -247,66 +252,50 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void NegativeStunIsRejectedByName()
         {
-            var attack3 = TestTimings.Attack3;
-            attack3.stunSeconds = -0.1f;
-            StringAssert.Contains("Attack3 stun seconds", TestTimings.With(attack3: attack3).Validate());
-
-            var dash = TestTimings.DashAttack;
-            dash.stunSeconds = -0.1f;
-            StringAssert.Contains("DashAttack stun seconds", TestTimings.With(dashAttack: dash).Validate());
-        }
-
-        [Test]
-        public void NaNStunIsRejected()
-        {
-            var attack1 = TestTimings.Attack1;
-            attack1.stunSeconds = float.NaN;
-
-            StringAssert.Contains("Attack1 stun seconds", TestTimings.With(attack1: attack1).Validate());
+            StringAssert.Contains("Attack3 stun frames", TestTimings.With(attack3: TestTimings.Attack3.WithStun(-12)).Validate());
+            StringAssert.Contains("DashAttack stun frames", TestTimings.With(dashAttack: TestTimings.DashAttack.WithStun(-12)).Validate());
         }
 
         [Test]
         public void ZeroAndPositiveStunAreAccepted()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.stunSeconds = 0f;
-            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
+            Assert.IsNull(TestTimings.With(attack1: TestTimings.Attack1.WithStun(0)).Validate());
+            Assert.IsNull(TestTimings.With(attack1: TestTimings.Attack1.WithStun(18)).Validate());
+        }
 
-            attack1.stunSeconds = 0.3f;
-            Assert.IsNull(TestTimings.With(attack1: attack1).Validate());
+        [Test]
+        public void StunFramesConvertToSeconds()
+        {
+            Assert.AreEqual(0.7f, TestTimings.Attack1.WithStun(42).StunSeconds, 1e-6f);
         }
 
         // ---- dash attack ----
 
         [Test]
-        public void DashAttackHitWindowEndingPastItsDurationIsRejectedByName()
+        public void DashAttackHitWindowEndingPastItsActivePhaseIsRejectedByName()
         {
             var dash = TestTimings.DashAttack;
-            var hit = dash.hit;
-            hit.hitWindowEnd = 0.6f; // lasts 0.3
-            dash.hit = hit;
+            dash.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
+            dash.move.windows.Add(new MoveWindow(MoveWindowType.Hit, 9, 24)); // active phase is 9-18
 
             string error = TestTimings.With(dashAttack: dash).Validate();
 
-            StringAssert.Contains("dashattack.hit.hitWindowEnd", error);
+            StringAssert.Contains("DashAttack", error);
+            StringAssert.Contains("Hit window endFrame", error);
         }
 
         [Test]
-        public void DashAttackWithAZeroToZeroChainWindowIsAccepted()
+        public void DashAttackWithoutAChainWindowIsAccepted()
         {
-            var dash = TestTimings.DashAttack;
-            dash.chainWindowStart = 0f;
-            dash.chainWindowEnd = 0f;
-
-            Assert.IsNull(TestTimings.With(dashAttack: dash).Validate());
+            Assert.IsFalse(TestTimings.DashAttack.HasChainWindow);
+            Assert.IsNull(TestTimings.With(dashAttack: TestTimings.DashAttack).Validate());
         }
 
         [Test]
         public void DashAttackChainWindowIsNotChecked()
         {
             var dash = TestTimings.DashAttack;
-            dash.chainWindowStart = 9f;
-            dash.chainWindowEnd = -1f;
+            dash.move.windows.Add(new MoveWindow(MoveWindowType.Chain, 40, 900));
 
             Assert.IsNull(TestTimings.With(dashAttack: dash).Validate());
         }
@@ -315,16 +304,15 @@ namespace Game.Tests.EditMode.Combat
         public void DashAttackIsCheckedByTheOtherRules()
         {
             var dash = TestTimings.DashAttack;
-            dash.duration = 0f;
-            StringAssert.Contains("DashAttack duration", TestTimings.With(dashAttack: dash).Validate());
+            dash.move.startupFrames = 0;
+            StringAssert.Contains("DashAttack.startupFrames", TestTimings.With(dashAttack: dash).Validate());
 
             dash = TestTimings.DashAttack;
-            dash.recoveryDuration = 0f;
-            StringAssert.Contains("DashAttack recovery duration", TestTimings.With(dashAttack: dash).Validate());
+            dash.move.recoveryFrames = 0;
+            StringAssert.Contains("DashAttack.recoveryFrames", TestTimings.With(dashAttack: dash).Validate());
 
-            dash = TestTimings.DashAttack;
-            dash.lungeDuration = dash.duration + 0.1f;
-            StringAssert.Contains("DashAttack lunge duration", TestTimings.With(dashAttack: dash).Validate());
+            dash = TestTimings.DashAttack.WithLunge(1.5f, 19); // startup plus active is 18
+            StringAssert.Contains("DashAttack lunge frames", TestTimings.With(dashAttack: dash).Validate());
         }
 
         [Test]
@@ -333,7 +321,7 @@ namespace Game.Tests.EditMode.Combat
             ComboTimings timings = TestTimings.Default();
 
             Assert.AreEqual(ComboTimings.DashAttackStep, 4);
-            Assert.AreEqual(timings.DashAttack.duration, timings.GetStep(4).duration);
+            Assert.AreEqual(timings.DashAttack.move.TotalFrames, timings.GetStep(4).move.TotalFrames);
             Assert.Throws<System.ArgumentOutOfRangeException>(() => timings.GetStep(5));
             Assert.AreEqual(3, ComboTimings.StepCount, "the chain still has three attacks");
         }
@@ -343,33 +331,72 @@ namespace Game.Tests.EditMode.Combat
         {
             AttackStepConfig dash = ComboTimings.DefaultDashAttack;
 
-            Assert.AreEqual(0.3f, dash.duration);
-            Assert.AreEqual(0.8f, dash.recoveryDuration);
+            Assert.AreEqual(9, dash.move.startupFrames);
+            Assert.AreEqual(9, dash.move.activeFrames);
+            Assert.AreEqual(48, dash.move.recoveryFrames);
+            Assert.AreEqual(0.3f, dash.AttackSeconds, 1e-6f);
+            Assert.AreEqual(0.8f, dash.RecoverySeconds, 1e-6f);
             Assert.AreEqual(1.5f, dash.lungeDistance);
-            Assert.AreEqual(0.2f, dash.lungeDuration);
-            Assert.AreEqual(0.15f, dash.hit.hitWindowStart);
-            Assert.AreEqual(0.30f, dash.hit.hitWindowEnd);
+            Assert.AreEqual(12, dash.lungeFrames);
+            Assert.AreEqual(0.15f, dash.HitStartSeconds, 1e-6f);
+            Assert.AreEqual(0.30f, dash.HitEndSeconds, 1e-6f);
             Assert.AreEqual(20, dash.hit.damage);
+            Assert.IsNull(TestTimings.With(dashAttack: dash).Validate());
+        }
+
+        // ---- snapshot ----
+
+        [Test]
+        public void TimingsAreASnapshotOfTheSourceMoves()
+        {
+            var attack1 = TestTimings.Attack1;
+            ComboTimings timings = TestTimings.With(attack1: attack1);
+
+            attack1.move.recoveryFrames = 1; // an Inspector edit after the snapshot
+
+            Assert.AreEqual(55, timings.GetStep(1).move.recoveryFrames);
         }
 
         [Test]
-        public void NaNIsRejected()
+        public void SecondsAreFramesAtSixtyFps()
         {
-            var attack1 = TestTimings.Attack1;
-            attack1.duration = float.NaN;
+            ComboTimings timings = TestTimings.With(buffer: 15);
 
-            Assert.IsNotNull(TestTimings.With(attack1: attack1).Validate());
+            Assert.AreEqual(0.25f, timings.InputBufferSeconds, 1e-6f);
+            Assert.AreEqual(0.05f, timings.AttackCrossfadeSeconds, 1e-6f);
+            Assert.AreEqual(0.1f, timings.RecoveryCrossfadeSeconds, 1e-6f);
+            Assert.AreEqual(0.15f, timings.ExitCrossfadeSeconds, 1e-6f);
         }
     }
 
-    /// <summary>The spec's example configuration, shared by the combo tests.</summary>
+    /// <summary>The spec's example configuration, shared by the combo tests. All times are 60 fps frames.</summary>
     internal static class TestTimings
     {
-        public static readonly AttackStepConfig Attack1 = new AttackStepConfig(0.417f, 0.20f, 0.80f, 0.917f, 0.3f, 0.10f);
-        public static readonly AttackStepConfig Attack2 = new AttackStepConfig(0.542f, 0.25f, 0.90f, 0.958f, 0.3f, 0.10f);
-        public static readonly AttackStepConfig Attack3 = new AttackStepConfig(0.75f, 0f, 0f, 0.917f, 0.5f, 0.15f);
+        // Seconds noted for reference. Each attack has a Cancel window over its whole move and no Hit window.
+        public static AttackStepConfig Attack1 => Step(25, 0, 55, 12, 48, 0.3f, 6);   // 0.417 s + 0.917 s, chain 0.20-0.80 s
+        public static AttackStepConfig Attack2 => Step(33, 0, 57, 15, 54, 0.3f, 6);   // 0.55 s + 0.95 s, chain 0.25-0.90 s
+        public static AttackStepConfig Attack3 => Step(45, 0, 55, -1, -1, 0.5f, 9);   // 0.75 s + 0.917 s, no chain
 
         public static AttackStepConfig DashAttack => ComboTimings.DefaultDashAttack;
+
+        public static AttackStepConfig Step(
+            int startup, int active, int recovery, int chainStart, int chainEnd, float lungeDistance, int lungeFrames)
+        {
+            var windows = new List<MoveWindow> { new MoveWindow(MoveWindowType.Cancel, 0, startup + active + recovery) };
+            if (chainStart >= 0)
+            {
+                windows.Add(new MoveWindow(MoveWindowType.Chain, chainStart, chainEnd));
+            }
+
+            var move = new MoveData
+            {
+                startupFrames = startup,
+                activeFrames = active,
+                recoveryFrames = recovery,
+                windows = windows,
+            };
+            return new AttackStepConfig(move, lungeDistance, lungeFrames, new AttackHitConfig(0, Vector3.zero, Vector3.zero));
+        }
 
         public static ComboTimings Default()
         {
@@ -380,7 +407,7 @@ namespace Game.Tests.EditMode.Combat
             AttackStepConfig? attack1 = null,
             AttackStepConfig? attack2 = null,
             AttackStepConfig? attack3 = null,
-            float buffer = 0.25f,
+            int buffer = 15,
             AttackStepConfig? dashAttack = null)
         {
             return new ComboTimings(
@@ -388,10 +415,111 @@ namespace Game.Tests.EditMode.Combat
                 attack2 ?? Attack2,
                 attack3 ?? Attack3,
                 buffer,
-                0.05f,
-                0.1f,
-                0.15f,
+                3,
+                6,
+                9,
                 dashAttack);
+        }
+    }
+
+    /// <summary>Copy-and-modify helpers for <see cref="AttackStepConfig"/> in tests. Each returns a copy with its own move data.</summary>
+    internal static class AttackStepTestExtensions
+    {
+        /// <summary>Replaces the Chain window. A start below 0 removes it.</summary>
+        public static AttackStepConfig WithChain(this AttackStepConfig step, int start, int end)
+        {
+            step = step.Clone();
+            step.move.windows.RemoveAll(w => w.type == MoveWindowType.Chain);
+            if (start >= 0 || end >= 0)
+            {
+                step.move.windows.Add(new MoveWindow(MoveWindowType.Chain, start, end));
+            }
+
+            return step;
+        }
+
+        /// <summary>Sets the lunge and returns the copy.</summary>
+        public static AttackStepConfig WithLunge(this AttackStepConfig step, float distance, int frames)
+        {
+            step = step.Clone();
+            step.lungeDistance = distance;
+            step.lungeFrames = frames;
+            return step;
+        }
+
+        public static AttackStepConfig WithStun(this AttackStepConfig step, int frames)
+        {
+            step.stunFrames = frames;
+            return step.Clone();
+        }
+
+        /// <summary>
+        /// Gives the attack a Hit window over [start, end). The active phase starts at the window, keeping the
+        /// attack state's length, so the move stays valid. A start of 0 means no startup, which only the
+        /// state machine accepts. Damage and hitbox are set to usable values.
+        /// </summary>
+        public static AttackStepConfig WithHit(this AttackStepConfig step, int start, int end, int damage = 10)
+        {
+            step = step.Clone();
+            int attackFrames = step.move.ActiveEndFrame;
+            step.move.startupFrames = start;
+            step.move.activeFrames = attackFrames - start;
+            step.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
+            step.move.windows.Add(new MoveWindow(MoveWindowType.Hit, start, end));
+            step.hit = new AttackHitConfig(damage, new Vector3(0f, 1f, 1f), Vector3.one);
+            return step;
+        }
+
+        /// <summary>Removes the Hit window and the damage.</summary>
+        public static AttackStepConfig WithNoHit(this AttackStepConfig step)
+        {
+            step = step.Clone();
+            step.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
+            step.hit = new AttackHitConfig(0, Vector3.zero, Vector3.zero);
+            return step;
+        }
+
+        /// <summary>Replaces the Cancel windows. Pass no windows to remove them.</summary>
+        public static AttackStepConfig WithCancel(this AttackStepConfig step, params (int start, int end)[] windows)
+        {
+            step = step.Clone();
+            step.move.windows.RemoveAll(w => w.type == MoveWindowType.Cancel);
+            foreach (var (start, end) in windows)
+            {
+                step.move.windows.Add(new MoveWindow(MoveWindowType.Cancel, start, end));
+            }
+
+            return step;
+        }
+
+        /// <summary>Sets the recovery length and keeps a whole-move Cancel window covering the move.</summary>
+        public static AttackStepConfig WithRecovery(this AttackStepConfig step, int frames)
+        {
+            return step.Refit(m => m.recoveryFrames = frames);
+        }
+
+        /// <summary>Sets the length of the attack state (startup plus active) by changing the startup.</summary>
+        public static AttackStepConfig WithAttackFrames(this AttackStepConfig step, int frames)
+        {
+            return step.Refit(m => m.startupFrames = frames - m.activeFrames);
+        }
+
+        private static AttackStepConfig Refit(this AttackStepConfig step, System.Action<MoveData> change)
+        {
+            step = step.Clone();
+            int oldTotal = step.move.TotalFrames;
+            change(step.move);
+            for (int i = 0; i < step.move.windows.Count; i++)
+            {
+                MoveWindow window = step.move.windows[i];
+                if (window.type == MoveWindowType.Cancel && window.endFrame == oldTotal)
+                {
+                    window.endFrame = step.move.TotalFrames;
+                    step.move.windows[i] = window;
+                }
+            }
+
+            return step;
         }
     }
 }

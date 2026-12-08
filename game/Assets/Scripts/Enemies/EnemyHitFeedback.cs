@@ -13,8 +13,6 @@ namespace Game.Enemies
     [DisallowMultipleComponent]
     public sealed class EnemyHitFeedback : MonoBehaviour
     {
-        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-
         [Tooltip("Health to listen to. Found on this object when empty.")]
         [SerializeField] private HealthComponent health;
 
@@ -24,8 +22,8 @@ namespace Game.Enemies
         [Tooltip("The model child that is shaken (the object holding the Animator). Taken from the animator when empty.")]
         [SerializeField] private Transform model;
 
-        [Tooltip("Renderers that glow. Every renderer under the model when empty.")]
-        [SerializeField] private Renderer[] renderers;
+        [Tooltip("Writes the flash to the renderers. Found on this object, or added, when empty.")]
+        [SerializeField] private CharacterTint tint;
 
         [Tooltip("Animator trigger parameter that enters the Hit state. Belongs to this enemy's animator controller.")]
         [SerializeField] private string hitTrigger = "Hit";
@@ -36,7 +34,6 @@ namespace Game.Enemies
         private HitFlash _flash;
         private HitShake _shake;
         private HitFeedbackTimings _timings;
-        private MaterialPropertyBlock _block;
         private int _triggerHash;
         private Vector3 _restLocalPosition;
         private Transform _modelParent;
@@ -69,14 +66,14 @@ namespace Game.Enemies
             {
                 _restLocalPosition = model.localPosition;
                 _modelParent = model.parent;
-                if (renderers == null || renderers.Length == 0)
-                {
-                    renderers = model.GetComponentsInChildren<Renderer>();
-                }
+            }
+
+            if (tint == null && !TryGetComponent(out tint))
+            {
+                tint = gameObject.AddComponent<CharacterTint>();
             }
 
             _triggerHash = Animator.StringToHash(hitTrigger);
-            _block = new MaterialPropertyBlock();
             _timings = BuildTimings();
             _flash = new HitFlash(_timings);
             _shake = new HitShake(_timings);
@@ -179,14 +176,7 @@ namespace Game.Enemies
                 return;
             }
 
-            _block.SetColor(EmissionColorId, _timings.FlashColor * _flash.Weight);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] != null)
-                {
-                    renderers[i].SetPropertyBlock(_block);
-                }
-            }
+            tint.SetEmission(_timings.FlashColor * _flash.Weight);
         }
 
         private void Restore()
@@ -196,13 +186,7 @@ namespace Game.Enemies
                 model.localPosition = _restLocalPosition;
             }
 
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] != null)
-                {
-                    renderers[i].SetPropertyBlock(null);
-                }
-            }
+            tint.SetEmission(null);
         }
     }
 }

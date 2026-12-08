@@ -1,12 +1,12 @@
 using Game.Enemies;
 using NUnit.Framework;
-using UnityEngine;
 
 namespace Game.Tests.EditMode.Enemies
 {
     /// <summary>
     /// EditMode coverage for the post-stun delay's mechanism, <see cref="EnemyAttackTimeline.RaiseCooldown"/>,
-    /// using the Orc Assassin example values (wind-up 0.35, hit window 0.10, recovery 0.40, cooldown 0.60).
+    /// using the Orc Assassin example values (wind-up 21 frames = 0.35 s, active 6 = 0.10 s, recovery 24 = 0.40 s,
+    /// cooldown 36 = 0.60 s).
     /// </summary>
     public sealed class EnemyAttackTimelineRaiseCooldownTests
     {
@@ -15,8 +15,7 @@ namespace Game.Tests.EditMode.Enemies
         [SetUp]
         public void SetUp()
         {
-            _timeline = new EnemyAttackTimeline(new EnemyAttackSettings(
-                8, 0.35f, 0.10f, 0.40f, 0.60f, new Vector3(0f, 1f, 1f), new Vector3(1.2f, 1.5f, 1.4f), 20f));
+            _timeline = new EnemyAttackTimeline(TestSwings.AssassinExample());
         }
 
         private void TickTo(EnemyAttackPhase phase)

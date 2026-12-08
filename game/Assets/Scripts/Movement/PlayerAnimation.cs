@@ -1,4 +1,5 @@
 using Game.Combat;
+using Game.Combat.Moves;
 using UnityEngine;
 
 namespace Game.Movement
@@ -77,6 +78,13 @@ namespace Game.Movement
         [SerializeField] private AnimationClip jumpLandingClip;
 
         private CharacterController _controller;
+
+        // Attack animation by move data: one map per step, built on first use. Null while no attack is animated.
+        private readonly MoveAnimationMap[] _attackMaps = new MoveAnimationMap[ComboTimings.DashAttackStep + 1];
+        private MoveAnimationMap _attackMap;
+        private MoveAnimationData _attackData;
+        private int _segment;
+        private float _animatedSeconds;
 
         private void Awake()
         {
@@ -228,21 +236,29 @@ namespace Game.Movement
             ComboTimings timings = combat.Timings;
             if (timings == null || IsStunned)
             {
+                StopAttackAnimation();
                 return;
             }
 
             switch (to.Phase)
             {
                 case ComboPhase.Idle:
+                    StopAttackAnimation();
                     CrossFade(LocomotionHash, timings.ExitCrossfadeSeconds);
                     break;
 
                 case ComboPhase.Attack:
+                    if (StartAttackAnimation(timings, to.Step))
+                    {
+                        break;
+                    }
+
+                    // No clip segments configured: the fixed states at speed 1, as a fallback.
                     if (to.Step == ComboTimings.DashAttackStep)
                     {
                         AttackStepConfig dash = timings.DashAttack;
                         float clipLength = dashAttackClip != null ? dashAttackClip.length : 0f;
-                        float window = dash.duration + dash.recoveryDuration;
+                        float window = dash.TotalSeconds;
                         animator.SetFloat(ActionSpeedHash, clipLength > 0f && window > 0f ? clipLength / window : 1f);
                     }
 
@@ -251,13 +267,93 @@ namespace Game.Movement
 
                 case ComboPhase.Recovery:
                     // Sword_Regular_C and Sword_Dash_RM include their own recovery, so those recoveries keep them playing.
-                    if (to.Step < ComboTimings.StepCount)
+                    // With move animation data, Update switches segments instead.
+                    if (_attackMap == null && to.Step < ComboTimings.StepCount)
                     {
                         CrossFade(RecoveryHash(to.Step), timings.RecoveryCrossfadeSeconds);
                     }
 
                     break;
             }
+        }
+
+        private bool StartAttackAnimation(ComboTimings timings, int step)
+        {
+            StopAttackAnimation();
+            AttackStepConfig config = timings.GetStep(step);
+            MoveAnimationData data = config.move.animation;
+            if (_attackMaps[step] == null)
+            {
+                _attackMaps[step] = MoveAnimationMap.Create(StepName(step), config.move, data, data?.ReadClips());
+                if (_attackMaps[step].Error != null)
+                {
+                    Debug.LogError($"{nameof(PlayerAnimation)}: {_attackMaps[step].Error} The animation plays at speed 1.", this);
+                }
+            }
+
+            if (data == null || !data.HasSegments)
+            {
+                return false;
+            }
+
+            _attackMap = _attackMaps[step];
+            _attackData = data;
+            _segment = 0;
+            _animatedSeconds = 0f;
+            SetActionSpeed(1f);
+            CrossFade(Animator.StringToHash(data.segments[0].animatorState), timings.AttackCrossfadeSeconds);
+            animator.speed = _attackMap.Sample(0f).Speed * HitstopTimeScale;
+            return true;
+        }
+
+        private void StopAttackAnimation()
+        {
+            _attackMap = null;
+            _attackData = null;
+            if (animator != null)
+            {
+                animator.speed = HitstopTimeScale;
+            }
+        }
+
+        // Runs after PlayerCombat (-50) has ticked and before the animator evaluates.
+        private void Update()
+        {
+            if (_attackMap == null)
+            {
+                // Hitstop also holds a character that is hit while not attacking.
+                animator.speed = HitstopTimeScale;
+                return;
+            }
+
+            float seconds = combat.MoveSeconds;
+            if (!(seconds > _animatedSeconds))
+            {
+                if (HitstopTimeScale <= 0f)
+                {
+                    animator.speed = 0f;
+                }
+
+                return;
+            }
+
+            MoveAnimationSample sample = _attackMap.Sample(_animatedSeconds, seconds);
+            _animatedSeconds = seconds;
+            if (sample.Segment != _segment)
+            {
+                _segment = sample.Segment;
+                CrossFade(Animator.StringToHash(_attackData.segments[_segment].animatorState), combat.Timings.RecoveryCrossfadeSeconds);
+                sample = _attackMap.Sample(seconds);
+            }
+
+            animator.speed = sample.Speed * HitstopTimeScale;
+        }
+
+        private float HitstopTimeScale => combat != null ? combat.HitstopTimeScale : 1f;
+
+        private static string StepName(int step)
+        {
+            return step == ComboTimings.DashAttackStep ? "DashAttack" : "Attack" + step;
         }
 
         private bool IsStunned => stun != null && stun.IsStunned;
@@ -274,6 +370,7 @@ namespace Game.Movement
                 return;
             }
 
+            StopAttackAnimation();
             SetActionSpeed(FitSpeed(hitClip, stunSeconds));
             CrossFade(HitHash, crossfadeSeconds);
         }
@@ -306,6 +403,7 @@ namespace Game.Movement
         /// </summary>
         public void PlayDeath(float crossfadeSeconds)
         {
+            StopAttackAnimation();
             if (animator != null)
             {
                 CrossFade(DeathHash, crossfadeSeconds);

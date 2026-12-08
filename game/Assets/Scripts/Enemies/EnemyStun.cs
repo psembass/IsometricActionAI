@@ -102,13 +102,9 @@ namespace Game.Enemies
 
         private void OnDamaged(DamageResult result)
         {
-            // A lethal hit goes to Death, never to a stun.
-            if (result.CurrentHp <= 0)
-            {
-                return;
-            }
-
-            float seconds = result.Info.StunSeconds * _settings.StunScale;
+            // A lethal hit goes to Death, never to a stun; an armored swing is not cut short.
+            float seconds = _settings.StunSecondsFor(
+                result.Info.StunSeconds, result.CurrentHp, attack != null && attack.IsArmored);
             if (!(seconds > 0f))
             {
                 return;

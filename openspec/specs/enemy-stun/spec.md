@@ -9,7 +9,7 @@ Scenarios below use these example values. The player's stun times: Attack1 0.5 s
 ## Requirements
 
 ### Requirement: A non-lethal player hit that removes HP stuns the enemy
-When a hit removes HP from an enemy and leaves it alive, the enemy SHALL become stunned in that frame, for the hit's stun time multiplied by the enemy's stun scale. A stun of 0 s (zero stun time or zero scale) SHALL not stun. A hit that removes no HP, such as damage to a dead or invulnerable enemy, MUST NOT stun. A lethal hit MUST NOT stun: the enemy dies as before.
+When a hit removes HP from an enemy and leaves it alive, the enemy SHALL become stunned in that frame, for the hit's stun time multiplied by the enemy's stun scale, unless one of the enemy's running swing's Armor windows is open (see move-timing). A stun of 0 s (zero stun time or zero scale) SHALL not stun. A hit that removes no HP, such as damage to a dead or invulnerable enemy, MUST NOT stun. A lethal hit MUST NOT stun: the enemy dies as before.
 
 #### Scenario: Attack1 stuns an Assassin
 - **WHEN** Attack1 hits an Orc Assassin at 60 HP
@@ -26,6 +26,10 @@ When a hit removes HP from an enemy and leaves it alive, the enemy SHALL become 
 #### Scenario: Lethal hit
 - **WHEN** a hit kills an Orc Assassin
 - **THEN** it enters Dead and plays its death animation, and is not stunned
+
+#### Scenario: Hit during an Armor window
+- **WHEN** an orc's swing has an Armor window open and a non-lethal Attack1 hits it
+- **THEN** the orc takes damage, flashes and shakes, and is not stunned
 
 ### Requirement: A stun cancels a running swing
 When a stun starts while the enemy is in a swing's wind-up, hit window or recovery, that swing SHALL be cancelled in that frame: the hit window closes, the swing deals no damage afterwards, and no cooldown starts from the cancel. This holds even when the stun and the hit window opening fall in the same frame. Between swings, including during the cooldown, a stun SHALL start by the same rules.

@@ -13,11 +13,31 @@ MonoBehaviour:
   m_Name: OrcAssassinAttackConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAttackConfig
   damage: 8
-  windUp: 0.48
-  hitWindow: 0.09
-  recovery: 0.28
-  cooldown: 0.6
+  swing:
+    startupFrames: 29
+    activeFrames: 5
+    recoveryFrames: 17
+    windows:
+    - type: 0
+      startFrame: 29
+      endFrame: 34
+    hitstopFrames: 0
+    animation:
+      segments:
+      - clip: {fileID: 7400000, guid: 33b9cbfe545c5f14ab5d38659a0ece8d, type: 3}
+        animatorState: Attack
+        stateSpeed: 1.3
+      startup:
+        segmentIndex: 0
+        sourceFrame: 0
+      active:
+        segmentIndex: 0
+        sourceFrame: 14.976
+      recovery:
+        segmentIndex: 0
+        sourceFrame: 17.784
+  cooldownFrames: 36
   hitboxCenter: {x: 0, y: 0.8, z: 1}
   hitboxSize: {x: 1.2, y: 1.6, z: 1.8}
   startFacingToleranceDegrees: 20
-  playerStunSeconds: 0.3
+  playerStunFrames: 18

@@ -8557,6 +8557,10 @@ GameObject:
   - component: {fileID: 385497706}
   - component: {fileID: 385497705}
   - component: {fileID: 385497704}
+  - component: {fileID: 385497716}
+  - component: {fileID: 385497719}
+  - component: {fileID: 385497718}
+  - component: {fileID: 385497717}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -8713,6 +8717,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerCombat
   config: {fileID: 11400000, guid: dd9f14c53362b134282772987ce6a1ee, type: 2}
   inputActions: {fileID: 0}
+  hitstop: {fileID: 0}
+  health: {fileID: 0}
 --- !u!114 &385497712
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8801,6 +8807,59 @@ Transform:
   - {fileID: 1084093480}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &385497716
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5be22bb59030a734b801fe164de07e54, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.HitstopComponent
+--- !u!114 &385497717
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f26bbaa7cb74f2b4890c81498965472c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.PhaseDebugToggle
+  inputActions: {fileID: 0}
+--- !u!114 &385497718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8df3a5b35fed2e447af48145c4406bd2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.MovePhaseDebugView
+  colors: {fileID: 11400000, guid: 8a8304b820f923b4d89768836672c43b, type: 2}
+  tint: {fileID: 385497719}
+  health: {fileID: 385497703}
+--- !u!114 &385497719
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7830b6752eb80c43bad5ebe5fa75def, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.CharacterTint
+  renderers: []
 --- !u!1001 &390343232
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -16,6 +16,21 @@ namespace Game.Enemies
         public float PostStunDelaySeconds { get; }
 
         /// <summary>
+        /// Seconds a hit stuns this enemy for, or 0 for no stun: a lethal hit, a hit while an Armor window of
+        /// its swing is open, or a stun time or scale of 0.
+        /// </summary>
+        public float StunSecondsFor(float hitStunSeconds, int hpAfterHit, bool armored)
+        {
+            if (hpAfterHit <= 0 || armored)
+            {
+                return 0f;
+            }
+
+            float seconds = hitStunSeconds * StunScale;
+            return seconds > 0f ? seconds : 0f;
+        }
+
+        /// <summary>
         /// Returns a copy in which a negative or NaN scale or delay is 0. <paramref name="error"/> names the
         /// first bad field, or is null when valid.
         /// </summary>

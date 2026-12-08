@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Game.Combat.Moves;
 using UnityEngine;
 
 namespace Game.Combat
@@ -6,6 +8,7 @@ namespace Game.Combat
     /// <summary>
     /// Immutable snapshot of every combo timing, built from <see cref="ComboConfig"/>. The state
     /// machine only sees this type, so EditMode tests construct it directly without assets.
+    /// Attacks are moves authored in frames; the seconds properties convert them at 60 fps.
     /// </summary>
     public sealed class ComboTimings
     {
@@ -19,8 +22,21 @@ namespace Game.Combat
         public const int DashAttackStep = 4;
 
         /// <summary>Placeholder dash attack values, tuned in Play mode against the Sword_Dash_RM blade.</summary>
-        public static AttackStepConfig DefaultDashAttack => new AttackStepConfig(0.3f, 0f, 0f, 0.8f, 1.5f, 0.2f,
-            new AttackHitConfig(0.15f, 0.30f, 20, new Vector3(0f, 1f, 1.2f), new Vector3(1.6f, 1.2f, 1.8f)));
+        public static AttackStepConfig DefaultDashAttack => new AttackStepConfig(
+            new MoveData
+            {
+                startupFrames = 9,
+                activeFrames = 9,
+                recoveryFrames = 48,
+                windows = new List<MoveWindow>
+                {
+                    new MoveWindow(MoveWindowType.Hit, 9, 18),
+                    new MoveWindow(MoveWindowType.Cancel, 0, 66),
+                },
+            },
+            1.5f,
+            12,
+            new AttackHitConfig(20, new Vector3(0f, 1f, 1.2f), new Vector3(1.6f, 1.2f, 1.8f)));
 
         private readonly AttackStepConfig[] _steps;
 
@@ -28,23 +44,28 @@ namespace Game.Combat
             AttackStepConfig attack1,
             AttackStepConfig attack2,
             AttackStepConfig attack3,
-            float inputBufferSeconds,
-            float attackCrossfadeSeconds,
-            float recoveryCrossfadeSeconds,
-            float exitCrossfadeSeconds,
+            int inputBufferFrames,
+            int attackCrossfadeFrames,
+            int recoveryCrossfadeFrames,
+            int exitCrossfadeFrames,
             AttackStepConfig? dashAttack = null)
         {
-            _steps = new[] { attack1, attack2, attack3, dashAttack ?? DefaultDashAttack };
-            InputBufferSeconds = inputBufferSeconds;
-            AttackCrossfadeSeconds = attackCrossfadeSeconds;
-            RecoveryCrossfadeSeconds = recoveryCrossfadeSeconds;
-            ExitCrossfadeSeconds = exitCrossfadeSeconds;
+            _steps = new[] { attack1.Clone(), attack2.Clone(), attack3.Clone(), (dashAttack ?? DefaultDashAttack).Clone() };
+            InputBufferFrames = inputBufferFrames;
+            AttackCrossfadeFrames = attackCrossfadeFrames;
+            RecoveryCrossfadeFrames = recoveryCrossfadeFrames;
+            ExitCrossfadeFrames = exitCrossfadeFrames;
         }
 
-        public float InputBufferSeconds { get; }
-        public float AttackCrossfadeSeconds { get; }
-        public float RecoveryCrossfadeSeconds { get; }
-        public float ExitCrossfadeSeconds { get; }
+        public int InputBufferFrames { get; }
+        public int AttackCrossfadeFrames { get; }
+        public int RecoveryCrossfadeFrames { get; }
+        public int ExitCrossfadeFrames { get; }
+
+        public float InputBufferSeconds => FrameTime.ToSeconds(InputBufferFrames);
+        public float AttackCrossfadeSeconds => FrameTime.ToSeconds(AttackCrossfadeFrames);
+        public float RecoveryCrossfadeSeconds => FrameTime.ToSeconds(RecoveryCrossfadeFrames);
+        public float ExitCrossfadeSeconds => FrameTime.ToSeconds(ExitCrossfadeFrames);
 
         /// <summary>The dash attack's configuration, the same as <c>GetStep(DashAttackStep)</c>.</summary>
         public AttackStepConfig DashAttack => _steps[DashAttackStep - 1];
@@ -61,14 +82,29 @@ namespace Game.Combat
         }
 
         /// <summary>
-        /// Checks the rules of the player-combat "Invalid configuration is rejected" requirement.
-        /// Returns null when valid, otherwise an error that names the offending field.
+        /// Checks the move-timing rules and the rules of the player-combat "Invalid configuration is rejected"
+        /// requirement. Returns null when valid, otherwise an error that names the offending attack and field.
         /// </summary>
         public string Validate()
         {
-            if (!(InputBufferSeconds >= 0f))
+            if (InputBufferFrames < 0)
             {
-                return $"Input buffer seconds must not be negative (was {InputBufferSeconds}).";
+                return $"Input buffer frames must not be negative (was {InputBufferFrames}).";
+            }
+
+            if (AttackCrossfadeFrames < 0)
+            {
+                return $"Attack crossfade frames must not be negative (was {AttackCrossfadeFrames}).";
+            }
+
+            if (RecoveryCrossfadeFrames < 0)
+            {
+                return $"Recovery crossfade frames must not be negative (was {RecoveryCrossfadeFrames}).";
+            }
+
+            if (ExitCrossfadeFrames < 0)
+            {
+                return $"Exit crossfade frames must not be negative (was {ExitCrossfadeFrames}).";
             }
 
             for (int step = 1; step <= DashAttackStep; step++)
@@ -87,34 +123,20 @@ namespace Game.Combat
         {
             string name = step == DashAttackStep ? "DashAttack" : $"Attack{step}";
 
-            if (!(config.duration > 0f))
+            // Attack3 and the dash attack never chain, so a Chain window on them has no effect and is not checked.
+            MoveData move = step < StepCount ? config.move : WithoutChainWindows(config.move);
+            string moveError = MoveValidator.Validate(name, move);
+            if (moveError != null)
             {
-                return $"{name} duration must be greater than zero (was {config.duration}).";
+                return moveError;
             }
 
-            if (!(config.recoveryDuration > 0f))
-            {
-                return $"{name} recovery duration must be greater than zero (was {config.recoveryDuration}).";
-            }
-
-            // Attack3 and the dash attack never chain, so their window fields are unused and not checked.
             if (step < StepCount)
             {
-                if (!(config.chainWindowStart >= 0f))
+                int chainWindows = CountWindows(config.move, MoveWindowType.Chain);
+                if (chainWindows != 1)
                 {
-                    return $"{name} chain window start must not be negative (was {config.chainWindowStart}).";
-                }
-
-                if (!(config.chainWindowStart <= config.chainWindowEnd))
-                {
-                    return $"{name} chain window start ({config.chainWindowStart}) must not be after its chain window end ({config.chainWindowEnd}).";
-                }
-
-                // The window is measured from the attack's start and may run into its recovery.
-                float timelineEnd = config.duration + config.recoveryDuration;
-                if (!(config.chainWindowEnd <= timelineEnd))
-                {
-                    return $"{name} chain window end ({config.chainWindowEnd}) must not be after its duration plus recovery duration ({timelineEnd}).";
+                    return $"{name} must have exactly one Chain window (had {chainWindows}).";
                 }
             }
 
@@ -123,24 +145,24 @@ namespace Game.Combat
                 return $"{name} lunge distance must not be negative (was {config.lungeDistance}).";
             }
 
-            if (!(config.lungeDuration >= 0f))
+            if (config.lungeFrames < 0)
             {
-                return $"{name} lunge duration must not be negative (was {config.lungeDuration}).";
+                return $"{name} lunge frames must not be negative (was {config.lungeFrames}).";
             }
 
-            if (!(config.lungeDuration <= config.duration))
+            if (config.lungeFrames > config.move.ActiveEndFrame)
             {
-                return $"{name} lunge duration ({config.lungeDuration}) must not be longer than its duration ({config.duration}).";
+                return $"{name} lunge frames ({config.lungeFrames}) must not be longer than its startup plus active frames ({config.move.ActiveEndFrame}).";
             }
 
-            if (config.lungeDistance > 0f && config.lungeDuration <= 0f)
+            if (config.lungeDistance > 0f && config.lungeFrames <= 0)
             {
-                return $"{name} lunge duration must be greater than zero when the lunge distance is set (was {config.lungeDuration}).";
+                return $"{name} lunge frames must be greater than zero when the lunge distance is set (was {config.lungeFrames}).";
             }
 
-            if (!(config.stunSeconds >= 0f))
+            if (config.stunFrames < 0)
             {
-                return $"{name} stun seconds must not be negative (was {config.stunSeconds}).";
+                return $"{name} stun frames must not be negative (was {config.stunFrames}).";
             }
 
             return ValidateHit(name, config);
@@ -151,41 +173,55 @@ namespace Game.Combat
             AttackHitConfig hit = config.hit;
             string prefix = $"{name.ToLowerInvariant()}.hit";
 
-            if (!(hit.hitWindowStart >= 0f))
-            {
-                return $"{prefix}.hitWindowStart must not be negative (was {hit.hitWindowStart}).";
-            }
-
-            if (!(hit.hitWindowStart <= hit.hitWindowEnd))
-            {
-                return $"{prefix}.hitWindowStart ({hit.hitWindowStart}) must not be after {prefix}.hitWindowEnd ({hit.hitWindowEnd}).";
-            }
-
-            if (!(hit.hitWindowEnd <= config.duration))
-            {
-                return $"{prefix}.hitWindowEnd ({hit.hitWindowEnd}) must not be after the {name} duration ({config.duration}).";
-            }
-
             if (hit.damage < 0)
             {
                 return $"{prefix}.damage must not be negative (was {hit.damage}).";
             }
 
-            if (hit.HasWindow)
+            if (config.HasHitWindow)
             {
                 if (hit.damage < 1)
                 {
-                    return $"{prefix}.damage must be at least 1 when the hit window is not empty (was {hit.damage}).";
+                    return $"{prefix}.damage must be at least 1 when the move has a Hit window (was {hit.damage}).";
                 }
 
                 Vector3 size = hit.hitboxSize;
                 if (!(size.x > 0f && size.y > 0f && size.z > 0f))
                 {
-                    return $"{prefix}.hitboxSize must be greater than zero on every axis when the hit window is not empty (was {size}).";
+                    return $"{prefix}.hitboxSize must be greater than zero on every axis when the move has a Hit window (was {size}).";
                 }
             }
 
             return null;
+        }
+
+        private static int CountWindows(MoveData move, MoveWindowType type)
+        {
+            int count = 0;
+            if (move.windows != null)
+            {
+                for (int i = 0; i < move.windows.Count; i++)
+                {
+                    if (move.windows[i].type == type)
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        private static MoveData WithoutChainWindows(MoveData move)
+        {
+            if (move == null)
+            {
+                return null;
+            }
+
+            MoveData copy = move.Clone();
+            copy.windows.RemoveAll(window => window.type == MoveWindowType.Chain);
+            return copy;
         }
     }
 }

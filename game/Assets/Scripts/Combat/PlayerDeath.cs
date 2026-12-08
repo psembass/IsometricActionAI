@@ -128,7 +128,7 @@ namespace Game.Combat
                 mobility.enabled = false;
             }
 
-            if (combat != null) combat.Cancel();
+            if (combat != null) combat.ForceEnd();
             if (combat != null) combat.enabled = false;
             if (hitDetector != null) hitDetector.enabled = false;
             if (movement != null) movement.EnterDeadMode();

@@ -13,62 +13,154 @@ MonoBehaviour:
   m_Name: PlayerComboConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.ComboConfig
   attack1:
-    duration: 0.375
-    chainWindowStart: 0.2
-    chainWindowEnd: 0.9
-    recoveryDuration: 0.917
+    move:
+      startupFrames: 14
+      activeFrames: 9
+      recoveryFrames: 55
+      windows:
+      - type: 0
+        startFrame: 14
+        endFrame: 17
+      - type: 2
+        startFrame: 0
+        endFrame: 78
+      - type: 1
+        startFrame: 12
+        endFrame: 54
+      hitstopFrames: 0
+      animation:
+        segments:
+        - clip: {fileID: -6525847965483623856, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: Attack1
+          stateSpeed: 1
+        - clip: {fileID: 520875437616987447, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: Attack1_Recovery
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 5.6
+        recovery:
+          segmentIndex: 1
+          sourceFrame: 0
     lungeDistance: 0.3
-    lungeDuration: 0.1
+    lungeFrames: 6
     hit:
-      hitWindowStart: 0.23
-      hitWindowEnd: 0.29
       damage: 10
       hitboxCenter: {x: 0, y: -0.35, z: 1.1}
       hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
-    stunSeconds: 0.5
+    stunFrames: 30
   attack2:
-    duration: 0.458
-    chainWindowStart: 0.25
-    chainWindowEnd: 1
-    recoveryDuration: 0.958
+    move:
+      startupFrames: 14
+      activeFrames: 13
+      recoveryFrames: 58
+      windows:
+      - type: 0
+        startFrame: 14
+        endFrame: 17
+      - type: 2
+        startFrame: 0
+        endFrame: 85
+      - type: 1
+        startFrame: 15
+        endFrame: 60
+      hitstopFrames: 0
+      animation:
+        segments:
+        - clip: {fileID: -8608144336197457821, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: Attack2
+          stateSpeed: 1
+        - clip: {fileID: -3643565565006441482, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: Attack2_Recovery
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 5.6
+        recovery:
+          segmentIndex: 1
+          sourceFrame: 0
     lungeDistance: 0.3
-    lungeDuration: 0.1
+    lungeFrames: 6
     hit:
-      hitWindowStart: 0.24
-      hitWindowEnd: 0.29
       damage: 10
       hitboxCenter: {x: 0, y: -0.35, z: 1.1}
       hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
-    stunSeconds: 0.5
+    stunFrames: 30
   attack3:
-    duration: 0.75
-    chainWindowStart: 0
-    chainWindowEnd: 0
-    recoveryDuration: 0.917
+    move:
+      startupFrames: 39
+      activeFrames: 6
+      recoveryFrames: 55
+      windows:
+      - type: 0
+        startFrame: 39
+        endFrame: 44
+      - type: 2
+        startFrame: 0
+        endFrame: 100
+      hitstopFrames: 0
+      animation:
+        segments:
+        - clip: {fileID: 6926879671862455652, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: Attack3
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 15.72
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 18
     lungeDistance: 0.5
-    lungeDuration: 0.15
+    lungeFrames: 9
     hit:
-      hitWindowStart: 0.655
-      hitWindowEnd: 0.74
       damage: 25
       hitboxCenter: {x: 0, y: -0.5, z: 1.3}
       hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
-    stunSeconds: 0.8
+    stunFrames: 48
   dashAttack:
-    duration: 0.3
-    chainWindowStart: 0
-    chainWindowEnd: 0
-    recoveryDuration: 0.8
+    move:
+      startupFrames: 9
+      activeFrames: 9
+      recoveryFrames: 48
+      windows:
+      - type: 0
+        startFrame: 9
+        endFrame: 18
+      - type: 2
+        startFrame: 0
+        endFrame: 66
+      hitstopFrames: 0
+      animation:
+        segments:
+        - clip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: DashAttack
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 5.17
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 10.34
     lungeDistance: 1.5
-    lungeDuration: 0.2
+    lungeFrames: 12
     hit:
-      hitWindowStart: 0.15
-      hitWindowEnd: 0.3
       damage: 20
       hitboxCenter: {x: 0.45, y: 0, z: 0.65}
       hitboxSize: {x: 2.5, y: 1.2, z: 2.3}
-    stunSeconds: 0.7
-  inputBufferSeconds: 0.25
-  attackCrossfadeSeconds: 0.05
-  recoveryCrossfadeSeconds: 0.1
-  exitCrossfadeSeconds: 0.15
+    stunFrames: 42
+  inputBufferFrames: 15
+  attackCrossfadeFrames: 3
+  recoveryCrossfadeFrames: 6
+  exitCrossfadeFrames: 9

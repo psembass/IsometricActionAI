@@ -316,5 +316,28 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(20, h.CurrentHp);
             Assert.AreEqual(1, events);
         }
+
+        [Test]
+        public void OverlappingSourcesDoNotEndEachOther()
+        {
+            var h = Make(100, 50);
+            var move = new object();
+            h.IsInvulnerable = true;
+            h.AddInvulnerability(move);
+            h.AddInvulnerability(move);
+
+            h.IsInvulnerable = false;
+            h.TakeDamage(new DamageInfo(30));
+            Assert.AreEqual(50, h.CurrentHp, "the move's source remains");
+
+            h.IsInvulnerable = true;
+            h.RemoveInvulnerability(move);
+            h.TakeDamage(new DamageInfo(30));
+            Assert.AreEqual(50, h.CurrentHp, "the dash's source remains");
+
+            h.IsInvulnerable = false;
+            h.TakeDamage(new DamageInfo(30));
+            Assert.AreEqual(20, h.CurrentHp);
+        }
     }
 }

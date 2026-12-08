@@ -722,3 +722,92 @@
 - What I had to correct: the user asked to drop all hour estimates from the plan and keep only priorities and starting prompts.
 - Unsure: mapping Grunt = Orc Assassin and Elite = Orc Destroyer is my reading of their sizes, not a stated decision. The "about two weeks" target in `scope.md` comes from the user's message. Nothing committed.
 - Correction: I said `enemy-waves` was unarchived, from a folder listing taken before the user's commit `b3ef391`. It was already archived (`openspec/changes/archive/2026-12-03-enemy-waves`) with its main spec synced (`openspec/specs/enemy-waves`); nothing to do.
+
+## 2026-12-06: combat-timing proposal (change `combat-timing`)
+- Planning only, no code. Created `openspec/changes/combat-timing/` with proposal, design, tasks and delta specs. New capabilities: `move-timing`, `move-animation`, `hitstop`, `combat-debug-view`, `combat-timing-rules`. Modified: `player-combat`, `enemy-attack`, `enemy-stun`, `player-stun`, `player-visual`, `enemy-visual`, `hit-detection`. `openspec validate --strict` passes.
+- Decisions asked and answered by the user: hitstop is a per-move frames field, 0 on every migrated move (feel unchanged); timing-rule defaults are 18 reaction frames + 4 margin; the phase debug view is an F3 toggle, editor and development builds only.
+- My own decisions (in design.md): the migrated active phase runs from the old hit start to the old attack `duration`, not to the hit end. That keeps the combo's Attack→Recovery switch within half a frame (Attack3's would otherwise move 1 frame). Per-phase animation speed uses `Animator.speed`, so no animator controller edits are needed. Hitstop is per character, not global `Time.timeScale`. Armor and Invulnerability windows are implemented but unused by shipped data. Dash/jump stay in seconds; the rules test converts the dodge startup.
+- What I had to correct: my first spec draft renamed existing scenarios under MODIFIED, which `openspec validate` rejects; I restored the original names.
+- Unsure: there is no hitstop in the codebase yet, so it is new behaviour, gated to 0. The orc Attack clip lengths are not measured; if they differ from the old swing length, the recovery playback speed changes visibly. Attack1's chain window opening before its hit (frame 12 vs 14) is kept as it is today. The `ai-game-developer` MCP server was unreachable this session, so prefab and asset-reference steps may need manual Inspector work. Nothing committed.
+
+## 2026-12-06: combat-timing group 1, move model (tasks 1.1-1.4)
+- Added `Game.Combat.Moves` (`Assets/Scripts/Combat/Moves/`): `FrameTime`, `MoveWindowType`, `MoveWindow`, `MovePhase`, `MoveData`, `MoveTimeline`, `MoveValidator`. Nothing uses them yet, so no behaviour change. 41 new EditMode tests in `Assets/Tests/EditMode/Combat/Moves/`, all passing.
+- Decisions of mine: `FrameTime` adds a 1e-4 frame allowance, so 0.375 s counts as exactly 22.5 frames (rounds to 23) and a time on a boundary is already in the later phase. `MoveTimeline.WasPhaseCurrent` answers the "long frame crosses a phase" case. The validator also rejects a first Hit window that does not start on the first active frame, per the spec rule.
+- What I had to correct: nothing from the user yet. One wrong comment/expected value in my own test (0.3416 s is frame 20, not 21), fixed before the run.
+- Task 1.2: created a throwaway `MoveDataProbe` ScriptableObject (`Assets/Scripts/Throwaway/`, not to be committed) and checked via `SerializedObject` (what the Inspector reads) that startup/active/recovery and a 3-window list (Hit, Chain, Cancel) serialize and read back, and `MoveValidator` accepts it. Unsure: I did not look at it in the Inspector window myself. Nothing committed.
+
+## 2026-12-06: combat-timing group 2, player combo on move data (tasks 2.1-2.3)
+- `AttackStepConfig` now holds a `MoveData` plus `lungeFrames`, `stunFrames` and a damage/hitbox-only `AttackHitConfig`; the hit window is the move's Hit window. `ComboConfig` buffer and crossfades are in frames. `ComboTimings` validates with `MoveValidator` plus the combo rules (exactly one Chain window on Attack1/2; Chain windows on Attack3 and the dash attack are ignored) and exposes seconds getters, so `ComboStateMachine` keeps its control flow and only reads different properties. `Cancel` is now `TryCancel` (needs an open Cancel window, returns false when refused) and `ForceEnd` (death, stun); `PlayerMobility` drops the dash/jump press when the cancel is refused. `MoveData` got a `Clone()` (outside the approved list, needed so `ComboTimings` stays a snapshot).
+- `PlayerComboConfig.asset` migrated through a script run via the MCP (SerializedObject): design D-table values, Cancel window over each whole move, hitstop 0, dash attack stun 42 frames; damage, hitboxes and lunge distances kept. Old second-based fields are gone from the YAML.
+- Tests ported to frames (`TestTimings` is frame-based, with copy-and-modify helpers); new tests for Cancel refused/accepted by window, `ForceEnd`, and the Attack3 frame-50 restart. Full EditMode suite: 674/674.
+- What I had to correct: one expected value in `LargeTickCrossesSeveralBoundaries` (0.083 s overshoot is now 0.0833 s because Attack1 is 25 test frames, not 0.417 s). Nothing from the user yet.
+- Unsure: task 2.3 is not ticked, because its Play-mode feel check (single Attack1, 3-hit chain, dash attack, dash-cancel against the previous build) is not done. The `ai-game-developer` MCP was connected and worked this time. Attack1's real attack state is now 23 frames (0.3833 s) instead of 0.375 s, a half-frame rounding the spec accepts. Nothing committed.
+
+## 2026-12-06: combat-timing group 3, enemy swing on move data (tasks 3.1-3.3)
+- `EnemyAttackConfig` now holds a `MoveData swing` plus `cooldownFrames` and `playerStunFrames`. `EnemyAttackSettings` validates it: negative frames, damage or tolerance become 0, a wind-up below `MinStartupFrames = 15` and an active phase below 1 frame are raised (windows after the raised phase move with it, so the Hit window stays valid), and `MoveValidator` runs on the result. A rejected move or hitbox sets `CanSwing` to false, and `EnemyAttack` then never swings. Seconds getters (`WindUp`, `Active`, `Recovery`, `Cooldown`, `PlayerStunSeconds`) are derived from the frames, so `EnemyAttackTimeline` needed no code change: its phase lengths already come from the settings.
+- `OrcAssassinAttackConfig` (29/5/17, cooldown 36, stun 18) and `OrcDestroyerAttackConfig` (48/11/84, cooldown 72, stun 30) were migrated through a SerializedObject script over the MCP, each with one Hit window over its active phase and hitstop 0. Damage, hitboxes and tolerance were kept. Enemy tests are ported to frames, with new tests for a Hit window ending after the active phase, the raised wind-up moving the Hit window, the design-table values and the timeline phase lengths. Full EditMode suite: 683/683.
+- What I had to correct: nothing from the user yet.
+- Unsure: (1) a negative recovery is used as 0, which move-timing then rejects (recovery must be at least 1), so that swing is disabled. The old code allowed 0. (2) The timeline's Active phase is the damage window. A Hit window narrower than the active phase is accepted by validation but does not narrow the damage, and a swing with no Hit window still damages during its active phase. The spec does not say; I added no rule. (3) `RaiseCooldown` and the post-stun delay stay in seconds (out of scope). (4) Task 3.3's Play-mode check (an orc's swing hits at the same moment as before) is not done, so 3.3 is not ticked. Nothing committed.
+
+## 2026-12-08: combat-timing group 4, move animation (tasks 4.1-4.4)
+- Added `MoveClipSegment`, `MoveMarker`, `MoveAnimationData` (on `MoveData`) and the plain-C# `MoveAnimationMap`, with 10 EditMode tests. `PlayerAnimation` and `EnemyAttack` now set `animator.speed` from the map each frame and reset it to 1 when the move ends; the player crossfades when the segment changes. `ComboStateMachine.MoveSeconds`, `PlayerCombat.MoveSeconds` and `EnemyAttackTimeline.SwingSeconds` were added for this (the timeline and state machine were not on the approved list). Clips and markers were set on the three config assets through the MCP. EditMode suite: 693/693.
+- Measured clips (24 fps): orc Assassin `atack17` 1.1 s, orc Destroyer `atack1` 2.375 s, player A 0.375 s, A_Rec 0.917 s, B 0.458 s, B_Rec 0.958 s, C 1.667 s, Dash 1.583 s. Every computed phase speed is within a few percent of what played before (dash attack 1.44).
+- Deviation from design D4: the Assassin's `Attack` state has Speed 1.3 in its controller, which the design did not account for. Segments carry a `stateSpeed` that the map divides out, and orc markers are the old times multiplied by it. If someone changes a state's Speed in a controller, `stateSpeed` must be changed too.
+- What I had to correct: my own scripted edit of two files failed on a quoting error; redone with direct edits. Nothing from the user.
+- Unsure: tasks 4.2-4.4 stay unticked until the Play-mode checks. A step with no clip segments falls back to the old fixed states. Crossfade length scales slightly with `animator.speed`. The average speed over a frame is used so a frame straddling a phase boundary still lands on the right pose. Nothing committed.
+
+## 2026-12-08: combat-timing group 5, hitstop (tasks 5.1-5.3), in progress
+- Added `HitstopClock`, `HitstopComponent` and `HitstopHit` (the testable damage-then-hitstop step), with 11 EditMode tests. `DamageInfo.HitstopFrames`; `HitScanner` starts both clocks when HP is removed; `HealthComponent.Hitstop` caches the target's clock (not on the approved list). `PlayerCombat` and `EnemyAttack` tick through the clock, and the animators are scaled by the filtered share of the frame. Added the component to both orc prefabs through the MCP. Scripts compile.
+- Not done: the component is not yet on the player in `FortArena`, and the new tests have not run, because the scene had unsaved changes that were not mine.
+- Unsure: an attack press inside the chain window during hitstop still chains at once, so the move changes while frozen (the press is not lost). Stun timers, AI and dash movement keep running during hitstop.
+- What I had to correct: two scripted edits failed on partial-line matches and were redone.
+- Follow-up, same day: after the user cleared the unsaved scene changes, added `HitstopComponent` to the Player in `FortArena` through the MCP (the scene diff is only that component). EditMode suite: 704/704, no error logs. 5.1 and 5.2 ticked; 5.3 waits for the Play-mode check.
+
+## combat-timing group 6: Invulnerability and Armor windows
+
+- Done: invulnerability is counted per source (the `IsInvulnerable` setter is the dash's source). Added `IMoveStateSource` on `PlayerCombat` and `EnemyAttack`. Armor windows block the stun on both sides. EditMode 715/715, no error logs.
+- Decided by the user: enemy swings also honour Invulnerability windows. The `move-timing` spec says any mover does; design D6 only named `PlayerCombat`.
+- Corrections from the user: none.
+- Unsure / not verified: not run in Play mode. No shipped move has either window, so the component wiring is only covered by a manual check with a temporary window. Windows are read after each tick, so a window shorter than one rendered frame can be stepped over.
+
+## combat-timing group 7: phase debug view
+
+- Done: `Debug/TogglePhaseView` (F3), `PhaseDebugColors` asset, `PhaseDebugToggle`, `MovePhaseDebugView`, `CharacterTint`; wired on both orc prefabs and the FortArena Player via MCP. EditMode 717/717.
+- Departures from design D7, approved by the user: a shared `CharacterTint` owns the property block (a block cannot remove one property, so get-modify-set could not clear the tint); only the bodies of the two debug classes are compiled out, so release builds have no missing scripts.
+- Also: `EnemyHitFeedback`'s serialized renderer list is gone; `CharacterTint` takes every renderer under the character. A dead character is never tinted, because its hitstop clock is no longer ticked.
+- Corrections from the user: none.
+- Unsure / not verified: Play-mode tinting and the non-development WebGL build (7.1 and 7.2 left unticked).
+
+## combat-timing group 8: timing rules
+
+- Done: `CombatTimingRules` class and asset (18/4), rules tests over every enemy attack and combo asset. EditMode 723/723.
+- Verified: Assassin startup temporarily 20 (Hit window moved with it) failed only the reaction rule, "requires 22"; restored, asset byte-identical.
+- Removed, approved by the user: `MigratedSwingsMatchTheDesignTable` (added in group 3, pinned exact values against design D8) and `WindUpIsAtLeastTheMinimumTelegraph` (duplicate).
+- Corrections from the user: none.
+- Note: the first run was blocked because the editor was in Play mode; it was left running until the user exited.
+
+## combat-timing group 9: integration checks
+
+- EditMode 723/723, no warning or error logs from the run.
+- Asset values checked once against the design D-table: all four player moves, both orc swings, combo globals (buffer 15, crossfades 3/6/9), full-move Cancel windows and 0 hitstop match.
+- Rounding: seconds went to the nearest frame, ties up, so no boundary moved more than 1/120 s. Attack3's Hit window ends at frame 44, one frame before its active phase does (as in the table).
+- Orc clips: Assassin `atack17` 1.1 s at state speed 1.3 (0.846 s) against a 51-frame (0.85 s) swing; Destroyer `atack1` 2.375 s against 143 frames (2.383 s).
+- `docs/design-doc.md` 4.1 matches the implementation; not changed. Dash and jump stay in seconds (design non-goal).
+- Open: the full-wave Play-mode run (9.1).
+
+## docs/architecture.md updated for combat-timing
+
+- Done, on the user's request: new section 4.11 (move timing); stale statements about seconds-based timings, `Cancel()`, the single invulnerability writer and the test count fixed.
+- Corrections from the user: none.
+- Not reviewed: other parts of the document that predate this change (for example section 8's "player death not handled" and the parked flash note).
+
+## combat-timing 9.1: playtest
+
+- The user played the build and reported everything fine, apart from one console error on start: `SerializedObject of SerializedProperty has been Disposed`, thrown from `UnityEditor.PreviewWindow.OnDisable` / `GameObjectInspector.OnDisable`.
+- Assessment: editor-only, no project code in the stack trace; likely the Preview window during the Play-mode reload. Not reproduced by the assistant.
+
+## combat-timing: specs synced and archived
+
+- Synced 12 delta specs into `openspec/specs/` (5 new capabilities, 7 updated); no existing scenario was dropped. Archived to `openspec/changes/archive/2026-12-08-combat-timing/`.
+- `openspec validate --specs` passes; `--strict` reports only "requirement text is very long" warnings, some in specs this change did not touch.
+- The archived design.md still describes D6/D7 as proposed; the approved departures are recorded in the entries above.

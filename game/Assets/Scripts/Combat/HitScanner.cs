@@ -15,6 +15,7 @@ namespace Game.Combat
         private readonly SwingHitTracker _tracker = new SwingHitTracker();
         private readonly List<HitCandidate> _candidates = new List<HitCandidate>();
         private readonly List<Health> _results = new List<Health>();
+        private readonly List<HealthComponent> _components = new List<HealthComponent>();
         private readonly Collider[] _buffer;
         private readonly string _ownerName;
         private readonly Object _logContext;
@@ -42,7 +43,9 @@ namespace Game.Combat
             int swingId,
             int damage,
             GameObject source,
-            float stunSeconds = 0f)
+            float stunSeconds = 0f,
+            int hitstopFrames = 0,
+            HitstopClock attackerHitstop = null)
         {
             _tracker.Begin(swingId);
 
@@ -61,11 +64,13 @@ namespace Game.Combat
             }
 
             _candidates.Clear();
+            _components.Clear();
             for (int i = 0; i < count; i++)
             {
                 if (HurtboxRegistry.TryGet(_buffer[i], out Hurtbox hurtbox) && hurtbox.HealthComponent != null)
                 {
                     _candidates.Add(new HitCandidate(hurtbox.HealthComponent.Health, hurtbox.Team));
+                    _components.Add(hurtbox.HealthComponent);
                 }
             }
 
@@ -74,8 +79,25 @@ namespace Game.Combat
 
             for (int i = 0; i < _results.Count; i++)
             {
-                _results[i].TakeDamage(new DamageInfo(damage, source, attacker.Team, stunSeconds));
+                HitstopHit.Apply(
+                    _results[i],
+                    new DamageInfo(damage, source, attacker.Team, stunSeconds, hitstopFrames),
+                    attackerHitstop,
+                    HitstopOf(_results[i]));
             }
+        }
+
+        private HitstopClock HitstopOf(Health target)
+        {
+            for (int i = 0; i < _components.Count; i++)
+            {
+                if (_components[i].Health == target)
+                {
+                    return _components[i].Hitstop;
+                }
+            }
+
+            return null;
         }
     }
 }

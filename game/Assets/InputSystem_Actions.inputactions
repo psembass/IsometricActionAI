@@ -1042,6 +1042,34 @@
                     "isPartOfComposite": false
                 }
             ]
+        },
+        {
+            "name": "Debug",
+            "id": "f50862bd-ac47-4574-b09f-e3a352112da4",
+            "actions": [
+                {
+                    "name": "TogglePhaseView",
+                    "type": "Button",
+                    "id": "f0cbea3b-7e97-42f2-b90f-fbf9e14fdcad",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "e6b9cf12-b364-4829-a6f9-6f08b7420760",
+                    "path": "<Keyboard>/f3",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "TogglePhaseView",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
         }
     ],
     "controlSchemes": [
