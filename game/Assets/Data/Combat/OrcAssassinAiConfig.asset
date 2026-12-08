@@ -15,7 +15,7 @@ MonoBehaviour:
   moveSpeed: 4.5
   acceleration: 40
   turnSpeedDegrees: 540
-  aggroRadius: 8
-  loseAggroRadius: 12
+  aggroRadius: 60
+  loseAggroRadius: 70
   attackRange: 1.6
   attackExitMargin: 0.3

@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 791924232c613ab4da5b4103519aa9f6, type: 3}
   m_Name: OrcDestroyerAiConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAiConfig
-  moveSpeed: 3
+  moveSpeed: 3.8
   acceleration: 25
   turnSpeedDegrees: 300
-  aggroRadius: 7
-  loseAggroRadius: 11
+  aggroRadius: 60
+  loseAggroRadius: 70
   attackRange: 2
   attackExitMargin: 0.3

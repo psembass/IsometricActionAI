@@ -144,7 +144,7 @@ If the spawner has no wave set, the wave set has no waves, or the scene has no s
 - **THEN** an error naming `North` is logged and only the first of them, in scene order, is used
 
 ### Requirement: The arena runs the example waves
-The `FortArena` scene SHALL contain a wave spawner using the example wave set and four spawn points `North`, `South`, `East` and `West`, each on the courtyard floor and at least 10 m from the player's start, so no enemy of wave 1 appears inside its aggro radius of the player.
+The `FortArena` scene SHALL contain a wave spawner using the example wave set and four spawn points `North`, `South`, `East` and `West`, each on the courtyard floor and at least 10 m from the player's start, so no enemy of wave 1 appears next to the player.
 
 #### Scenario: Full run in the arena
 - **WHEN** Play mode starts in `FortArena` and the player kills every enemy

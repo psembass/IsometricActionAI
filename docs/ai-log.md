@@ -811,3 +811,24 @@
 - Synced 12 delta specs into `openspec/specs/` (5 new capabilities, 7 updated); no existing scenario was dropped. Archived to `openspec/changes/archive/2026-12-08-combat-timing/`.
 - `openspec validate --specs` passes; `--strict` reports only "requirement text is very long" warnings, some in specs this change did not touch.
 - The archived design.md still describes D6/D7 as proposed; the approved departures are recorded in the entries above.
+
+## Balance pass: dash, Destroyer speed, arena aggro
+
+- Done, approved by the user: dash distance 4 -> 3 m; Destroyer move speed 3 -> 3.8; both orcs aggro/lose-aggro 60/70 m; reworded one rationale line in the `enemy-waves` spec. EditMode 723/723.
+- Explained why Play-mode edits to config assets have no effect (values are copied at startup). Live reload not implemented.
+- Corrections from the user: none.
+- The editor held an unsaved dash distance of 11.64 (a Play-mode experiment); it was overwritten with 3.
+- Unsure: values not playtested; the Destroyer's feet may slide at 3.8. The aggro change also applies to `SampleScene`.
+
+## North spawner puts an enemy in the air (diagnosis)
+
+- Cause: `NavMesh-Arena.asset` is stale (last committed 2026-11-30, arena colliders fixed 2026-12-02). A 2x2 m raised patch at y=1.42 sits over the North point with no collider there, and `WaveSpawner` snaps to it. Fix is a rebake; not done.
+- Corrections from the user: none.
+- Unsure: not verified until rebaked.
+
+## FortArena NavMesh rebake
+
+- Done, approved by the user: rebaked `NavMesh-Arena.asset` and saved `FortArena` (which also saved the user's unsaved scene changes). North now samples at y<=0.04.
+- Console shows a Timeline `OnOpenAsset` signature error and an MCP connection warning; neither names project code.
+- Corrections from the user: none.
+- Open: not playtested. 1 m north of West lies on `fence-wood` (y=0.69). Spawn points are 6.4-9.3 m from the player, under the spec's 10 m; the spec lists only four points.

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b724baf677177724e8771b2fcbafc8c6, type: 3}
   m_Name: PlayerMobilityConfig
   m_EditorClassIdentifier: Game.Runtime::Game.Movement.MobilityConfig
-  dashDistance: 4
+  dashDistance: 3
   dashDuration: 0.3
   dashRecovery: 0.15
   invulnerabilityStart: 0
