@@ -27,7 +27,7 @@ MonoBehaviour:
       - type: 1
         startFrame: 12
         endFrame: 54
-      hitstopFrames: 0
+      hitstopFrames: 4
       animation:
         segments:
         - clip: {fileID: -6525847965483623856, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -67,7 +67,7 @@ MonoBehaviour:
       - type: 1
         startFrame: 15
         endFrame: 60
-      hitstopFrames: 0
+      hitstopFrames: 4
       animation:
         segments:
         - clip: {fileID: -8608144336197457821, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -104,7 +104,7 @@ MonoBehaviour:
       - type: 2
         startFrame: 0
         endFrame: 100
-      hitstopFrames: 0
+      hitstopFrames: 8
       animation:
         segments:
         - clip: {fileID: 6926879671862455652, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -138,7 +138,7 @@ MonoBehaviour:
       - type: 2
         startFrame: 0
         endFrame: 66
-      hitstopFrames: 0
+      hitstopFrames: 5
       animation:
         segments:
         - clip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}

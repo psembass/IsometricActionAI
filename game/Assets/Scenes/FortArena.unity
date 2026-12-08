@@ -8337,6 +8337,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5639baeeb5f26fb4ba7605087a8452a6, type: 3}
   m_PrefabInstance: {fileID: 356997530}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &357310314
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 357310315}
+  m_Layer: 0
+  m_Name: TrailTip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &357310315
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 357310314}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.0072, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1084093483}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &357880943
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8702,6 +8733,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5639baeeb5f26fb4ba7605087a8452a6, type: 3}
   m_PrefabInstance: {fileID: 373959740}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &383224408
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 383224409}
+  m_Layer: 0
+  m_Name: TrailBase
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &383224409
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 383224408}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.0018, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1084093483}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &384616199
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8810,6 +8872,7 @@ GameObject:
   - component: {fileID: 385497719}
   - component: {fileID: 385497718}
   - component: {fileID: 385497717}
+  - component: {fileID: 385497720}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -9110,6 +9173,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.CharacterTint
   renderers: []
+--- !u!114 &385497720
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37cff553ef9ad7641bc772194d7f9798, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.HitImpactFeedback
+  health: {fileID: 0}
+  sparkPrefab: {fileID: 3270764710103277099, guid: 4c56e3cb138b5dd4e87b501143be2b60, type: 3}
+  emitCounts: 0e0000000100000001000000
+  contactHeight: 0.15
+  contactRadius: 0.35
+  shakeChannel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
+  hitTrauma: 0.55
+  killTrauma: 0.8
 --- !u!1001 &390343232
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -24240,11 +24323,20 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 1829443207535597671, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 383224409}
+    - targetCorrespondingSourceObject: {fileID: 1829443207535597671, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 357310315}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: -8317820501939873167, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1084093482}
+    - targetCorrespondingSourceObject: {fileID: -6832399127766758827, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1084093485}
   m_SourcePrefab: {fileID: 100100000, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
 --- !u!4 &1084093480 stripped
 Transform:
@@ -24278,6 +24370,36 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!4 &1084093483 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1829443207535597671, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+  m_PrefabInstance: {fileID: 1084093479}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1084093484 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6832399127766758827, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+  m_PrefabInstance: {fileID: 1084093479}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1084093485
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1084093484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1be58a6b47f70e34aada8dcb50554324, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.BladeTrail
+  combat: {fileID: 385497711}
+  bladeBase: {fileID: 383224409}
+  bladeTip: {fileID: 357310315}
+  material: {fileID: 2100000, guid: 6002a98e5f2a9204ba7679304bb81864, type: 2}
+  lifetime: 0.14
+  capacity: 24
+  subdivisions: 4
+  emitDuringRecovery: 0
 --- !u!1001 &1088706148
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -29626,6 +29748,7 @@ GameObject:
   - component: {fileID: 1288073190}
   - component: {fileID: 1288073189}
   - component: {fileID: 1288073193}
+  - component: {fileID: 1288073194}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -29767,6 +29890,22 @@ MonoBehaviour:
   player: {fileID: 385497715}
   boundsCenter: {x: 0, y: 0}
   boundsSize: {x: 14, y: 14}
+--- !u!114 &1288073194
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1288073188}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9288cd79c60591b4bb41a5f8cf0e2e76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.CameraShake
+  channel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
+  maxOffset: 0.35
+  decayPerSecond: 2.2
+  frequency: 22
 --- !u!1001 &1290957824
 PrefabInstance:
   m_ObjectHideFlags: 0

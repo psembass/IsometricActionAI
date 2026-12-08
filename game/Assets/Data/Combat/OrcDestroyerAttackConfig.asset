@@ -21,7 +21,7 @@ MonoBehaviour:
     - type: 0
       startFrame: 48
       endFrame: 59
-    hitstopFrames: 0
+    hitstopFrames: 8
     animation:
       segments:
       - clip: {fileID: 7400000, guid: abd937aa8ef3ee04dada1c73833a7855, type: 3}

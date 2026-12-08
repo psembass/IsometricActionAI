@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 2851972936843514391}
   - component: {fileID: 6497880756475757024}
   - component: {fileID: 7851450883522922009}
+  - component: {fileID: 176758350914468640}
   m_Layer: 0
   m_Name: TrainingDummy
   m_TagString: Untagged
@@ -163,3 +164,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85ae89c83ad9b194cbbb5cf6f42cbc19, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.TrainingDummy
+--- !u!114 &176758350914468640
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1765059497435788751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37cff553ef9ad7641bc772194d7f9798, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.HitImpactFeedback
+  health: {fileID: 0}
+  sparkPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
+  emitCounts: 0e0000000100000001000000
+  contactHeight: 0.6
+  contactRadius: 0.4
+  shakeChannel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
+  hitTrauma: 0.22
+  killTrauma: 0.45

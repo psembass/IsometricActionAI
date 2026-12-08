@@ -21,6 +21,7 @@ GameObject:
   - component: {fileID: 5210382688134532640}
   - component: {fileID: 5560247856548000445}
   - component: {fileID: 2525705218271974962}
+  - component: {fileID: 462236911911134000}
   m_Layer: 0
   m_Name: OrcDestroyer
   m_TagString: Untagged
@@ -258,6 +259,26 @@ MonoBehaviour:
   colors: {fileID: 11400000, guid: 8a8304b820f923b4d89768836672c43b, type: 2}
   tint: {fileID: 5560247856548000445}
   health: {fileID: 8775092090649842065}
+--- !u!114 &462236911911134000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 439882075706943919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37cff553ef9ad7641bc772194d7f9798, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.HitImpactFeedback
+  health: {fileID: 0}
+  sparkPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
+  emitCounts: 0e0000000100000001000000
+  contactHeight: 1.47
+  contactRadius: 0.6
+  shakeChannel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
+  hitTrauma: 0.22
+  killTrauma: 0.45
 --- !u!1001 &8758096203042783328
 PrefabInstance:
   m_ObjectHideFlags: 0

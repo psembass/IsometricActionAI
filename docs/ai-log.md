@@ -847,3 +847,13 @@
 - Not verified: WebGL build (the Mobile renderer path and depth-normals prepass cost on WebGL); a real fight with frames running (the editor was unfocused, so Play advanced only 2 frames). The NullReferenceExceptions in `PlayerMovement`, `CameraFollow`, `WaveSpawner` etc. appear when Play mode is exited across a script reload; they predate this change.
 - Unsure: ortho size 5.5 may show enemies too late at the arena edges; enemy telegraph readability with the darker palette needs a playtest.
 - Corrections from the user: none yet.
+
+## ai-lead 2: combat effects pass
+
+- The user approved the pass and said to continue without waiting for answers.
+- Done: `HitImpactFeedback` (pooled hit sparks + shake request) on both orc prefabs, the training dummy and the player; trauma camera shake (`TraumaShake` plain C#, `CameraShake` adapter, `CameraShakeChannel` asset so prefab enemies need no scene reference); `BladeTrail` slash ribbon on the sword (`BladeTrailBuffer` plain C#, Catmull-Rom smoothing, drawn with `Graphics.RenderMesh`, no extra GameObject); shaders `Game/SoftAdditive` and `Game/SlashTrail`; two spark prefabs. Hitstop was 0 on every move: now 4/4/8/5 frames for the player's moves, 6 (Assassin) and 8 (Destroyer).
+- Tests: 12 new EditMode tests for `TraumaShake` and `BladeTrailBuffer`. EditMode 735/735.
+- Design choice: the shake offsets the camera between URP's begin/end camera rendering callbacks, so `CameraFollow` and camera-relative movement never see it and the offset cannot accumulate.
+- Verified: edit-mode render of a simulated spark and a sample slash arc from the game camera (first version of the trail was a soft fan; reworked into a crescent with a hard white edge).
+- Not verified: anything with frames running. The editor was unfocused, so Play mode does not advance; the trail gating on the Active phase, the shake and the hitstop values are untested in play. Hitstop is now non-zero for the first time, so the `combat-timing` hitstop path runs in a real fight for the first time too.
+- Unsure: whether 8 hitstop frames on the Destroyer's hit on the player feels heavy or sluggish; player spark contact height (0.15 above the capsule centre) was set by eye.
