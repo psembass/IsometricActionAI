@@ -832,3 +832,18 @@
 - Console shows a Timeline `OnOpenAsset` signature error and an MCP connection warning; neither names project code.
 - Corrections from the user: none.
 - Open: not playtested. 1 m north of West lies on `fence-wood` (y=0.69). Spawn points are 6.4-9.3 m from the player, under the spec's 10 m; the spec lists only four points.
+
+## ai-lead branch: autonomous mode starts
+
+- The user opened branch `ai-lead` and handed over decisions: keep the direction (D&D-themed isometric action, cel-shaded like Ravenswatch, DMC-style combat) and otherwise improve the project as the assistant sees fit, without OpenSpec proposals or approval waits.
+- Assessment at the start: combat logic is deep and well tested (723 EditMode tests); the visuals were the furthest from the target (photographic URP Lit, flat noon light, small hero, busy textures). So the first change is the look.
+
+## ai-lead 1: cel-shaded art direction pass
+
+- Done: `Game/ToonLit` shader (hard light split, tinted shadows, banded extra lights, rim, saturation, texture detail contrast; ShadowCaster, DepthOnly, DepthNormals passes) and `Game/InkOutline` full-screen pass on both URP renderers. All 25 project materials switched to the toon shader in place; 9 toon materials for the Kenney kit, remapped on all 105 kit models through `KenneyToonRemap` (editor postprocessor, new `Game.Editor` assembly). Night lighting: angled cool moonlight, trilight ambient, 8 flickering torches (`Game.Visuals.LightFlicker`), a `HeroLight` on the player, global post volume. Camera ortho size 6.95 -> 5.5, solid dark background. Rules written down in `docs/art-direction.md`.
+- Bug found in my own first version: torch lights showed nothing because distance falloff was inside the hard step (cut off after ~1.4 m). Falloff now multiplies after the step.
+- Found: `Assets/Art/Thirdparty/` is gitignored, so material remaps in the kit's .meta files would not survive a fresh download; hence the postprocessor. Checked by clearing a model's remaps and re-importing: they come back.
+- Verified: shaders compile with no messages; game-camera renders before/after; EditMode 723/723; entered Play mode with no new errors from the change.
+- Not verified: WebGL build (the Mobile renderer path and depth-normals prepass cost on WebGL); a real fight with frames running (the editor was unfocused, so Play advanced only 2 frames). The NullReferenceExceptions in `PlayerMovement`, `CameraFollow`, `WaveSpawner` etc. appear when Play mode is exited across a script reload; they predate this change.
+- Unsure: ortho size 5.5 may show enemies too late at the arena edges; enemy telegraph readability with the darker palette needs a playtest.
+- Corrections from the user: none yet.

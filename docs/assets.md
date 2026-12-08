@@ -29,3 +29,10 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 | Asset | Path | Source | License | Tool |
 |---|---|---|---|---|
 | Kenney Retro Fantasy Kit 2.0 (walls, towers, floors, roofs, stairs, structures, props, trees) | `Assets/Art/Thirdparty/kenney-retro-fantasy-kit/` | Kenney, www.kenney.nl (kit's `License.txt`) | CC0 1.0 (public domain, no attribution required) | Downloaded from Kenney.nl, used unmodified |
+
+## Cel-shaded look (ai-lead branch, art direction pass 1)
+| Asset | Path | Source | License | Tool |
+|---|---|---|---|---|
+| `Game/ToonLit` surface shader (+ `ToonInput`, `ToonForwardPass`, `ToonDepthPasses` HLSL) and `Game/InkOutline` full-screen outline shader | `Assets/Art/Shaders/` | Original, written for this project by the AI assistant | Project code | Claude Code (Opus) |
+| Toon materials for the Kenney kit (`Kenney_*.mat`), `TorchFlame.mat`, `InkOutline.mat` | `Assets/Art/Materials/Toon/` | Original; the `Kenney_*` materials reuse the kit's CC0 textures | Project assets (textures CC0, see Fort arena) | Created through Unity MCP |
+| Post-processing profile | `Assets/Settings/FortArenaVolumeProfile.asset` | Original | Project asset | Created through Unity MCP |
