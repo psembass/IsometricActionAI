@@ -1027,3 +1027,15 @@
 - Tunables: `PlayerMobilityConfig` (new "Dash magnet" and "Dash attack magnet" sections), `PlayerComboConfig`, `Orc*StunConfig`. `PlayerMobility` has a magnet layer mask and buffer size. No scene change was needed (the new fields use their defaults).
 - Tests: 56 new (`KnockbackRulesTests`, `DashMagnetTests`, `MobilityMagnetDashTests`, `AttackKnockbackConfigTests`). EditMode 903/903. Console clean apart from the earlier unrelated messages.
 - Not verified in Play mode: how the push distances feel in a wave, whether the 1.4 m stop puts the first swing on the enemy every time, how the magnet feels against moving enemies (the target is picked when the dash starts, not tracked), and whether props without navmesh carving block the slide. Unsure: whether a magnet dash should turn the player (it changes a side dash into a forward one when the cone catches an enemy).
+
+## ai-lead 19: torch lighting followed the player
+
+- User report: after moving the torch lights onto the walls, shadows and torch light seemed to depend on the player's position and react to it.
+- Cause: the orthographic `Main Camera` sat only about 4.5 m from the ground (at (0.46, 3.19, -0.11), about 3 m above the player) with a near clip of -100. `CameraFollow` keeps that starting distance, so the camera plane moved with the player. Torches at 2-4 m height then ended up near or behind the camera plane. URP Forward+ bins lights by depth from the camera, and main-light shadow cascades are fitted to the camera too, so both changed as the player moved.
+- Fix, through MCP:
+  - Moved the camera 25 m back along its view direction, to (-12.04, 20.87, -12.61). An orthographic view does not change with distance.
+  - Set the near and far clip planes to 0.3 and 100.
+  - The ink outline converts depth to metres, so it is not affected by the new clip range.
+- Checked: no console errors. Rendered the game camera at three positions across the arena; the torch pools and shadows render normally.
+- Not verified in Play mode: whether the flicker is gone while moving the player.
+- Not committed: `FortArena.unity` also holds the user's own torch moves, so the scene was left for the user to commit.
