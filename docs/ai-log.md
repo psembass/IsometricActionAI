@@ -900,3 +900,11 @@
 - Done: `InkOutline.shader` uses soft thresholds (depth: smoothstep 0.5×–1× threshold; normals 0.7×–1×) instead of a hard `step`, so pixels the edge only grazes get partial ink. First try (fade centred on the threshold) made some wall lines faint; now every old line keeps full ink and only gains a soft fringe. FXAA on Main Camera.
 - Verified: zoomed before/after crops of the wall edge and characters from the game camera.
 - FXAA was first set during the user's Play session (lost on exit); re-applied in edit mode after the user confirmed. Scene diff is the one `m_Antialiasing` line.
+
+## ai-lead 8: wind-up glow (release-build attack tell)
+
+- Why: with the ground marker moved behind F3, players had no attack tell in a release build; DMC/Ravenswatch-style combat needs a readable "dodge now".
+- Done: `WindUpGlowCurve` (plain C#, ease-in build-up then full flash from 80% of the wind-up; 9 tests); `CharacterTint.SetRim` (third independent override: rim colour + threshold; 2 tests); `WindUpGlow` component on both orc prefabs; the tints' renderer lists are now filled explicitly with the orcs' skinned meshes, so the lazy child search can no longer pick up the debug marker quad. EditMode 750/750.
+- Verified: renders of the Destroyer at 0 / 50 / 79 / 90% wind-up and the Assassin at full flash from the game camera. First flash band (threshold 0.06) covered too much of the body and looked blotchy; 0.12 keeps it on the silhouette.
+- Correction to my own process: I changed `glowThreshold` in the two prefab files with sed instead of through Unity; then confirmed through Unity that both prefabs load 0.12. Next time, edit serialized values through MCP.
+- Not verified: Play mode timing against real swings, cancels and deaths (`OnDisable` and phase checks clear the glow).

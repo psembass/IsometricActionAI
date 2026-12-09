@@ -27,6 +27,7 @@ Target: Ravenswatch-like dark-fantasy cel shading, seen from the isometric camer
 - `Game/ToonLit` widens the light/shadow step and the rim edge to at least about a pixel (`fwidth`), so small forms far from the camera don't break into single-pixel specks.
 
 ## Enemy telegraphs
+- Release-build tell: `WindUpGlow` turns each orc's rim light hot orange-red through the wind-up. It builds quietly with an ease-in (`WindUpGlowCurve`, up to 55%), then flashes at full strength with a wider band over the last 20% of the wind-up: "dodge now". It writes only the rim override of `CharacterTint`, so the hit flash and the F3 debug tint still stack with it.
 - Debug view only: shown while F3 (phase debug view) is on, so never in release builds. `AttackTelegraph` on each orc draws its real hitbox footprint on the ground (`Game/TelegraphDecal`) while it swings: a faint red area with a hard border shows the reach at once, a fill grows from the enemy to the far edge over the wind-up (`EnemyAttackTimeline.WindUpProgress`), and the whole area flashes hot during the hit frames, then fades in recovery.
 - Built from the attack config's own hitbox, so the marker can never disagree with the damage.
 
