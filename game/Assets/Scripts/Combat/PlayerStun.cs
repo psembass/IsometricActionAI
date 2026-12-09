@@ -10,7 +10,9 @@ namespace Game.Combat
     /// except death. When a stun starts it
     /// ends the combo, cuts a dash recovery or a landing and plays the Hit animation. The stun is read by
     /// <see cref="PlayerMobility"/>, <see cref="PlayerMovement"/> and <see cref="PlayerAnimation"/>, which block
-    /// input and ignore their own crossfades while it lasts; this component never grants invulnerability.
+    /// input and ignore their own crossfades while it lasts. Any hit that leaves the player alive also makes the
+    /// player invulnerable for a short while (<see cref="PostHitInvulnerability"/>), so two enemies cannot land
+    /// hits in the same moment.
     /// <para>
     /// Execution order -70 ticks the stun before <see cref="PlayerMobility"/> (-60) reads this frame's
     /// presses, so a press on the frame a stun ends already counts.
@@ -37,6 +39,7 @@ namespace Game.Combat
 
         private PlayerStunState _state;
         private PlayerStunSettings _settings;
+        private readonly PostHitInvulnerability _invulnerability = new PostHitInvulnerability();
 
         /// <summary>True while the player is stunned.</summary>
         public bool IsStunned => _state != null && _state.IsStunned;
@@ -87,18 +90,42 @@ namespace Game.Combat
         private void Update()
         {
             _state?.Tick(Time.deltaTime);
+            if (_invulnerability.IsActive)
+            {
+                _invulnerability.Tick(Time.deltaTime);
+                if (!_invulnerability.IsActive)
+                {
+                    health.SetInvulnerability(this, false);
+                }
+            }
         }
 
         /// <summary>Ends the stun for good (death), with no immunity and no animation change.</summary>
         public void Stop()
         {
             _state?.Stop();
+            _invulnerability.Stop();
+            if (health != null)
+            {
+                health.SetInvulnerability(this, false);
+            }
         }
 
         private void OnDamaged(DamageResult result)
         {
             // A lethal hit goes to death; a hit during a dash's movement (after its invulnerability window) deals damage only.
-            if (result.CurrentHp <= 0 || (mobility != null && mobility.Phase == MobilityPhase.Dash))
+            if (result.CurrentHp <= 0)
+            {
+                return;
+            }
+
+            if (_settings.PostHitInvulnerabilitySeconds > 0f)
+            {
+                _invulnerability.Trigger(_settings.PostHitInvulnerabilitySeconds);
+                health.SetInvulnerability(this, true);
+            }
+
+            if (mobility != null && mobility.Phase == MobilityPhase.Dash)
             {
                 return;
             }

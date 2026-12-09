@@ -19,6 +19,13 @@ namespace Game.Enemies
     /// from the ring, breaks off and attacks as before. A stun (hit, knockback, parry) stops the circling; the enemy
     /// picks it up again when the stun ends. The local velocity goes to the animator's locomotion floats.
     /// </para>
+    /// <para>
+    /// Pressure stays fair (rules in <see cref="AttackTokenPool"/> and <see cref="CrowdEngageRules"/>): a slot
+    /// holder books its hit moment before it swings and waits while that would land too close to another hit;
+    /// an enemy behind the player waits longer before it takes a slot and strafes toward the player's front;
+    /// and when the player is hit, the pool breathes (no new slots or swings) and a swing still winding up is
+    /// dropped.
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NavMeshAgent))]
@@ -86,6 +93,8 @@ namespace Game.Enemies
         private int _moveZHash;
         private readonly List<int> _tauntHashes = new List<int>();
         private bool _tauntsResolved;
+        private float _readyWait;
+        private HealthComponent _watchedPlayer;
 
         private void Awake()
         {
@@ -166,7 +175,45 @@ namespace Game.Enemies
         private void OnDisable()
         {
             EnemyCrowdRegistry.Unregister(transform);
+            WatchPlayer(null);
             ReleaseToken();
+        }
+
+        // Follows the registry's player health with a reference check, so a respawned player is picked up.
+        private void WatchPlayer(HealthComponent playerHealth)
+        {
+            if (playerHealth == _watchedPlayer)
+            {
+                return;
+            }
+
+            if (_watchedPlayer != null)
+            {
+                _watchedPlayer.Damaged -= OnPlayerDamaged;
+            }
+
+            _watchedPlayer = playerHealth;
+            if (_watchedPlayer != null)
+            {
+                _watchedPlayer.Damaged += OnPlayerDamaged;
+            }
+        }
+
+        // The player was hit (by any enemy): the crowd breathes, and this enemy's swing still winding up is dropped
+        // and held back for the breather, so the player is not hit twice in a row.
+        private void OnPlayerDamaged(DamageResult result)
+        {
+            if (attackTokens == null || attack == null)
+            {
+                return;
+            }
+
+            float breath = attackTokens.BreathSeconds;
+            attackTokens.Pool.Breathe(Time.time, breath);
+            if (attack.CurrentPhase == MovePhase.Startup)
+            {
+                attack.HoldOff(breath);
+            }
         }
 
         private void SetUpCrowd()
@@ -232,6 +279,8 @@ namespace Game.Enemies
             {
                 health.Died -= OnDied;
             }
+
+            WatchPlayer(null);
         }
 
         /// <summary>True while the enemy is in the Stunned state.</summary>
@@ -282,19 +331,21 @@ namespace Game.Enemies
             }
 
             Vector3 position = transform.position;
+            WatchPlayer(hasTarget ? AiTargetRegistry.CurrentHealth : null);
+            Vector3 playerForward = hasTarget ? target.forward : Vector3.zero;
 
             bool swinging = attack != null && attack.IsSwinging;
             float distance = toTarget.magnitude;
             EnemyAiState state = _machine.Evaluate(hasTarget, distance, swinging);
 
-            SetCircling(ShouldCircle(state, distance, swinging), state);
+            SetCircling(ShouldCircle(state, distance, swinging, toTarget, playerForward), state);
 
             Vector3 facing = Vector3.zero;
             Vector3 velocity = agent.velocity;
             if (_circling)
             {
                 // A circling enemy always faces the player, whichever way it moves.
-                velocity = Circle(toTarget, distance);
+                velocity = Circle(toTarget, distance, playerForward);
                 facing = toTarget;
             }
             else if (state == EnemyAiState.Chase)
@@ -325,9 +376,9 @@ namespace Game.Enemies
             // Ask for a swing after turning, so the angle is the one the swing will start with. The attack
             // ignores the request while cooling down or outside its start-facing tolerance.
             UpdateToken(state);
-            if (state == EnemyAiState.Attack && !_circling && !swinging && attack != null && toTarget != Vector3.zero && MayStartSwing())
+            if (state == EnemyAiState.Attack && !_circling && !swinging && attack != null && toTarget != Vector3.zero)
             {
-                attack.TryStartSwing(Vector3.SignedAngle(transform.forward, toTarget, Vector3.up));
+                TryBeginSwing(toTarget);
             }
 
             bool active = state != EnemyAiState.Dead && state != EnemyAiState.Stunned;
@@ -338,7 +389,7 @@ namespace Game.Enemies
 
         // An enemy near the player without a slot circles. A ready one first tries to take a free slot: then it
         // breaks from the ring and attacks through the normal Chase / Attack rules.
-        private bool ShouldCircle(EnemyAiState state, float distance, bool swinging)
+        private bool ShouldCircle(EnemyAiState state, float distance, bool swinging, Vector3 toTarget, Vector3 playerForward)
         {
             if (_crowd == null || swinging || _hasToken)
             {
@@ -356,11 +407,21 @@ namespace Game.Enemies
                 return false;
             }
 
-            if (attack.IsReady && attackTokens.Pool.TryAcquire(this, Time.time))
+            if (!attack.IsReady)
+            {
+                return true;
+            }
+
+            // Behind the player an enemy waits longer before it commits, so hits from behind stay rare.
+            _readyWait += Time.deltaTime;
+            bool inFront = CrowdEngageRules.InFrontArc(playerForward, -toTarget, attackTokens.FrontArcDegrees);
+            if (CrowdEngageRules.MayEngage(inFront, _readyWait, attackTokens.BehindEngageDelay)
+                && attackTokens.Pool.TryAcquire(this, Time.time))
             {
                 _hasToken = true;
                 _tokenUsed = false;
                 _tokenSince = Time.time;
+                _readyWait = 0f;
                 return false;
             }
 
@@ -376,6 +437,7 @@ namespace Game.Enemies
 
             _circling = circling;
             _tracker.Reset();
+            _readyWait = 0f;
             if (circling)
             {
                 // The agent no longer follows a path: the circling moves it with Move, which keeps it on the navmesh.
@@ -392,12 +454,16 @@ namespace Game.Enemies
             agent.isStopped = state != EnemyAiState.Chase;
         }
 
-        private Vector3 Circle(Vector3 toTarget, float distance)
+        private Vector3 Circle(Vector3 toTarget, float distance, Vector3 playerForward)
         {
             float dt = Time.deltaTime;
             Vector3 self = transform.position;
             Vector3 fromPlayer = -toTarget;
             float ring = CrowdSteering.RingRadius(_settings.AttackRange, _crowd);
+
+            // Outside the player's front arc the enemy works its way round into view.
+            bool inFront = CrowdEngageRules.InFrontArc(playerForward, fromPlayer, attackTokens.FrontArcDegrees);
+            _circler.PreferredSign = inFront ? 0 : CrowdEngageRules.TowardFrontSign(fromPlayer, playerForward);
 
             EnemyCrowdRegistry.CollectOthers(transform, _neighbours);
             bool blocked = CrowdSteering.IsBlockedAhead(self, fromPlayer, _circler.StrafeSign, _neighbours, _crowd);
@@ -520,6 +586,49 @@ namespace Game.Enemies
             }
         }
 
+        // With slots, a holder books its hit moment first and waits (keeping its slot) while it would land too
+        // close to another hit or during a breather.
+        private void TryBeginSwing(Vector3 toTarget)
+        {
+            float angle = Vector3.SignedAngle(transform.forward, toTarget, Vector3.up);
+            if (attackTokens == null)
+            {
+                attack.TryStartSwing(angle);
+                return;
+            }
+
+            if (!MayStartSwing())
+            {
+                return;
+            }
+
+            AttackTokenPool pool = attackTokens.Pool;
+            if (!pool.IsHolding(this))
+            {
+                // The slot expired in the pool; take part again from scratch.
+                _hasToken = false;
+                _tokenUsed = false;
+                return;
+            }
+
+            if (!attack.IsReady)
+            {
+                return;
+            }
+
+            float now = Time.time;
+            if (!pool.TryScheduleHit(this, now, attack.WindUpSeconds))
+            {
+                _tokenSince = now;
+                return;
+            }
+
+            if (!attack.TryStartSwing(angle))
+            {
+                pool.Unschedule(this);
+            }
+        }
+
         private bool MayStartSwing()
         {
             if (attackTokens == null)
@@ -547,7 +656,7 @@ namespace Game.Enemies
         {
             if (_hasToken && attackTokens != null)
             {
-                attackTokens.Pool.Release(this);
+                attackTokens.Pool.Release(this, Time.time);
             }
 
             _hasToken = false;

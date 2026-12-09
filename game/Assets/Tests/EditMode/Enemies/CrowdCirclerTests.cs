@@ -210,5 +210,50 @@ namespace Game.Tests.EditMode.Enemies
 
             Assert.AreEqual(CrowdMode.FeintIn, c.Mode);
         }
+    
+
+        [Test]
+        public void APreferredDirectionTurnsAStrafeGoingTheOtherWay()
+        {
+            EnemyCrowdSettings s = CrowdTestSupport.Settings("{\"strafeSecondsMin\":0.8,\"strafeSecondsMax\":5}");
+            var rolls = new ScriptedRolls();
+            CrowdCircler c = Make(s, rolls, legRoll: 1f);
+            Assert.AreEqual(1, c.StrafeSign);
+
+            c.PreferredSign = -1;
+            c.Tick(0.1f, Ring, Ring, false);
+            Assert.AreEqual(-1, c.StrafeSign);
+        }
+
+        [Test]
+        public void ABlockedStrafeStillReversesAgainstThePreferredDirection()
+        {
+            EnemyCrowdSettings s = CrowdTestSupport.Settings("{\"strafeSecondsMin\":0.8,\"strafeSecondsMax\":5}");
+            var rolls = new ScriptedRolls();
+            CrowdCircler c = Make(s, rolls, legRoll: 1f);
+            c.PreferredSign = 1;
+
+            c.Tick(0.1f, Ring, Ring, true);
+
+            Assert.AreEqual(-1, c.StrafeSign, "a neighbour in the way wins over the preference");
+        }
+
+        [Test]
+        public void NewLegsTakeThePreferredDirectionWithoutAFlipRoll()
+        {
+            EnemyCrowdSettings s = CrowdTestSupport.Settings(
+                "{\"strafeSecondsMin\":1,\"strafeSecondsMax\":1,\"feintChance\":0,\"tauntChance\":0,\"tauntCooldown\":0,\"pauseChance\":0,\"flipChance\":1}");
+            var rolls = new ScriptedRolls();
+            CrowdCircler c = Make(s, rolls, signRoll: 0.1f);
+            Assert.AreEqual(-1, c.StrafeSign);
+            c.PreferredSign = -1;
+
+            // feint, taunt, pause, then the length: no flip roll.
+            rolls.Push(0.9f, 0.9f, 0.9f, 0f);
+            c.Tick(1.1f, Ring, Ring, false);
+
+            Assert.AreEqual(-1, c.StrafeSign);
+            Assert.AreEqual(0, rolls.Left, "exactly four rolls were used");
+        }
     }
 }

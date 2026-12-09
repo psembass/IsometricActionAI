@@ -64,6 +64,9 @@ namespace Game.Enemies
         /// <summary>Wind-up progress of the running swing, 0..1 (see <see cref="EnemyAttackTimeline.WindUpProgress"/>).</summary>
         public float WindUpProgress => _timeline?.WindUpProgress ?? 0f;
 
+        /// <summary>Seconds from the start of a swing to its hit window, or 0 without valid settings.</summary>
+        public float WindUpSeconds => _settings?.WindUp ?? 0f;
+
         /// <summary>Hitbox centre in local space, or zero without valid settings.</summary>
         public Vector3 HitboxCenter => _settings?.HitboxCenter ?? Vector3.zero;
 

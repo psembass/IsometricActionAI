@@ -16,3 +16,7 @@ MonoBehaviour:
   minStartSpacing: 0.45
   maxHoldSeconds: 3.5
   unusedSlotSeconds: 0.6
+  minHitGap: 0.7
+  breathSeconds: 0.9
+  frontArcDegrees: 150
+  behindEngageDelay: 3

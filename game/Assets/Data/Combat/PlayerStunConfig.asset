@@ -15,3 +15,4 @@ MonoBehaviour:
   maxStunSeconds: 0.6
   immunitySeconds: 1
   hitCrossfadeSeconds: 0.05
+  postHitInvulnerabilitySeconds: 0.5

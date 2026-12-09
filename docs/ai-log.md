@@ -1080,3 +1080,43 @@
   - What the Assassin's idle2 and idle3 look like as taunts (chosen by name; it has no rage clip). The Assassin taunt animation was not seen in the sampled window.
   - The closest two enemies came was 0.87 m. That was usually an engaged or attacking enemy passing one on the ring, so `spacingStrength` may need raising.
 - Unsure: during the check, `Application.runInBackground` was switched on so the unfocused editor kept ticking. In the editor that writes `PlayerSettings.runInBackground`, so it was set back to false; `ProjectSettings.asset` shows no change for it.
+
+## ai-lead 21: fairer crowd pressure, one hit at a time
+
+- User report after ai-lead 20: circling looked better, but the game became much harder. Enemies hit from several sides at once, you cannot block them all, and a second enemy can hit at the same moment as the first.
+- Request (via the lead session): DMC-style pacing. The player normally faces one committed attacker, and the pressure comes from the crowd's presence and its feints.
+- Changes (rules in plain C#, tunables in `EnemyAttackTokens` and `PlayerStunConfig`):
+  - Hit spacing (`AttackTokenPool`): two slots stay, but before a holder swings it books the moment its hit window will open (`TryScheduleHit`, using `EnemyAttack.WindUpSeconds`).
+    - Two booked or recent hit moments must be at least `minHitGap` (0.7 s) apart. Otherwise the holder waits, keeping its slot, before it starts its wind-up.
+    - A swing cancelled in its wind-up gives its moment back (`Release(owner, now)`).
+    - A booking that the swing could not use (facing) is dropped (`Unschedule`).
+  - Breather after a hit: every enemy listens to the player's `Damaged`.
+    - The pool breathes for `breathSeconds` (0.9 s), with no new slots and no new bookings.
+    - A swing still in its wind-up is dropped through `HoldOff`, so it waits out the breather.
+  - Brief invulnerability: `PlayerStun` granted none before. Any non-lethal hit now makes the player invulnerable for `postHitInvulnerabilitySeconds` (0.5 s), using the plain C# `PostHitInvulnerability` countdown.
+  - Behind the player (`CrowdEngageRules`): outside the player's front arc (`frontArcDegrees` 150, the guard's block arc) a ready enemy needs `behindEngageDelay` (3 s) of waiting on the ring before it may take a slot. Meanwhile its strafe prefers the direction round toward the player's front (`CrowdCircler.PreferredSign`). A neighbour in the way still reverses it.
+  - `EnemyAttackTokens` rebuilds its pool in each Play session. Domain reload is off, so the old pool, with the last session's times, could otherwise block a new session.
+- Tests: 23 new (`AttackPressureTests`, `CrowdEngageRulesTests`, `PostHitInvulnerabilityTests`, 3 circler tests, 1 stun settings test). EditMode 960/960. Console clean.
+- Play-mode check in FortArena, through MCP: 6 orcs (the wave plus 2 Destroyers and 1 Assassin spawned at runtime), 60 s per run. The player stood still without blocking and was healed below 40 HP. The baseline is the same session with the new rules switched off in memory (no gap, no breather, no behind delay, no post-hit invulnerability), restored afterwards.
+
+  | | new rules | baseline |
+  |---|---|---|
+  | hit windows opened | 42 | 84 |
+  | overlapping hit windows | 0 | 1 (0.18 s) |
+  | hit-window starts < 0.5 s apart | 0 | 9 |
+  | hits landed per minute | 42 | 83 |
+  | landed hits < 1 s apart | 0 | 78 |
+  | shortest gap between hits | 1.39 s | 0.00 s |
+  | hits from behind (outside 150 degrees) | 5 of 42 | 31 of 83 |
+
+  - Afterwards: circling still showed every mode (strafe, pause, feint, step back, taunt).
+  - A parried enemy circled again 1.4 s after its stagger, and 6 of 6 enemies circled right after a hold-off.
+- If it is now too easy:
+  - Lower `minHitGap` (0.7) or `breathSeconds` (0.9) in `EnemyAttackTokens`.
+  - Lower `behindEngageDelay` (3) for more hits from behind.
+  - Lower `postHitInvulnerabilitySeconds` (0.5) in `PlayerStunConfig`.
+- If it is still too hard, raise those values or set `maxAttackers` to 1.
+- Not verified: how it feels with the player moving, blocking and parrying (the check used a standing player and only counted numbers). The baseline is in-memory, so it is not the exact ai-lead 20 build: the ai-lead 20 pool also had no breather and no invulnerability, which the baseline reproduces, but player hits on the enemies did not happen in either run.
+- Unsure:
+  - Waiting holders stand in attack range facing the player before their wind-up starts. They do not play a separate tell while waiting.
+  - The post-hit invulnerability also covers hits during a dash's movement and blocked chip damage, if chip damage raises `Damaged`.

@@ -47,5 +47,15 @@ namespace Game.Tests.EditMode.Combat
             StringAssert.Contains("Hit crossfade", error);
             Assert.AreEqual(0f, result.HitCrossfadeSeconds);
         }
+
+        [TestCase(-1f)]
+        [TestCase(float.NaN)]
+        public void BadPostHitInvulnerabilityIsNamedAndUsedAsZero(float value)
+        {
+            PlayerStunSettings result = new PlayerStunSettings(0.6f, 1f, 0.05f, value).Sanitize(out string error);
+
+            StringAssert.Contains("Post-hit invulnerability", error);
+            Assert.AreEqual(0f, result.PostHitInvulnerabilitySeconds);
+        }
     }
 }

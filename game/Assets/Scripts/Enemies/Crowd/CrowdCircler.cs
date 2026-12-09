@@ -11,7 +11,7 @@ namespace Game.Enemies
     /// Random rolls come from the given source (0..1, a roll succeeds when below its chance) in a fixed order, so
     /// tests can script them. <see cref="Reset"/> rolls the strafe direction, then the first leg's length. When a
     /// leg ends the next one rolls: feint, taunt (only after its cooldown), pause (then its length), otherwise a
-    /// strafe: flip, then its length. A step-back check rolls once per cooldown while the player is too close.
+    /// strafe: flip (skipped when a <see cref="PreferredSign"/> is set), then its length. A step-back check rolls once per cooldown while the player is too close.
     /// </para>
     /// </summary>
     public sealed class CrowdCircler
@@ -34,6 +34,13 @@ namespace Game.Enemies
 
         /// <summary>+1 clockwise seen from above, -1 counter-clockwise.</summary>
         public int StrafeSign { get; private set; }
+
+        /// <summary>
+        /// Strafe direction to prefer (+1 or -1), or 0 for none. Set by the caller, e.g. toward the player's
+        /// front for an enemy behind the player: new strafe legs take it instead of rolling a flip, and a strafe
+        /// going the other way turns (no more often than a blocked strafe). A blocked strafe still reverses.
+        /// </summary>
+        public int PreferredSign { get; set; }
 
         /// <summary>True only after the <see cref="Tick"/> in which a taunt started.</summary>
         public bool TauntStarted { get; private set; }
@@ -85,6 +92,11 @@ namespace Game.Enemies
                 StrafeSign = -StrafeSign;
                 _flipCooldown = _s.StrafeSecondsMin;
             }
+            else if (Mode == CrowdMode.Strafe && !blockedAhead && PreferredSign != 0 && StrafeSign != PreferredSign && _flipCooldown <= 0f)
+            {
+                StrafeSign = PreferredSign;
+                _flipCooldown = _s.StrafeSecondsMin;
+            }
 
             if (_modeLeft > 0f)
             {
@@ -122,7 +134,11 @@ namespace Game.Enemies
                 return;
             }
 
-            if (Roll() < _s.FlipChance)
+            if (PreferredSign != 0)
+            {
+                StrafeSign = PreferredSign;
+            }
+            else if (Roll() < _s.FlipChance)
             {
                 StrafeSign = -StrafeSign;
             }
