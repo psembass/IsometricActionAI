@@ -893,3 +893,10 @@
 - Verified: renders at game zoom and close-up, console clean, EditMode tests. In Play mode I saw the hero "exploded": that was stale GPU skinning because I rebuilt the mesh while Play was running (a CPU bake of the same pose was correct). Lesson: do not rebuild skinned meshes during Play mode.
 - I exited the user's running Play mode to make the scene change persist.
 - Not verified: motion at real resolution.
+
+## ai-lead 7: smoother outlines
+
+- User feedback: outlines look pixelated.
+- Done: `InkOutline.shader` uses soft thresholds (depth: smoothstep 0.5×–1× threshold; normals 0.7×–1×) instead of a hard `step`, so pixels the edge only grazes get partial ink. First try (fade centred on the threshold) made some wall lines faint; now every old line keeps full ink and only gains a soft fringe. FXAA on Main Camera.
+- Verified: zoomed before/after crops of the wall edge and characters from the game camera.
+- Open: the FXAA camera setting was set while the user was in Play mode, so it is lost on exit; it must be re-applied in edit mode (I did not stop their Play session this time).

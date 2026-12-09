@@ -74,14 +74,17 @@ Shader "Game/InkOutline"
                 // Roberts-cross style: compare opposite neighbours, take the larger jump.
                 float depthDelta = max(abs(d0 - d1), abs(d2 - d3));
                 // Allow more slack far away and on surfaces seen at a grazing angle.
-                float depthEdge = step(_DepthThreshold * (1.0 + dc * 0.02), depthDelta);
+                // Soft thresholds instead of a hard step: a pixel the edge only grazes gets partial
+                // ink, so diagonal lines come out smooth instead of stair-stepped.
+                float depthTh = _DepthThreshold * (1.0 + dc * 0.02);
+                float depthEdge = smoothstep(depthTh * 0.5, depthTh, depthDelta);
 
                 float3 n0 = SampleSceneNormals(uv + o0);
                 float3 n1 = SampleSceneNormals(uv - o0);
                 float3 n2 = SampleSceneNormals(uv + o1);
                 float3 n3 = SampleSceneNormals(uv - o1);
                 float normalDelta = max(1.0 - dot(n0, n1), 1.0 - dot(n2, n3));
-                float normalEdge = step(_NormalThreshold, normalDelta);
+                float normalEdge = smoothstep(_NormalThreshold * 0.7, _NormalThreshold, normalDelta);
 
                 // Nothing behind the far plane (sky) gets crease lines from empty normals.
                 float farFade = 1.0 - step(_ProjectionParams.z * 0.99, dc);

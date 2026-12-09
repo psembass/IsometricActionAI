@@ -23,6 +23,7 @@ Target: Ravenswatch-like dark-fantasy cel shading, seen from the isometric camer
 
 ## Outlines
 - `InkOutline.mat`: thickness 0.5 (about 1 px lines at 1080p), normal threshold 0.65 so only real creases get ink.
+- Outline edges fade in over a soft range below each threshold (full ink at the threshold), so diagonal lines are antialiased instead of stair-stepped. Main Camera uses FXAA on top.
 - `Game/ToonLit` widens the light/shadow step and the rim edge to at least about a pixel (`fwidth`), so small forms far from the camera don't break into single-pixel specks.
 
 ## Enemy telegraphs
