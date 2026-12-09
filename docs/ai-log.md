@@ -927,3 +927,10 @@
   - Tests: `MobilityPlungeTests` (8), `ComboPlungeTests` (4), step-range test updated. EditMode 770/770.
 - Spec divergence: `openspec/specs/player-jump` says attack presses are ignored while airborne; on this branch they start the plunge. The spec is not updated (OpenSpec is not required on ai-lead).
 - Not verified: Play mode (feel, dive speed, slam timing, whether enemies under the landing are hit as expected).
+
+## ai-lead 11: first WebGL build
+
+- User request: try a WebGL build.
+- Done: the build's scene list only had `SampleScene`; `FortArena` is now first and enabled, `SampleScene` disabled. Turned on WebGL decompression fallback (Brotli stays) so the build runs from a plain local server without Content-Encoding headers. Built to `game/Builds/WebGL` (gitignored): succeeded, 0 errors, 356 warnings, 55 MB, about 18 minutes.
+- Not verified: the build has not been run in a browser yet; starting a local server from this session was not allowed. Nothing in the 356 warnings was inspected.
+- Note: only the scene list and the decompression line were committed. `ProjectSettings.asset` also has `preloadedAssets` and WebGL batching changes, and the URP assets and `GraphicsSettings` have changes; those were already uncommitted before this task and were left as they are.
