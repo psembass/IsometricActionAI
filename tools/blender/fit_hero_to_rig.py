@@ -1,12 +1,14 @@
 """Fit a generated, unrigged character mesh onto the project's existing player rig.
 
 Run headless (no Blender add-on needed):
-  blender -b --factory-startup --python tools/blender/fit_hero_to_rig.py -- <new.glb> <rig.fbx> <out.fbx> <out_albedo.png> [target_faces]
+  blender -b --factory-startup --python tools/blender/fit_hero_to_rig.py -- <new.glb> <rig.fbx> <out.fbx> <out_albedo.png> [target_faces] [normal_smooth_iterations]
 
 Steps: scale the new mesh to the rig's height; decimate to the face budget; pose the rig's
 upper arms (rotation + length) so its fingertips meet the new mesh's; copy skin weights from
 the posed old body (nearest face, max 4 influences); then invert linear-blend skinning per
-vertex so the new mesh sits in the rig's own rest pose. The rig is not changed, so every
+vertex so the new mesh sits in the rig's own rest pose. Last, the shading normals are copied from a
+smoothed copy of the body (the silhouette and hard forms stay; only the light/shadow bands and the
+ink-line normals stop following every lump of the generated surface). The rig is not changed, so every
 Generic clip keeps working. Unity side: Game > Art > Build Hero Mesh (HeroMeshBuilder.cs).
 Requires both meshes in the same T-pose family.
 """
@@ -14,7 +16,8 @@ import bpy, sys, math, time
 from mathutils import Vector, Matrix
 args = sys.argv[sys.argv.index("--") + 1:]
 NEW_GLB, RIG_FBX, OUT_FBX, OUT_TEX = args[:4]
-TARGET_FACES = int(args[4]) if len(args) > 4 else 24000
+TARGET_FACES = int(args[4]) if len(args) > 4 else 48000
+NORMAL_SMOOTH_ITERATIONS = int(args[5]) if len(args) > 5 else 12
 t0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=RIG_FBX)
@@ -42,6 +45,15 @@ ocx = (min(v.x for v in oldv)+max(v.x for v in oldv))/2; ocy = (min(v.y for v in
 new.matrix_world = Matrix.Translation((ocx, ocy, oz[0])) @ Matrix.Scale(s, 4) @ Matrix.Translation((-ncx, -ncy, -nz[0])) @ new.matrix_world
 bpy.context.view_layer.update()
 print("scale", round(s,4))
+
+# Generated meshes come split at every UV seam. Weld them (UVs live on the loops, so they are kept),
+# or decimation cannot simplify across seams and the seams show as breaks in the shading.
+bpy.context.view_layer.objects.active = new
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.remove_doubles(threshold=1e-5)
+bpy.ops.mesh.normals_make_consistent(inside=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+print("verts after weld", len(new.data.vertices), "faces", len(new.data.polygons))
 
 # Decimate first (1M faces is too slow to process and far over a WebGL budget).
 bpy.context.view_layer.objects.active = new
@@ -110,6 +122,25 @@ for pb in arm.pose.bones: pb.matrix_basis = Matrix.Identity(4)
 bpy.data.objects.remove(src)
 bpy.context.view_layer.update()
 
+# Toon shading normals: transfer from a smoothed duplicate onto the real (unsmoothed) shape.
+if NORMAL_SMOOTH_ITERATIONS > 0:
+    bpy.ops.object.select_all(action='DESELECT')
+    smooth = new.copy(); smooth.data = new.data.copy(); smooth.name = "Hero_NormalSource"
+    bpy.context.scene.collection.objects.link(smooth)
+    for m in list(smooth.modifiers): smooth.modifiers.remove(m)
+    sm = smooth.modifiers.new("smooth", 'SMOOTH'); sm.factor = 0.8; sm.iterations = NORMAL_SMOOTH_ITERATIONS
+    bpy.context.view_layer.objects.active = smooth
+    bpy.ops.object.modifier_apply(modifier="smooth")
+    bpy.ops.object.shade_smooth()
+    bpy.context.view_layer.objects.active = new
+    bpy.ops.object.shade_smooth()
+    dt = new.modifiers.new("normals", 'DATA_TRANSFER'); dt.object = smooth
+    dt.use_loop_data = True; dt.data_types_loops = {'CUSTOM_NORMAL'}; dt.loop_mapping = 'POLYINTERP_NEAREST'
+    bpy.ops.object.modifier_move_to_index(modifier="normals", index=0)
+    bpy.ops.object.modifier_apply(modifier="normals")
+    bpy.data.objects.remove(smooth)
+    print("normals transferred from smoothed copy,", NORMAL_SMOOTH_ITERATIONS, "iterations")
+
 # Albedo at a WebGL-friendly size.
 img = None
 for m in new.data.materials:
@@ -122,5 +153,5 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in (arm, new): o.hide_set(False); o.select_set(True)
 bpy.context.view_layer.objects.active = arm
 bpy.ops.export_scene.fbx(filepath=OUT_FBX, use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False,
-    bake_anim=False, use_mesh_modifiers=False, mesh_smooth_type='FACE', path_mode='STRIP', embed_textures=False)
+    bake_anim=False, use_mesh_modifiers=False, mesh_smooth_type='OFF', path_mode='STRIP', embed_textures=False)
 print("done", round(time.time() - t0, 1), "s")

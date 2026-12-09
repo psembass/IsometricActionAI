@@ -21,9 +21,12 @@ Target: Ravenswatch-like dark-fantasy cel shading, seen from the isometric camer
 - **Hitstop.** Light hits 4 frames, finisher 8, dash attack 5; Assassin hits 6, Destroyer hits 8. Freeze frames sell weight more than any particle does.
 - The existing enemy hit flash (`EnemyHitFeedback` through `CharacterTint`) works with `Game/ToonLit`, which reads the same `_EmissionColor` property.
 
+## Outlines
+- `InkOutline.mat`: thickness 0.8 (about 1.5 px lines at 1080p), normal threshold 0.55 so only real creases get ink.
+
 ## Enemy telegraphs
-- `AttackTelegraph` on each orc draws its real hitbox footprint on the ground (`Game/TelegraphDecal`) while it swings: a faint red area with a hard border shows the reach at once, a fill grows from the enemy to the far edge over the wind-up (`EnemyAttackTimeline.WindUpProgress`), and the whole area flashes hot during the hit frames, then fades in recovery.
+- Debug view only: shown while F3 (phase debug view) is on, so never in release builds. `AttackTelegraph` on each orc draws its real hitbox footprint on the ground (`Game/TelegraphDecal`) while it swings: a faint red area with a hard border shows the reach at once, a fill grows from the enemy to the far edge over the wind-up (`EnemyAttackTimeline.WindUpProgress`), and the whole area flashes hot during the hit frames, then fades in recovery.
 - Built from the attack config's own hitbox, so the marker can never disagree with the damage.
 
 ## Hero
-- `Hero_Body.asset` (24k tris) with `HeroCharacter.mat`: base colour pushed above 1 and a cool rim so the black armour still separates from the night floor. Pipeline: `tools/blender/fit_hero_to_rig.py` then **Game > Art > Build Hero Mesh**.
+- `Hero_Body.asset` (48k tris, seams welded before decimation) with `HeroCharacter.mat`: base colour slightly above 1 and a narrow cool rim so the black armour still separates from the night floor. Shading normals come from a smoothed copy of the body, so toon bands and ink lines follow the big forms while the silhouette keeps its hard shapes (no remesh). Pipeline: `tools/blender/fit_hero_to_rig.py` then **Game > Art > Build Hero Mesh**.

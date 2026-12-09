@@ -875,3 +875,13 @@
 - Verified: edit-mode renders at 60% wind-up and in the active flash from the game camera; first colour read orange through bloom and tonemapping, retuned to red.
 - Not verified: Play mode (editor unfocused), i.e. the marker following real swings, cancels and deaths.
 - Note: the "SkinnedMeshRenderer ... does not match the expected mesh data size" errors in the console came from my temporary swap test in step 3; a fresh render with the current mesh logs none.
+
+## ai-lead 5: playtest feedback (outlines, telegraph, hero noise)
+
+- User feedback after a first playtest: outlines too bold; the red attack rectangle is a debug aid, not a final-build feature (put it behind F3); the hero looks noisy (stray lines, white and see-through patches, breaks between texture polygons), and an earlier retopology attempt had made shapes too smooth.
+- Done: outline thickness 1.5 → 0.8 and normal threshold 0.4 → 0.55. `AttackTelegraph` now shows only while `PhaseDebugToggle.IsOn` (F3; always off in release builds). Hero refit:
+  - The generated mesh was split at every UV seam (55k verts for 48k tris), so decimation could not simplify across seams and each piece shaded on its own. The script now welds first, makes normals consistent, decimates to 48k tris (connected: 24k verts in Blender, 44k in Unity after UV splits), and copies shading normals from a 12-iteration smoothed copy (no remesh: silhouette and hard forms kept).
+  - `HeroCharacter.mat`: base colour 1.35 → 1.12, rim narrower and dimmer, detail contrast 1 → 0.7, which removes the white patches.
+- Verified: renders from the game camera and close-ups of face and back; EditMode 739/739.
+- Not verified: Play mode in motion; the outline thickness at real game resolution is your call.
+- Unsure: hands next to the sword are still a little messy at close range (fingers are thin at this budget).

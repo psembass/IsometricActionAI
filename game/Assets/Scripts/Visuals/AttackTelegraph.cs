@@ -1,3 +1,4 @@
+using Game.Combat;
 using Game.Combat.Moves;
 using Game.Enemies;
 using UnityEngine;
@@ -8,6 +9,7 @@ namespace Game.Visuals
     /// Ground marker of an enemy swing: a flat quad covering the real hitbox footprint that fills
     /// from the enemy outward during the wind-up, flashes while the hit window is open and fades
     /// in recovery. Built from the attack's own hitbox, so it can never lie about the reach.
+    /// A debug view: shown only while the phase debug view (F3) is on, so never in release builds.
     /// </summary>
     [RequireComponent(typeof(EnemyAttack))]
     public sealed class AttackTelegraph : MonoBehaviour
@@ -74,10 +76,10 @@ namespace Game.Visuals
             }
 
             MovePhase phase = _attack.CurrentPhase;
-            bool swinging = phase == MovePhase.Startup || phase == MovePhase.Active;
+            bool swinging = PhaseDebugToggle.IsOn && (phase == MovePhase.Startup || phase == MovePhase.Active);
             _fade = swinging ? 1f : Mathf.Max(0f, _fade - Time.deltaTime / fadeSeconds);
 
-            bool visible = swinging || (phase == MovePhase.Recovery && _fade > 0f);
+            bool visible = swinging || (PhaseDebugToggle.IsOn && phase == MovePhase.Recovery && _fade > 0f);
             _renderer.enabled = visible;
             if (!visible)
             {

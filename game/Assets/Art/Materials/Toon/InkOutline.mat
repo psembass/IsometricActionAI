@@ -26,9 +26,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _DepthThreshold: 0.25
-    - _NormalThreshold: 0.4
+    - _NormalThreshold: 0.55
     - _Opacity: 0.9
-    - _Thickness: 1.5
+    - _Thickness: 0.8
     m_Colors:
     - _InkColor: {r: 0.049999982, g: 0.04, b: 0.06999998, a: 1}
   m_BuildTextureStacks: []
