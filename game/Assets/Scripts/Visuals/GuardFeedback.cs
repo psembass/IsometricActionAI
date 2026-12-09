@@ -83,6 +83,7 @@ namespace Game.Visuals
             _parrySpark = CreateSpark(parrySparkPrefab, "parry");
             guard.Blocked += OnBlocked;
             guard.Parried += OnParried;
+            guard.Deflected += OnBlocked;
         }
 
         private void OnDestroy()
@@ -91,6 +92,7 @@ namespace Game.Visuals
             {
                 guard.Blocked -= OnBlocked;
                 guard.Parried -= OnParried;
+                guard.Deflected -= OnBlocked;
             }
 
             DestroySpark(_blockSpark);

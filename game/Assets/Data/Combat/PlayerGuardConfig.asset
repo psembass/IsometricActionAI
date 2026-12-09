@@ -16,6 +16,9 @@ MonoBehaviour:
   mashLockoutFrames: 30
   parryStaggerFrames: 72
   parryHitstopFrames: 10
+  parryGraceFrames: 30
+  holdOffFrames: 60
+  holdOffRadius: 8
   counterWindowFrames: 45
   counterDamageMultiplier: 1.5
   blockArcDegrees: 150

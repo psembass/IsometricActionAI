@@ -46,6 +46,14 @@ namespace Game.Combat
         [Tooltip("The player's hitstop on a block or a parry. Found on this object when empty.")]
         [SerializeField] private HitstopComponent hitstop;
 
+        [Tooltip("Layers searched for enemies to hold off on a parry.")]
+        [SerializeField] private LayerMask holdOffMask = ~0;
+
+        [Tooltip("Most colliders the hold-off search can return.")]
+        [SerializeField, Min(1)] private int maxHoldOffColliders = 32;
+
+        private Collider[] _holdOffBuffer;
+
         private GuardStateMachine _machine;
         private InputAction _guardAction;
         private InputAction _attackAction;
@@ -61,6 +69,12 @@ namespace Game.Combat
 
         /// <summary>Raised on a parried hit, with the attacker.</summary>
         public event Action<GameObject> Parried;
+
+        /// <summary>Raised on a hit deflected during the grace after a parry, with the attacker.</summary>
+        public event Action<GameObject> Deflected;
+
+        /// <summary>True for the grace time after a parry, while other hits are deflected.</summary>
+        public bool IsGraceOpen => _machine != null && _machine.IsGraceOpen;
 
         public bool IsGuarding => _machine != null && _machine.IsGuarding;
 
@@ -205,6 +219,13 @@ namespace Game.Combat
                 return info;
             }
 
+            if (outcome == GuardOutcome.Deflected)
+            {
+                // No freeze: the parry's hitstop and slow motion are still playing.
+                Deflected?.Invoke(info.Source);
+                return _machine.GuardedDamage(info, outcome);
+            }
+
             GuardSettings settings = _machine.Settings;
             bool parried = outcome == GuardOutcome.Parried;
             float freeze = parried ? settings.ParryHitstopSeconds : settings.BlockHitstopSeconds;
@@ -230,6 +251,7 @@ namespace Game.Combat
                     parryable.Stagger(settings.ParryStaggerSeconds, away.sqrMagnitude > 1e-6f ? away.normalized : transform.forward);
                 }
 
+                HoldOffNearby(info.Source, settings);
                 Parried?.Invoke(info.Source);
             }
             else
@@ -241,6 +263,38 @@ namespace Game.Combat
         }
 
         private bool IsStunned => stun != null && stun.IsStunned;
+
+        /// <summary>
+        /// Makes the other enemies around the player hesitate after a parry: a wind-up is dropped and no new swing
+        /// starts for the hold-off time, so the counter is not punished by the crowd. Event time only, never per frame.
+        /// </summary>
+        private void HoldOffNearby(GameObject parried, GuardSettings settings)
+        {
+            if (!(settings.HoldOffSeconds > 0f) || !(settings.HoldOffRadius > 0f))
+            {
+                return;
+            }
+
+            _holdOffBuffer ??= new Collider[Mathf.Max(1, maxHoldOffColliders)];
+            int count = Physics.OverlapSphereNonAlloc(
+                transform.position, settings.HoldOffRadius, _holdOffBuffer, holdOffMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                if (!HurtboxRegistry.TryGet(_holdOffBuffer[i], out Hurtbox hurtbox)
+                    || hurtbox.HealthComponent == null
+                    || !TeamRules.CanHit(Team.Player, hurtbox.Team))
+                {
+                    continue;
+                }
+
+                GameObject enemy = hurtbox.HealthComponent.gameObject;
+                if (enemy != parried && enemy.TryGetComponent(out IHoldOff holdOff))
+                {
+                    // An enemy with several colliders is held off more than once; that changes nothing.
+                    holdOff.HoldOff(settings.HoldOffSeconds);
+                }
+            }
+        }
 
         private bool IsGroundedAndFree()
         {

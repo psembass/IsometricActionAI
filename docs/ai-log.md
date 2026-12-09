@@ -1000,3 +1000,12 @@
 - VFX: a new `ParryBurst` prefab in a cool blue-white, so it no longer looks like the warm block sparks. It has wide streaks, a large flash, a ground shockwave ring, a camera-facing ring and falling embers. The ring uses a new `Game/SoftRing` shader with no texture. The hero also glows blue for 0.4 s (unscaled time).
 - Wiring via MCP: animator states, prefab components, Player components; console checked. EditMode 835/835 (19 new).
 - Not verified in Play mode: how the slow motion feels and whether 0.25 is too slow, whether the knockback pushes orcs through walls or props (the agent's `Move` stays on the navmesh, but props without navmesh carving may be crossed), and the burst's size at the game camera. The Destroyer's stagger is half as long (stun scale 0.5), so its recoil is cut short at 0.6 s.
+
+## ai-lead 17: a parry keeps the crowd off
+
+- User feedback: the parry now feels much better, but in a group another enemy can still hit you right after a clean parry, so parrying makes no sense against several enemies. The user suggested that other enemies should not attack you at parry time.
+- Two parts, both tuned in `PlayerGuardConfig.asset` (new "Crowd" section):
+  - Grace (`GuardStateMachine`, plain C#): for 30 frames after a parry, every other hit is deflected (no damage, no stun), from any side, guard up or not. This covers the parry's hitstop and slow motion. A hit that lands inside a parry window is still parried. A deflection does not restart the grace or open a counter, so it cannot be chained. Deflections show the small block spark. The grace counts game time and pauses during the player's hitstop.
+  - Hold-off: on a parry, every enemy within 8 m (found once with `OverlapSphereNonAlloc` and the hurtbox registry) that is still in its wind-up drops the swing, and no enemy starts a new swing for 60 frames. This goes through a new `IHoldOff` interface, implemented by `EnemyAttack.HoldOff` (cancel wind-up, then `RaiseCooldown`). A swing whose hit window is already open carries on, and the grace deflects it.
+- Tests: 12 new grace tests. EditMode 847/847. Console clean apart from the earlier unrelated messages. No scene change was needed (the new fields use their defaults).
+- Not verified in Play mode: whether dropping the wind-up looks natural on the orcs (they go straight back to Idle, with no flinch), and whether 8 m and 1 s feel right in a full wave. An enemy in recovery when the parry happens keeps its normal cooldown, which may be shorter than the hold-off.

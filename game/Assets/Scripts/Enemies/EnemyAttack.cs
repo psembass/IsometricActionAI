@@ -17,7 +17,7 @@ namespace Game.Enemies
     /// </summary>
     [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
-    public sealed class EnemyAttack : MonoBehaviour, IMoveStateSource
+    public sealed class EnemyAttack : MonoBehaviour, IMoveStateSource, IHoldOff
     {
         // Fixed by the enemy-attack spec, not tunables: an enemy is on the Enemy team and damages only the Player team.
         private const Team AttackerTeam = Team.Enemy;
@@ -191,6 +191,25 @@ namespace Game.Enemies
         public void RaiseCooldown(float seconds)
         {
             _timeline?.RaiseCooldown(seconds);
+        }
+
+        /// <summary>
+        /// The player parried nearby: a swing still in its wind-up is dropped (no damage), and no swing starts for at
+        /// least <paramref name="seconds"/>. A swing whose hit window is already open or past carries on.
+        /// </summary>
+        public void HoldOff(float seconds)
+        {
+            if (_timeline == null)
+            {
+                return;
+            }
+
+            if (_timeline.Phase == EnemyAttackPhase.WindUp)
+            {
+                _timeline.Cancel();
+            }
+
+            _timeline.RaiseCooldown(seconds);
         }
 
         private void Update()

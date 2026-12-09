@@ -14,8 +14,10 @@ namespace Game.Tests.EditMode.Combat
         private const float Frame = 1f / FrameTime.Fps;
 
         // Parry 9 frames, mash lockout 30, counter 45, arc 150, chip 0.2, counter x1.5.
+        // Grace 30 frames, hold-off 60 frames within 8 m.
         private static GuardSettings Settings(float chip = 0.2f, float arc = 150f) => new GuardSettings(
-            9 * Frame, 30 * Frame, 45 * Frame, arc, chip, 1.5f, 1.2f, 10 * Frame, 4 * Frame, 4 * Frame);
+            9 * Frame, 30 * Frame, 45 * Frame, arc, chip, 1.5f, 1.2f, 10 * Frame, 4 * Frame, 4 * Frame,
+            30 * Frame, 60 * Frame, 8f);
 
         private GuardStateMachine _guard;
 
@@ -361,6 +363,134 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(GuardOutcome.Parried, guard.Resolve(0f));
             guard.Tick(Frame);
             Assert.AreEqual(GuardOutcome.Blocked, guard.Resolve(0f));
+        }
+
+        private void Parry()
+        {
+            _guard.Press();
+            _guard.Start();
+            Assert.AreEqual(GuardOutcome.Parried, _guard.Resolve(0f));
+        }
+
+        [Test]
+        public void ParryOpensGraceAndBlockDoesNot()
+        {
+            _guard.Press();
+            _guard.Start();
+            Tick(20);
+            _guard.Resolve(0f);
+            Assert.IsFalse(_guard.IsGraceOpen);
+            Tick(20);
+            Parry();
+            Assert.IsTrue(_guard.IsGraceOpen);
+        }
+
+        [Test]
+        public void HitFromBehindDuringGraceIsDeflected()
+        {
+            Parry();
+            Tick(12);
+            Assert.AreEqual(GuardOutcome.Deflected, _guard.Resolve(180f));
+        }
+
+        [Test]
+        public void HitDuringGraceWithGuardDownIsDeflected()
+        {
+            Parry();
+            _guard.End();
+            Tick(5);
+            Assert.AreEqual(GuardOutcome.Deflected, _guard.Resolve(0f));
+        }
+
+        [Test]
+        public void FrontHitDuringGraceAfterParryWindowIsDeflectedNotChipped()
+        {
+            Parry();
+            Tick(15);
+            Assert.AreEqual(GuardOutcome.Deflected, _guard.Resolve(0f));
+            var info = new DamageInfo(20, null, Team.Enemy, 0.5f, 6);
+            DamageInfo result = _guard.GuardedDamage(info, GuardOutcome.Deflected);
+            Assert.AreEqual(0, result.Amount);
+            Assert.AreEqual(0f, result.StunSeconds);
+            Assert.IsTrue(result.Guarded);
+        }
+
+        [Test]
+        public void HitInParryWindowDuringGraceIsStillParried()
+        {
+            Parry();
+            Tick(3);
+            Assert.AreEqual(GuardOutcome.Parried, _guard.Resolve(0f));
+        }
+
+        [Test]
+        public void GraceRunsOut()
+        {
+            Parry();
+            Tick(29);
+            Assert.AreEqual(GuardOutcome.Deflected, _guard.Resolve(180f));
+            Tick(2);
+            Assert.IsFalse(_guard.IsGraceOpen);
+            Assert.AreEqual(GuardOutcome.Unguarded, _guard.Resolve(180f));
+        }
+
+        [Test]
+        public void DeflectionDoesNotExtendTheGrace()
+        {
+            Parry();
+            Tick(25);
+            _guard.Resolve(180f);
+            Tick(6);
+            Assert.IsFalse(_guard.IsGraceOpen);
+        }
+
+        [Test]
+        public void DeflectionOpensNoCounterWindow()
+        {
+            Parry();
+            _guard.NotifyAttackStarted(1);
+            _guard.Resolve(180f);
+            Assert.IsFalse(_guard.IsCounterWindowOpen);
+        }
+
+        [Test]
+        public void GraceIsPausedByNonPositiveDelta()
+        {
+            Parry();
+            _guard.Tick(0f);
+            _guard.Tick(-1f);
+            Tick(29);
+            Assert.IsTrue(_guard.IsGraceOpen);
+        }
+
+        [Test]
+        public void StopClosesTheGrace()
+        {
+            Parry();
+            _guard.Stop();
+            Assert.IsFalse(_guard.IsGraceOpen);
+            Assert.AreEqual(GuardOutcome.Unguarded, _guard.Resolve(0f));
+        }
+
+        [Test]
+        public void ZeroGraceDeflectsNothing()
+        {
+            var guard = new GuardStateMachine(new GuardSettings(9 * Frame, 0f, 0f, 150f, 0.2f, 1f, 0f, 0f, 0f, 0f));
+            guard.Press();
+            guard.Start();
+            guard.Resolve(0f);
+            Assert.AreEqual(GuardOutcome.Unguarded, guard.Resolve(180f));
+        }
+
+        [Test]
+        public void SanitizeFixesNegativeCrowdValues()
+        {
+            var bad = new GuardSettings(0.1f, 0.1f, 0.1f, 150f, 0.2f, 1f, 1f, 0.1f, 0.1f, 0.1f, -1f, float.NaN, -2f);
+            GuardSettings fixedSettings = bad.Sanitize(out string error);
+            Assert.IsNotNull(error);
+            Assert.AreEqual(0f, fixedSettings.ParryGraceSeconds);
+            Assert.AreEqual(0f, fixedSettings.HoldOffSeconds);
+            Assert.AreEqual(0f, fixedSettings.HoldOffRadius);
         }
 
         private sealed class HalveInterceptor : IDamageInterceptor

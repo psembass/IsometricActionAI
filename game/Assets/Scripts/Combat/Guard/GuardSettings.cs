@@ -16,8 +16,14 @@ namespace Game.Combat
             float parryStaggerSeconds,
             float parryHitstopSeconds,
             float blockHitstopSeconds,
-            float guardCrossfadeSeconds)
+            float guardCrossfadeSeconds,
+            float parryGraceSeconds = 0f,
+            float holdOffSeconds = 0f,
+            float holdOffRadius = 0f)
         {
+            ParryGraceSeconds = parryGraceSeconds;
+            HoldOffSeconds = holdOffSeconds;
+            HoldOffRadius = holdOffRadius;
             ParryWindowSeconds = parryWindowSeconds;
             MashLockoutSeconds = mashLockoutSeconds;
             CounterWindowSeconds = counterWindowSeconds;
@@ -57,6 +63,15 @@ namespace Game.Combat
         /// <summary>Hitstop of both sides on a block.</summary>
         public float BlockHitstopSeconds { get; }
 
+        /// <summary>After a parry, every other hit is deflected (no damage) for this long, from any side, guard up or not.</summary>
+        public float ParryGraceSeconds { get; }
+
+        /// <summary>On a parry, enemies within <see cref="HoldOffRadius"/> drop a wind-up and start no swing for this long.</summary>
+        public float HoldOffSeconds { get; }
+
+        /// <summary>Metres around the player in which a parry holds enemies off.</summary>
+        public float HoldOffRadius { get; }
+
         /// <summary>Crossfade into and out of the guard animation.</summary>
         public float GuardCrossfadeSeconds { get; }
 
@@ -77,9 +92,12 @@ namespace Game.Combat
             float parryStop = Fix(ParryHitstopSeconds, "Parry hitstop", float.MaxValue, ref error);
             float blockStop = Fix(BlockHitstopSeconds, "Block hitstop", float.MaxValue, ref error);
             float crossfade = Fix(GuardCrossfadeSeconds, "Guard crossfade", float.MaxValue, ref error);
+            float grace = Fix(ParryGraceSeconds, "Parry grace", float.MaxValue, ref error);
+            float holdOff = Fix(HoldOffSeconds, "Hold-off", float.MaxValue, ref error);
+            float radius = Fix(HoldOffRadius, "Hold-off radius", float.MaxValue, ref error);
             return error == null
                 ? this
-                : new GuardSettings(parry, mash, counter, arc, chip, multiplier, stagger, parryStop, blockStop, crossfade);
+                : new GuardSettings(parry, mash, counter, arc, chip, multiplier, stagger, parryStop, blockStop, crossfade, grace, holdOff, radius);
         }
 
         private static float Fix(float value, string field, float max, ref string error)

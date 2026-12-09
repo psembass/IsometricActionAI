@@ -14,6 +14,9 @@ namespace Game.Combat
 
         /// <summary>Guarded from the front within the parry window: no damage, the attacker is staggered.</summary>
         Parried,
+
+        /// <summary>Landed during the grace that follows a parry: no damage, from any side, guard up or not.</summary>
+        Deflected,
     }
 
     /// <summary>
@@ -32,6 +35,7 @@ namespace Game.Combat
         private float _counterRemaining;
         private int _counterSwingId;
         private bool _hasCounterSwing;
+        private float _graceRemaining;
         private bool _stopped;
 
         public GuardStateMachine(GuardSettings settings)
@@ -46,6 +50,9 @@ namespace Game.Combat
 
         /// <summary>True while a hit from the front would be parried.</summary>
         public bool IsParryWindowOpen => IsGuarding && _parryArmed && _secondsSincePress <= _settings.ParryWindowSeconds;
+
+        /// <summary>True for the grace time after a parry, while other hits are deflected.</summary>
+        public bool IsGraceOpen => _graceRemaining > 0f;
 
         /// <summary>True after a parry until an attack starts or the counter window runs out.</summary>
         public bool IsCounterWindowOpen => _counterRemaining > 0f;
@@ -100,6 +107,7 @@ namespace Game.Combat
             _parryArmed = false;
             _counterRemaining = 0f;
             _hasCounterSwing = false;
+            _graceRemaining = 0f;
         }
 
         public void Tick(float deltaTime)
@@ -114,25 +122,33 @@ namespace Game.Combat
             {
                 _counterRemaining = Math.Max(_counterRemaining - deltaTime, 0f);
             }
+
+            if (_graceRemaining > 0f)
+            {
+                _graceRemaining = Math.Max(_graceRemaining - deltaTime, 0f);
+            }
         }
 
         /// <summary>
         /// Decides a hit coming from <paramref name="angleOffFacingDegrees"/> (0 = straight ahead, see
         /// <see cref="AngleOffFacing"/>). A parry opens the counter window; the parry window stays open for
-        /// other hits that land in it.
+        /// other hits that land in it. A parry also starts the grace time, in which any hit that is not itself
+        /// parried is deflected; the grace does not restart on a deflection, so it cannot be chained forever.
         /// </summary>
         public GuardOutcome Resolve(float angleOffFacingDegrees)
         {
-            if (!IsGuarding || !(Math.Abs(angleOffFacingDegrees) <= _settings.BlockArcDegrees * 0.5f))
+            bool fromFront = Math.Abs(angleOffFacingDegrees) <= _settings.BlockArcDegrees * 0.5f;
+            if (!IsGuarding || !fromFront)
             {
-                return GuardOutcome.Unguarded;
+                return IsGraceOpen ? GuardOutcome.Deflected : GuardOutcome.Unguarded;
             }
 
             if (!IsParryWindowOpen)
             {
-                return GuardOutcome.Blocked;
+                return IsGraceOpen ? GuardOutcome.Deflected : GuardOutcome.Blocked;
             }
 
+            _graceRemaining = _settings.ParryGraceSeconds;
             _counterRemaining = _settings.CounterWindowSeconds;
             _hasCounterSwing = false;
             return GuardOutcome.Parried;
@@ -142,7 +158,7 @@ namespace Game.Combat
         /// The damage left of <paramref name="info"/> after <paramref name="outcome"/>. Unguarded hits are
         /// unchanged. A block keeps <see cref="GuardSettings.ChipDamageFraction"/> of the damage (rounded down,
         /// but at least 1 when the fraction is above 0) with no stun and no hitstop of its own, marked
-        /// <see cref="DamageInfo.Guarded"/>. A parry leaves nothing.
+        /// <see cref="DamageInfo.Guarded"/>. A parry or a deflection leaves nothing.
         /// </summary>
         public DamageInfo GuardedDamage(in DamageInfo info, GuardOutcome outcome)
         {
@@ -152,6 +168,7 @@ namespace Game.Combat
                     return new DamageInfo(ChipDamage(info.Amount), info.Source, info.SourceTeam, 0f, 0, guarded: true);
 
                 case GuardOutcome.Parried:
+                case GuardOutcome.Deflected:
                     return new DamageInfo(0, info.Source, info.SourceTeam, 0f, 0, guarded: true);
 
                 default:

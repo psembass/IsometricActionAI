@@ -23,6 +23,16 @@ namespace Game.Combat
         [Tooltip("Hitstop of both sides on a parry, in frames.")]
         [SerializeField, Min(0)] private int parryHitstopFrames = 10;
 
+        [Header("Crowd")]
+        [Tooltip("Frames after a parry in which every other hit is deflected (no damage), from any side, guard up or not. Covers the parry's hitstop and slow motion.")]
+        [SerializeField, Min(0)] private int parryGraceFrames = 30;
+
+        [Tooltip("On a parry, enemies within the radius drop a wind-up and start no new swing for this many frames.")]
+        [SerializeField, Min(0)] private int holdOffFrames = 60;
+
+        [Tooltip("Metres around the player in which a parry holds enemies off.")]
+        [SerializeField, Min(0f)] private float holdOffRadius = 8f;
+
         [Header("Counter")]
         [Tooltip("Frames after a parry in which a started attack is a counter.")]
         [SerializeField, Min(0)] private int counterWindowFrames = 45;
@@ -56,7 +66,10 @@ namespace Game.Combat
                 FrameTime.ToSeconds(parryStaggerFrames),
                 FrameTime.ToSeconds(parryHitstopFrames),
                 FrameTime.ToSeconds(blockHitstopFrames),
-                FrameTime.ToSeconds(guardCrossfadeFrames));
+                FrameTime.ToSeconds(guardCrossfadeFrames),
+                FrameTime.ToSeconds(parryGraceFrames),
+                FrameTime.ToSeconds(holdOffFrames),
+                holdOffRadius);
         }
     }
 }
