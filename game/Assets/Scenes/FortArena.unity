@@ -8877,6 +8877,7 @@ GameObject:
   - component: {fileID: 385497722}
   - component: {fileID: 385497724}
   - component: {fileID: 385497723}
+  - component: {fileID: 385497725}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -9257,14 +9258,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Visuals.GuardFeedback
   guard: {fileID: 385497724}
   blockSparkPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
-  parrySparkPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
+  parrySparkPrefab: {fileID: 6069314956267858360, guid: 46111c7eff81f1046a9502eb72691a07, type: 3}
   blockEmitCounts: 080000000100000001000000
-  parryEmitCounts: 280000000200000002000000
+  parryEmitCounts: 3000000001000000010000000100000010000000
   contactHeight: 0.15
   contactDistance: 0.6
   shakeChannel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
   blockTrauma: 0.15
   parryTrauma: 0.45
+  tint: {fileID: 385497719}
+  parryGlow: {r: 0.6, g: 1.6, b: 3, a: 1}
+  parryGlowSeconds: 0.4
 --- !u!114 &385497724
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9284,6 +9288,22 @@ MonoBehaviour:
   mobility: {fileID: 0}
   stun: {fileID: 0}
   hitstop: {fileID: 0}
+--- !u!114 &385497725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46cdf28b0060b254bb11af43f478c8db, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.ParrySlowMotion
+  guard: {fileID: 0}
+  slowScale: 0.25
+  holdSeconds: 0.3
+  recoverSeconds: 0.35
 --- !u!1001 &390343232
 PrefabInstance:
   m_ObjectHideFlags: 0

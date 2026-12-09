@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: 696019227171439596}
   - component: {fileID: 1719565521369416270}
   - component: {fileID: 8959152477596346887}
+  - component: {fileID: 5602053677760592564}
   m_Layer: 0
   m_Name: OrcAssassin
   m_TagString: Untagged
@@ -334,6 +335,33 @@ MonoBehaviour:
   flashStart: 0.8
   restThreshold: 0.3
   glowThreshold: 0.12
+--- !u!114 &5602053677760592564
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7003305858141305557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 625a977945c96cb489fdcb382d9afa11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyParryReaction
+  stun: {fileID: 0}
+  animator: {fileID: 0}
+  agent: {fileID: 0}
+  tint: {fileID: 0}
+  hitstop: {fileID: 0}
+  staggerState: Stagger
+  idleState: Idle
+  staggerSpeedParameter: StaggerSpeed
+  staggerClip: {fileID: 7400000, guid: 9b59f6453999021469ada235fcc7960e, type: 3}
+  staggerSpeedRange: {x: 0.35, y: 1.2}
+  crossfadeSeconds: 0.06
+  knockbackDistance: 1.4
+  knockbackSeconds: 0.3
+  flashColor: {r: 3, g: 2.2, b: 0.6, a: 1}
+  flashSeconds: 0.45
 --- !u!1001 &5474966152288684276
 PrefabInstance:
   m_ObjectHideFlags: 0

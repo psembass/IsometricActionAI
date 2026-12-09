@@ -1,3 +1,4 @@
+using System;
 using Game.Combat;
 using UnityEngine;
 
@@ -35,6 +36,12 @@ namespace Game.Enemies
 
         private readonly EnemyStunTimer _timer = new EnemyStunTimer();
         private EnemyStunSettings _settings;
+
+        /// <summary>Raised when a parry staggers this enemy, with the stun seconds and the direction away from the player.</summary>
+        public event Action<float, Vector3> Staggered;
+
+        /// <summary>Raised when a stun runs out (not on death).</summary>
+        public event Action StunEnded;
 
         /// <summary>True while the enemy is stunned.</summary>
         public bool IsStunned => _timer.IsStunned;
@@ -117,7 +124,7 @@ namespace Game.Enemies
         /// The player parried this enemy's swing: cancels it and stuns the enemy for <paramref name="seconds"/>
         /// scaled by this type's stun scale, even through an Armor window. Does nothing when dead or unconfigured.
         /// </summary>
-        public void Stagger(float seconds)
+        public void Stagger(float seconds, Vector3 awayFromParrier)
         {
             if (_settings == null || health == null || health.IsDead)
             {
@@ -128,6 +135,7 @@ namespace Game.Enemies
             if (scaled > 0f)
             {
                 StartStun(scaled);
+                Staggered?.Invoke(scaled, awayFromParrier);
             }
         }
 
@@ -159,6 +167,8 @@ namespace Game.Enemies
             {
                 attack.RaiseCooldown(_settings.PostStunDelaySeconds);
             }
+
+            StunEnded?.Invoke();
         }
 
         private void OnDied()

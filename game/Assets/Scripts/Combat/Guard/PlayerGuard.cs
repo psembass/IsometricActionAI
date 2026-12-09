@@ -225,7 +225,9 @@ namespace Game.Combat
             {
                 if (settings.ParryStaggerSeconds > 0f && info.Source.TryGetComponent(out IParryable parryable))
                 {
-                    parryable.Stagger(settings.ParryStaggerSeconds);
+                    Vector3 away = source.position - transform.position;
+                    away.y = 0f;
+                    parryable.Stagger(settings.ParryStaggerSeconds, away.sqrMagnitude > 1e-6f ? away.normalized : transform.forward);
                 }
 
                 Parried?.Invoke(info.Source);

@@ -5,7 +5,7 @@ namespace Game.Visuals
 {
     /// <summary>
     /// Visual impact of the player's guard: a spark burst between the player and the attacker on a block, a
-    /// bigger one and a camera shake on a parry. Each spark is one pooled instance whose particle systems are
+    /// bigger burst of its own, a camera shake and a blue glow of the player on a parry. Each spark is one pooled instance whose particle systems are
     /// emitted on demand, so guarded hits never instantiate anything.
     /// </summary>
     [DisallowMultipleComponent]
@@ -24,7 +24,7 @@ namespace Game.Visuals
         private int[] blockEmitCounts = { 8, 1, 1 };
 
         [SerializeField, Tooltip("Particles emitted per child system on a parry, in child order. Missing entries use the last value.")]
-        private int[] parryEmitCounts = { 40, 2, 2 };
+        private int[] parryEmitCounts = { 48, 1, 1, 1, 16 };
 
         [SerializeField, Min(0f), Tooltip("Height of the contact point above the player's origin.")]
         private float contactHeight = 0.15f;
@@ -41,6 +41,16 @@ namespace Game.Visuals
         [SerializeField, Range(0f, 1f), Tooltip("Trauma added by a parry.")]
         private float parryTrauma = 0.45f;
 
+        [SerializeField, Tooltip("The player's tint, flashed on a parry. Found on this object when empty. Optional.")]
+        private CharacterTint tint;
+
+        [SerializeField, ColorUsage(false, true), Tooltip("Glow of the player on a parry, at full strength.")]
+        private Color parryGlow = new Color(0.6f, 1.6f, 3f);
+
+        [SerializeField, Min(0f), Tooltip("Seconds the parry glow takes to fade.")]
+        private float parryGlowSeconds = 0.4f;
+
+        private float _glowRemaining;
         private Spark _blockSpark;
         private Spark _parrySpark;
 
@@ -55,6 +65,11 @@ namespace Game.Visuals
             if (guard == null)
             {
                 guard = GetComponent<PlayerGuard>();
+            }
+
+            if (tint == null)
+            {
+                tint = GetComponent<CharacterTint>();
             }
 
             if (guard == null)
@@ -92,6 +107,23 @@ namespace Game.Visuals
         {
             Emit(_parrySpark, parryEmitCounts, attacker);
             Shake(parryTrauma);
+            if (tint != null && parryGlowSeconds > 0f)
+            {
+                _glowRemaining = parryGlowSeconds;
+                tint.SetEmission(parryGlow);
+            }
+        }
+
+        // Unscaled, so the glow fades at the same pace through the parry's slow motion.
+        private void Update()
+        {
+            if (_glowRemaining <= 0f)
+            {
+                return;
+            }
+
+            _glowRemaining = Mathf.Max(_glowRemaining - Time.unscaledDeltaTime, 0f);
+            tint.SetEmission(_glowRemaining > 0f ? parryGlow * (_glowRemaining / parryGlowSeconds) : (Color?)null);
         }
 
         private void Shake(float trauma)

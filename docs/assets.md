@@ -38,6 +38,8 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 | Post-processing profile | `Assets/Settings/FortArenaVolumeProfile.asset` | Original | Project asset | Created through Unity MCP |
 | `Game/SoftAdditive` and `Game/SlashTrail` shaders | `Assets/Art/Shaders/` | Original, written for this project by the AI assistant | Project code | Claude Code (Opus) |
 | VFX materials and prefabs (`HitSparkStreak`, `HitFlash`, `SlashTrail`, `HitSpark`, `HitSparkPlayer`) | `Assets/Art/Materials/VFX/`, `Assets/Prefabs/VFX/` | Original, procedural (no textures) | Project assets | Created through Unity MCP |
+| `Game/SoftRing` shader (parry shockwave ring) | `Assets/Art/Shaders/` | Original, written for this project by the AI assistant | Project code | Claude Code (Opus) |
+| Parry VFX (`ParryStreak`, `ParryFlash`, `ParryRing` materials, `ParryBurst` prefab) | `Assets/Art/Materials/VFX/`, `Assets/Prefabs/VFX/` | Original, procedural (no textures) | Project assets | Created through Unity MCP |
 
 ## Hero character (ai-lead branch)
 | Asset | Path | Source | License | Tool |

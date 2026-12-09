@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: 462236911911134000}
   - component: {fileID: 190409746155048983}
   - component: {fileID: 478195801995965462}
+  - component: {fileID: 4822774098275054816}
   m_Layer: 0
   m_Name: OrcDestroyer
   m_TagString: Untagged
@@ -335,6 +336,33 @@ MonoBehaviour:
   flashStart: 0.8
   restThreshold: 0.3
   glowThreshold: 0.12
+--- !u!114 &4822774098275054816
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 439882075706943919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 625a977945c96cb489fdcb382d9afa11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyParryReaction
+  stun: {fileID: 0}
+  animator: {fileID: 0}
+  agent: {fileID: 0}
+  tint: {fileID: 0}
+  hitstop: {fileID: 0}
+  staggerState: Stagger
+  idleState: Idle
+  staggerSpeedParameter: StaggerSpeed
+  staggerClip: {fileID: 7400000, guid: 69be22c47473b1b498a15fc8cbd4a881, type: 3}
+  staggerSpeedRange: {x: 0.35, y: 1.2}
+  crossfadeSeconds: 0.06
+  knockbackDistance: 1.4
+  knockbackSeconds: 0.3
+  flashColor: {r: 3, g: 2.2, b: 0.6, a: 1}
+  flashSeconds: 0.45
 --- !u!1001 &8758096203042783328
 PrefabInstance:
   m_ObjectHideFlags: 0

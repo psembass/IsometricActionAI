@@ -990,3 +990,13 @@
 - Tests: 38 new (`GuardStateMachineTests`, including the Health interceptor). EditMode 816/816.
 - Not verified in Play mode: the feel of the 9-frame window against the orcs' wind-ups, the guard pose and parry snap in motion, the spark placement, and the counter damage. Unsure: whether blocking should be allowed to cancel attacks at any point of a swing (it follows the Cancel windows, which currently cover every whole move). No guard meter or guard break yet.
 - Noticed, not touched: the console has repeated errors about `Player/CharacterModel/Skinned_Mesh_0.001` ("data for mesh 'Hero_Body' does not match"); they came before this task.
+
+## ai-lead 16: making the parry read differently from a block
+
+- User feedback: hard to tell a parry from a block; the enemy should react more, maybe slow motion or bigger, different VFX. The parry did not feel satisfying.
+- Cause: a parry stunned the orc, but since it dealt no damage nothing listened to it. No Hit animation, no flash and no push; the orc just stood still. The parry spark was the same prefab as the block spark, with more particles.
+- Enemy reaction: `EnemyStun` now raises `Staggered` (seconds and push direction) and `StunEnded`. The new `EnemyParryReaction` on both orc prefabs plays a new `Stagger` state, slows `gethit` to last the stagger (speed clamped 0.35 to 1.2, controlled by the new `StaggerSpeed` parameter), slides the orc back 1.4 m over 0.3 s along the navmesh once the parry's hitstop ends (`KnockbackSlide`, plain C#), and flashes it blue. On the stun end it crossfades back to Idle. `IParryable.Stagger` now takes the direction away from the player.
+- Slow motion: `ParrySlowMotion` on the Player, with the plain C# `SlowMotionPulse`. After the parry's 10-frame hitstop plays at full speed, time drops to 0.25 for 0.3 s (real time) and eases back over 0.35 s. It is the only writer of `Time.timeScale` and resets it to 1 when disabled.
+- VFX: a new `ParryBurst` prefab in a cool blue-white, so it no longer looks like the warm block sparks. It has wide streaks, a large flash, a ground shockwave ring, a camera-facing ring and falling embers. The ring uses a new `Game/SoftRing` shader with no texture. The hero also glows blue for 0.4 s (unscaled time).
+- Wiring via MCP: animator states, prefab components, Player components; console checked. EditMode 835/835 (19 new).
+- Not verified in Play mode: how the slow motion feels and whether 0.25 is too slow, whether the knockback pushes orcs through walls or props (the agent's `Move` stays on the navmesh, but props without navmesh carving may be crossed), and the burst's size at the game camera. The Destroyer's stagger is half as long (stun scale 0.5), so its recoil is cut short at 0.6 s.
