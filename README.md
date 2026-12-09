@@ -1,5 +1,8 @@
 # IsometricActionAI
 
+## Balancing the combat
+
+The values that set combat difficulty (attack slots, damage, waves, recovery, parry and dodge windows), ordered by how much each one matters, with suggested Easy / Normal / Hard values: see [`docs/combat-balance.md`](docs/combat-balance.md).
 
 ## Third-party assets
 

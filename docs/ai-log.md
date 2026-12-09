@@ -1120,3 +1120,15 @@
 - Unsure:
   - Waiting holders stand in attack range facing the player before their wind-up starts. They do not play a separate tell while waiting.
   - The post-hit invulnerability also covers hits during a dash's movement and blocked chip damage, if chip damage raises `Damaged`.
+
+## ai-lead 22: combat balance guide
+
+- User request: a README section on the core balance variables a designer would use (for example to make difficulty levels): where each one is managed and what it is responsible for, ordered by priority rather than a list of every ScriptableObject field.
+- Done: `docs/combat-balance.md`, linked from the README. Five tiers:
+  - attack slots and hit spacing (`EnemyAttackTokens`), damage against health, waves, and player recovery;
+  - skill windows (parry, chip damage, dash invulnerability, enemy wind-ups);
+  - player power and enemy health;
+  - crowd control (stun, knockback, parry hold-off);
+  - behaviour and feel values to leave alone for difficulty.
+- It also gives current values, easier and harder directions, a suggested Easy / Normal / Hard table, and the warning that `CombatTimingRules` tests fail when an enemy wind-up gets too short to react to.
+- Unsure: the preset table is a starting point and has not been play-tested. There is no runtime difficulty switch; the guide proposes a `DifficultyProfile` asset as the next step.
