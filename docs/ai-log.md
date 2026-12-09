@@ -954,3 +954,22 @@
   - The `Strike` key (sword level) was added after a render showed the swing passing sideways between Swing and Dive.
 - Checked with 4-view renders of the poses and sampled clip frames. EditMode 778/778.
 - Not verified: Play mode. The swing (0.16 s at the start of the dive) may be too fast or too slow at the real dive speed, and the dive is short when the jump is low.
+
+## ai-lead 14: plunge hands and sword roll
+
+- User feedback, Play-mode screenshot of the landing: the left hand behaves strangely, the right arm goes wrong after the second frame, the hands look wrong in the end pose, and the sword is turned the wrong way: its edge should face the ground.
+- Causes found:
+  - Only the sword's direction was set, never its roll, so the blade landed flat side down.
+  - The left hand's rotation was a guess (`LookRotation` on unknown bone axes), and its fingers stayed open from the idle pose.
+  - Both arms were IK-stretched fully straight, so the landing's sword tip hung about 14 cm above the ground.
+  - Between sparse keys the left hand drifted up to 8 cm off the grip.
+  - The sword is a one-handed model: no clip has a two-handed grip to copy.
+- Fixes, in the pose-lab scripts:
+  - The edge is measured from the blade mesh and aimed: up overhead, forward in the swing, down from the strike to the landing.
+  - Wrist twist is moved into the forearm.
+  - The left hand mirrors the right hand's grip across the blade plane, 0.12 m toward the pommel, with curled fingers.
+  - Reach is capped at 92 % of the arm, so the elbows stay bent.
+  - The landing lean is searched so the tip touches the ground at -30 degrees (18 degrees of extra lean).
+  - The Rise and Dive clips are resampled (30 Hz and 120 Hz) with the left hand re-solved each key. Worst drift is now 5 mm.
+- Checked with full-body and close-up renders and a 1/30 s sequence through the swing and slam (no elbow flips). EditMode 778/778.
+- Not verified: Play mode. The end of the slam (0.5-0.8 s) still blends back to the one-handed idle, so the left hand lets go there; that is intended.

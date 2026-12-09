@@ -68,8 +68,9 @@ public static class PoseLab
         t.rotation = Quaternion.AngleAxis(deg, a) * t.rotation;
     }
 
-    public static Texture2D Render(int size = 360)
+    public static Texture2D Render(int size = 360, float ortho = 1.4f, string center = "pelvis")
     {
+        cam.orthographicSize = ortho;
         // Views: side (from +x), front (from +z), iso (game-like).
         var smr = modelRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
         smr.gameObject.SetActive(true);
@@ -82,7 +83,7 @@ public static class PoseLab
         var mr = tmp.AddComponent<MeshRenderer>(); mr.sharedMaterials = smr.sharedMaterials;
         smr.enabled = false;
 
-        Vector3 c = bones["pelvis"].position;
+        Vector3 c = bones[center].position;
         Vector3[] dirs = { Vector3.right, Vector3.forward, new Vector3(1, 1.1f, -1).normalized, new Vector3(-1, 0.3f, 0) };
         var outTex = new Texture2D(size * dirs.Length, size, TextureFormat.RGB24, false);
         var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
@@ -140,29 +141,74 @@ public static class PoseLab
     }
 
     // Sword axis in hand_r local space, measured once from the mesh (farthest hand-weighted vertex).
-    public static Vector3 swordLocal; public static float swordLength;
+    public static Vector3 swordLocal, edgeLocal; public static float swordLength, pommel;
     public static void MeasureSword()
     {
         var hand = bones["hand_r"];
         var mf = hand.GetComponentInChildren<MeshFilter>(true);
         var M = mf.transform.localToWorldMatrix; float best = 0; Vector3 tip = hand.position;
-        foreach (var p in mf.sharedMesh.vertices)
+        var verts = mf.sharedMesh.vertices;
+        foreach (var p in verts)
         {
             var w = M.MultiplyPoint3x4(p); float dd = (w - hand.position).sqrMagnitude;
             if (dd > best) { best = dd; tip = w; }
         }
         swordLocal = hand.InverseTransformDirection((tip - hand.position).normalized);
         swordLength = Mathf.Sqrt(best);
+        // Edge axis: widest direction across the blade (40-80 % of its length). The sign is the
+        // knuckle side (true edge), taken from the direction to the middle finger.
+        var inv = Quaternion.Inverse(hand.rotation); var cross = new List<Vector3>(); pommel = 0f;
+        foreach (var p in verts)
+        {
+            var l = inv * (M.MultiplyPoint3x4(p) - hand.position); float a = Vector3.Dot(l, swordLocal);
+            pommel = Mathf.Min(pommel, a);
+            if (a > 0.45f * swordLength && a < 0.8f * swordLength) cross.Add(l - swordLocal * a);
+        }
+        Vector3 ortho = Vector3.Cross(swordLocal, Vector3.up).normalized; float bw = 0f;
+        for (int k = 0; k < 180; k += 2)
+        {
+            var d = Quaternion.AngleAxis(k, swordLocal) * ortho; float mn = 1e9f, mx = -1e9f;
+            foreach (var q in cross) { float v = Vector3.Dot(q, d); mn = Mathf.Min(mn, v); mx = Mathf.Max(mx, v); }
+            if (mx - mn > bw) { bw = mx - mn; edgeLocal = d; }
+        }
+        Vector3 knuckles = inv * (bones["middle_01_r"].position - hand.position);
+        if (Vector3.Dot(edgeLocal, knuckles) < 0f) edgeLocal = -edgeLocal;
     }
 
     public static Vector3 SwordTip() { var h = bones["hand_r"]; return h.position + h.TransformDirection(swordLocal) * swordLength; }
 
-    // Point the sword along dir, then roll the hand so its edge plane faces 'up' as well as it can.
-    public static void AimSword(Vector3 dir)
+    // Point the sword along dir and roll it so its true edge faces 'edge' as well as it can.
+    public static void AimSword(Vector3 dir, Vector3 edge)
     {
         var h = bones["hand_r"];
-        Vector3 cur = h.TransformDirection(swordLocal);
-        h.rotation = Quaternion.FromToRotation(cur, dir) * h.rotation;
+        h.rotation = Quaternion.LookRotation(dir, edge) * Quaternion.Inverse(Quaternion.LookRotation(swordLocal, edgeLocal));
+    }
+
+    // Moves the twist of hand about the forearm axis (relative to the rest pose) into the forearm,
+    // keeping the hand's world rotation, so the wrist does not wring.
+    public static void UntwistWrist(string lower, string hand, Quaternion restLocal, float amount = 1f)
+    {
+        var L = bones[lower]; var H = bones[hand];
+        Quaternion world = H.rotation;
+        Quaternion dev = H.localRotation * Quaternion.Inverse(restLocal);
+        Vector3 axis = H.localPosition.normalized;
+        Vector3 r = new Vector3(dev.x, dev.y, dev.z); Vector3 pr = Vector3.Dot(r, axis) * axis;
+        var twist = new Quaternion(pr.x, pr.y, pr.z, dev.w);
+        float m = Mathf.Sqrt(twist.x * twist.x + twist.y * twist.y + twist.z * twist.z + twist.w * twist.w);
+        if (m < 1e-5f) return;
+        twist = new Quaternion(twist.x / m, twist.y / m, twist.z / m, twist.w / m);
+        L.localRotation = L.localRotation * Quaternion.Slerp(Quaternion.identity, twist, amount);
+        H.rotation = world;
+    }
+
+    public static float WristTwist(string hand, Quaternion restLocal)
+    {
+        var H = bones[hand];
+        Quaternion dev = H.localRotation * Quaternion.Inverse(restLocal);
+        Vector3 axis = H.localPosition.normalized;
+        Vector3 r = new Vector3(dev.x, dev.y, dev.z);
+        float t = 2f * Mathf.Atan2(Vector3.Dot(r, axis), dev.w) * Mathf.Rad2Deg;
+        return Mathf.DeltaAngle(0f, t);
     }
 
     public static Dictionary<string, (Vector3 p, Quaternion r)> Capture()
