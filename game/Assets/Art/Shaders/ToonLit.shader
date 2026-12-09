@@ -33,7 +33,7 @@ Shader "Game/ToonLit"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.0 // fwidth antialiasing of the toon step
             #pragma vertex ToonVertex
             #pragma fragment ToonFragment
             #pragma shader_feature_local _ALPHATEST_ON

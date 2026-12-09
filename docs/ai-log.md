@@ -885,3 +885,11 @@
 - Verified: renders from the game camera and close-ups of face and back; EditMode 739/739.
 - Not verified: Play mode in motion; the outline thickness at real game resolution is your call.
 - Unsure: hands next to the sword are still a little messy at close range (fingers are thin at this budget).
+
+## ai-lead 6: game-distance readability
+
+- User feedback: outlines still too thick; at game zoom small shade shapes become single pixels and look noisy; an invisible light follows the hero and shows on walls.
+- Done: outline thickness 0.8 → 0.5, normal threshold 0.65. `ToonForwardPass.hlsl` antialiases the toon step and the rim with `fwidth` (forward pass now `#pragma target 3.0`, fine for WebGL 2). Hero refit with 30 normal-smoothing iterations (new script default). `Player/HeroLight` disabled (not deleted) via MCP; `HeroCharacter.mat` compensates (shadow tint (0.85, 0.8, 0.95), ambient 1.8, rim alpha 0.5).
+- Verified: renders at game zoom and close-up, console clean, EditMode tests. In Play mode I saw the hero "exploded": that was stale GPU skinning because I rebuilt the mesh while Play was running (a CPU bake of the same pose was correct). Lesson: do not rebuild skinned meshes during Play mode.
+- I exited the user's running Play mode to make the scene change persist.
+- Not verified: motion at real resolution.

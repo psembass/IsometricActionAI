@@ -41,9 +41,12 @@ Varyings ToonVertex(Attributes input)
 }
 
 // Hard light/shade split: the core of the cel look.
+// The edge is widened to at least about a pixel on screen (fwidth), so small shapes far from
+// the camera get a clean edge instead of flickering single-pixel shade specks.
 half ToonStep(half value)
 {
-    return smoothstep(_ShadeThreshold - _ShadeSoftness, _ShadeThreshold + _ShadeSoftness, value);
+    half width = max(_ShadeSoftness, fwidth(value) * 0.75h);
+    return smoothstep(_ShadeThreshold - width, _ShadeThreshold + width, value);
 }
 
 // A punctual or extra directional light, banded like the main light.
@@ -112,7 +115,9 @@ half4 ToonFragment(Varyings input) : SV_Target
 
     // Rim: a thin bright edge on the lit side keeps characters readable on dark ground.
     half fresnel = 1.0h - saturate(dot(normalWS, viewDirWS));
-    half rim = smoothstep(_RimThreshold, _RimThreshold + 0.02h, pow(fresnel, _RimPower)) * (0.35h + 0.65h * lit);
+    half rimValue = pow(fresnel, _RimPower);
+    half rimWidth = max(0.02h, fwidth(rimValue));
+    half rim = smoothstep(_RimThreshold, _RimThreshold + rimWidth, rimValue) * (0.35h + 0.65h * lit);
     color += _RimColor.rgb * _RimColor.a * rim;
 
     color += _EmissionColor.rgb;

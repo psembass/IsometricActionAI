@@ -17,7 +17,7 @@ from mathutils import Vector, Matrix
 args = sys.argv[sys.argv.index("--") + 1:]
 NEW_GLB, RIG_FBX, OUT_FBX, OUT_TEX = args[:4]
 TARGET_FACES = int(args[4]) if len(args) > 4 else 48000
-NORMAL_SMOOTH_ITERATIONS = int(args[5]) if len(args) > 5 else 12
+NORMAL_SMOOTH_ITERATIONS = int(args[5]) if len(args) > 5 else 30
 t0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=RIG_FBX)
