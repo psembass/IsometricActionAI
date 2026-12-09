@@ -908,3 +908,10 @@
 - Verified: renders of the Destroyer at 0 / 50 / 79 / 90% wind-up and the Assassin at full flash from the game camera. First flash band (threshold 0.06) covered too much of the body and looked blotchy; 0.12 keeps it on the silhouette.
 - Correction to my own process: I changed `glowThreshold` in the two prefab files with sed instead of through Unity; then confirmed through Unity that both prefabs load 0.12. Next time, edit serialized values through MCP.
 - Not verified: Play mode timing against real swings, cancels and deaths (`OnDisable` and phase checks clear the glow).
+
+## ai-lead 9: attack slots (crowd pacing)
+
+- User feedback: in crowds, enemies in the second line still hit while the front line is stunned; too many enemies can attack at once.
+- Done: `AttackTokenPool` (plain C#, 8 tests): at most N holders, a minimum gap between grants, and an expiry safety net. `EnemyAttackTokens` asset (`Data/Combat/EnemyAttackTokens.asset`: 2 attackers, 0.45 s between starts, unused slot returned after 0.6 s, 3.5 s expiry) shared by both orc prefabs through `EnemyAi.attackTokens`. An enemy asks for a slot only when its attack is ready (`EnemyAttack.IsReady`), holds it through wind-up and hit window, and frees it as soon as recovery starts, or when stunned, dead, disabled or out of the Attack state. Without the asset the old behaviour stays. EditMode 758/758.
+- Not verified: Play mode (no PlayMode tests in the project; editor unfocused). Enemies without a slot currently just stand and face the player inside attack range; circling or backing off is a possible next step.
+- Note: not specced in `/openspec` (the ai-lead branch does not require it); `enemy-attack`/`enemy-ai` specs do not describe this rule yet.

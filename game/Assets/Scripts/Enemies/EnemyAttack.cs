@@ -70,6 +70,9 @@ namespace Game.Enemies
         /// <summary>Full hitbox size in local space, or zero without valid settings.</summary>
         public Vector3 HitboxSize => _settings?.HitboxSize ?? Vector3.zero;
 
+        /// <summary>True between swings once the cooldown is over: a swing request would not be refused for timing.</summary>
+        public bool IsReady => _timeline != null && _timeline.Phase == EnemyAttackPhase.Ready;
+
         public bool IsArmored => _timeline != null && _timeline.IsMoveWindowOpen(MoveWindowType.Armor);
 
         public bool InHitstop => hitstop != null && hitstop.Clock.IsActive;

@@ -183,6 +183,7 @@ MonoBehaviour:
   attack: {fileID: 0}
   animator: {fileID: 8758096203050185984}
   movingParameter: Moving
+  attackTokens: {fileID: 11400000, guid: 92174f8ff795bc040b8771b7b33e88fa, type: 2}
   repathDistance: 0.25
 --- !u!114 &7920900779034150716
 MonoBehaviour:

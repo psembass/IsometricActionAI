@@ -1,4 +1,5 @@
 using Game.Combat;
+using Game.Combat.Moves;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -34,6 +35,9 @@ namespace Game.Enemies
         [Tooltip("Animator bool parameter that is true while the enemy moves. Belongs to this enemy's animator controller.")]
         [SerializeField] private string movingParameter = "Moving";
 
+        [Tooltip("Shared attack slots that limit how many enemies attack at once. Optional: with none every enemy in range may swing.")]
+        [SerializeField] private EnemyAttackTokens attackTokens;
+
         [Tooltip("Metres the target must move from the last destination before a new path is requested.")]
         [SerializeField, Min(0f)] private float repathDistance = 0.25f;
 
@@ -43,6 +47,9 @@ namespace Game.Enemies
         private int _movingHash;
         private bool _moving;
         private bool _warnedNoTarget;
+        private bool _hasToken;
+        private bool _tokenUsed;
+        private float _tokenSince;
 
         private void Awake()
         {
@@ -111,6 +118,11 @@ namespace Game.Enemies
             {
                 agent.isStopped = true;
             }
+        }
+
+        private void OnDisable()
+        {
+            ReleaseToken();
         }
 
         private void OnDestroy()
@@ -206,7 +218,8 @@ namespace Game.Enemies
 
             // Ask for a swing after turning, so the angle is the one the swing will start with. The attack
             // ignores the request while cooling down or outside its start-facing tolerance.
-            if (state == EnemyAiState.Attack && !swinging && attack != null && toTarget != Vector3.zero)
+            UpdateToken(state);
+            if (state == EnemyAiState.Attack && !swinging && attack != null && toTarget != Vector3.zero && MayStartSwing())
             {
                 attack.TryStartSwing(Vector3.SignedAngle(transform.forward, toTarget, Vector3.up));
             }
@@ -241,8 +254,67 @@ namespace Game.Enemies
             }
         }
 
+        // Keeps a slot while the swing threatens (wind-up and hit window) and frees it as soon as the hit window
+        // closes, so the next enemy can start during this one's recovery. A slot that was granted but never
+        // used (facing, cooldown) or that outlived the Attack state is freed too.
+        private void UpdateToken(EnemyAiState state)
+        {
+            if (!_hasToken || attack == null)
+            {
+                return;
+            }
+
+            MovePhase phase = attack.CurrentPhase;
+            if (phase == MovePhase.Startup || phase == MovePhase.Active)
+            {
+                _tokenUsed = true;
+                return;
+            }
+
+            bool unusedTooLong = !_tokenUsed && Time.time - _tokenSince > attackTokens.UnusedSlotSeconds;
+            if (_tokenUsed || unusedTooLong || state != EnemyAiState.Attack)
+            {
+                ReleaseToken();
+            }
+        }
+
+        private bool MayStartSwing()
+        {
+            if (attackTokens == null)
+            {
+                return true;
+            }
+
+            if (_hasToken)
+            {
+                return !_tokenUsed;
+            }
+
+            if (!attack.IsReady || !attackTokens.Pool.TryAcquire(this, Time.time))
+            {
+                return false;
+            }
+
+            _hasToken = true;
+            _tokenUsed = false;
+            _tokenSince = Time.time;
+            return true;
+        }
+
+        private void ReleaseToken()
+        {
+            if (_hasToken && attackTokens != null)
+            {
+                attackTokens.Pool.Release(this);
+            }
+
+            _hasToken = false;
+            _tokenUsed = false;
+        }
+
         private void OnDied()
         {
+            ReleaseToken();
             _machine.Kill();
             if (attack != null)
             {
