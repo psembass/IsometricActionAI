@@ -857,3 +857,14 @@
 - Verified: edit-mode render of a simulated spark and a sample slash arc from the game camera (first version of the trail was a soft fan; reworked into a crescent with a hard white edge).
 - Not verified: anything with frames running. The editor was unfocused, so Play mode does not advance; the trail gating on the Active phase, the shake and the hitstop values are untested in play. Hitstop is now non-zero for the first time, so the `combat-timing` hitstop path runs in a real fight for the first time too.
 - Unsure: whether 8 hitstop frames on the Destroyer's hit on the player feels heavy or sluggish; player spark contact height (0.15 above the capsule centre) was set by eye.
+
+## ai-lead 3: new hero model on the existing rig
+
+- The user allowed commits on this branch and said model generation is available elsewhere (5 models/day). None were spent: the user's own generated `.glb` was already in the project.
+- Blender MCP connected but every call failed ("Incomplete JSON response"; the add-on reports itself outdated), so Blender ran headless from the command line instead.
+- Finding: the player rig is Generic (clips bind by bone path), so the new body has to be skinned to the existing skeleton in its existing rest pose. The generated mesh was the same design in the same T-pose, at half scale, with arms ~16% longer and 7 degrees lower, and 1M faces.
+- Done: `tools/blender/fit_hero_to_rig.py` (scale, decimate to 24k tris, pose the rig's arms onto the new mesh, copy weights from the posed old body, invert linear-blend skinning per vertex back to the rest pose, export FBX + 2048 albedo). `HeroMeshBuilder` (menu Game > Art > Build Hero Mesh) remaps bone indices by name to the original renderer's bone order and reuses its bind poses. The player's renderer now uses `Hero_Body.asset` with `HeroCharacter.mat` (toon, brightened base, cool rim, stronger `HeroLight`), so the black armour reads on the night floor. Old body was ~600k verts; the new one is 28k verts.
+- Verified: re-exporting the old body through the same pipeline gave identical mesh bounds and bind poses to the original asset (so mesh space matches); CPU-baked (`BakeMesh`) renders of idle, attacks, sprint, dash and jump clips deform cleanly with the sword in hand; the repo script reproduces the export; EditMode 735/735.
+- My mistake on the way: the first pose checks rendered the skinned renderer directly in edit mode and showed stale skinning (body identical across clips). Baking the mesh gave the real result.
+- Not verified: Play mode (editor unfocused). The arms are ~14% shorter than the generated art because the rig's bones were not lengthened; legs and head were not fitted separately.
+- Unsure: generator and licence of the `.glb` (marked TO CONFIRM in `docs/assets.md`); the 66 MB `.glb` is left uncommitted.
