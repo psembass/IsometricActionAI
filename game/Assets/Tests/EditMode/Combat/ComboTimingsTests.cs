@@ -316,13 +316,15 @@ namespace Game.Tests.EditMode.Combat
         }
 
         [Test]
-        public void StepFourIsTheDashAttackAndStepFiveIsOutOfRange()
+        public void StepFourIsTheDashAttackStepFiveThePlungeAndSixIsOutOfRange()
         {
             ComboTimings timings = TestTimings.Default();
 
             Assert.AreEqual(ComboTimings.DashAttackStep, 4);
+            Assert.AreEqual(ComboTimings.PlungeStep, 5);
             Assert.AreEqual(timings.DashAttack.move.TotalFrames, timings.GetStep(4).move.TotalFrames);
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => timings.GetStep(5));
+            Assert.AreEqual(timings.Plunge.move.TotalFrames, timings.GetStep(5).move.TotalFrames);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => timings.GetStep(6));
             Assert.AreEqual(3, ComboTimings.StepCount, "the chain still has three attacks");
         }
 

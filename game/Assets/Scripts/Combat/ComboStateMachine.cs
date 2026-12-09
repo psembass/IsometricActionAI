@@ -270,10 +270,19 @@ namespace Game.Combat
             _carriedLungeSeconds = carriedSeconds;
         }
 
+        /// <summary>
+        /// Starts the plunge slam (step 5) at once from any phase: the landing of a downward air attack.
+        /// Raises <see cref="AttackStarted"/> with 5. Call after <see cref="Tick"/> in the same frame.
+        /// </summary>
+        public void StartPlunge()
+        {
+            EnterAttack(ComboTimings.PlungeStep);
+        }
+
         private void PressDuringRecovery()
         {
             int step = _state.Step;
-            if (step == ComboTimings.DashAttackStep)
+            if (step == ComboTimings.DashAttackStep || step == ComboTimings.PlungeStep)
             {
                 // The dash attack has no chain window, but its long recovery can be cut by a new combo.
                 EnterAttack(1);

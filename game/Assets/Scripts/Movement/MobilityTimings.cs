@@ -19,6 +19,8 @@ namespace Game.Movement
         public const float DefaultJumpCrossfade = 0.05f;
         public const float DefaultLandCrossfade = 0.05f;
         public const float DefaultGravity = -25f;
+        public const float DefaultPlungeHang = 0.12f;
+        public const float DefaultPlungeSpeed = 20f;
 
         public MobilityTimings(
             float dashDistance = DefaultDashDistance,
@@ -32,8 +34,12 @@ namespace Game.Movement
             float landingDuration = DefaultLandingDuration,
             float jumpCrossfade = DefaultJumpCrossfade,
             float landCrossfade = DefaultLandCrossfade,
-            float gravity = DefaultGravity)
+            float gravity = DefaultGravity,
+            float plungeHang = DefaultPlungeHang,
+            float plungeSpeed = DefaultPlungeSpeed)
         {
+            PlungeHang = plungeHang;
+            PlungeSpeed = plungeSpeed;
             DashDistance = dashDistance;
             DashDuration = dashDuration;
             DashRecovery = dashRecovery;
@@ -71,6 +77,12 @@ namespace Game.Movement
         public float Gravity { get; }
 
         /// <summary>Vertical speed at takeoff that reaches <see cref="JumpHeight"/> under <see cref="Gravity"/>.</summary>
+        /// <summary>Seconds a plunge hangs in the air (the overhead pose) before it dives.</summary>
+        public float PlungeHang { get; }
+
+        /// <summary>Downward speed of the plunge's dive in m/s (positive).</summary>
+        public float PlungeSpeed { get; }
+
         public float LaunchSpeed => UnityEngine.Mathf.Sqrt(2f * UnityEngine.Mathf.Abs(Gravity) * JumpHeight);
 
         /// <summary>
@@ -137,6 +149,16 @@ namespace Game.Movement
             if (!(LandCrossfade >= 0f))
             {
                 return $"Land crossfade must not be negative (was {LandCrossfade}).";
+            }
+
+            if (!(PlungeHang >= 0f))
+            {
+                return $"Plunge hang must not be negative (was {PlungeHang}).";
+            }
+
+            if (!(PlungeSpeed > 0f))
+            {
+                return $"Plunge speed must be greater than zero (was {PlungeSpeed}).";
             }
 
             if (!(Gravity < 0f))

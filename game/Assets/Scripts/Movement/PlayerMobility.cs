@@ -11,7 +11,8 @@ namespace Game.Movement
     /// the invulnerability flag to the player's health. All dash and jump rules live in the machine.
     /// Runs before <see cref="PlayerCombat"/> (-50) and <see cref="PlayerMovement"/> (0), so both see this
     /// frame's decision. It is the attack gate of <see cref="PlayerCombat"/>: attack presses are dropped
-    /// during a dash's movement and while airborne.
+    /// during a dash's movement and while airborne; in the air the press starts a plunge instead, and the
+    /// plunge's landing starts the combo's plunge slam.
     /// </summary>
     [DefaultExecutionOrder(-60)]
     [RequireComponent(typeof(CharacterController))]
@@ -65,6 +66,9 @@ namespace Game.Movement
         /// <summary>Vertical launch speed on the takeoff frame, otherwise 0.</summary>
         public float LaunchSpeedThisTick => _machine?.LaunchSpeedThisTick ?? 0f;
 
+        /// <summary>Vertical velocity the plunge imposes this frame, or null outside a plunge.</summary>
+        public float? PlungeVerticalVelocity => _machine?.PlungeVerticalVelocity;
+
         /// <inheritdoc />
         public bool BlocksAttackPress
         {
@@ -72,7 +76,7 @@ namespace Game.Movement
             {
                 MobilityPhase phase = Phase;
                 return phase == MobilityPhase.Dash || phase == MobilityPhase.Rising || phase == MobilityPhase.Falling
-                    || (stun != null && stun.IsStunned);
+                    || phase == MobilityPhase.Plunge || (stun != null && stun.IsStunned);
             }
         }
 
@@ -142,6 +146,12 @@ namespace Game.Movement
         {
             _machine.Tick(Time.deltaTime, _controller.isGrounded, movement.VerticalVelocity);
 
+            // The plunge touched the ground: the slam is a combo attack. A stunned player just lands.
+            if (_machine.PlungeLandedThisTick && combat != null && !(stun != null && stun.IsStunned))
+            {
+                combat.StartPlunge();
+            }
+
             // A Dash press while stunned is dropped, not remembered: the player dashes before a hit or after the stun.
             // The combo's Cancel window can refuse: then the press is dropped and the attack carries on.
             if (WasPressed(_dashAction) && !(stun != null && stun.IsStunned) && _machine.CanDash
@@ -186,6 +196,12 @@ namespace Game.Movement
                         combat.StartDashAttack(_machine.DashRemainingDistance, _machine.DashRemainingSeconds);
                     }
 
+                    break;
+
+                case MobilityPhase.Rising:
+                case MobilityPhase.Falling:
+                    // In the air the press becomes a plunge: hang, dive, and slam on landing.
+                    _machine.TryPlunge();
                     break;
 
                 case MobilityPhase.DashRecovery:

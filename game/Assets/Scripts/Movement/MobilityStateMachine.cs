@@ -12,6 +12,12 @@ namespace Game.Movement
         Rising = 3,
         Falling = 4,
         Landing = 5,
+
+        /// <summary>
+        /// Downward air attack: hangs for the plunge hang, then dives at the plunge speed until grounded, where
+        /// it ends with <see cref="MobilityStateMachine.PlungeLandedThisTick"/> (the slam is a combo attack).
+        /// </summary>
+        Plunge = 6,
     }
 
     /// <summary>
@@ -69,6 +75,28 @@ namespace Game.Movement
 
         /// <summary>True while the dash's movement or the jump's rising and falling phases are active.</summary>
         public bool IsAirborne => _phase == MobilityPhase.Rising || _phase == MobilityPhase.Falling;
+
+        /// <summary>True only on the tick a plunge touched the ground and ended.</summary>
+        public bool PlungeLandedThisTick { get; private set; }
+
+        /// <summary>
+        /// The vertical velocity the plunge imposes this tick (0 while hanging, minus the plunge speed while
+        /// diving), or null outside a plunge.
+        /// </summary>
+        public float? PlungeVerticalVelocity =>
+            _phase == MobilityPhase.Plunge ? (_elapsed < _timings.PlungeHang ? 0f : -_timings.PlungeSpeed) : (float?)null;
+
+        /// <summary>Starts a plunge from a jump (rising or falling). False when not airborne from a jump or stopped.</summary>
+        public bool TryPlunge()
+        {
+            if (_stopped || !IsAirborne)
+            {
+                return false;
+            }
+
+            SetPhase(MobilityPhase.Plunge);
+            return true;
+        }
 
         /// <summary>True when <see cref="TryDash"/> would start a dash now. Lets the caller cancel a combo first.</summary>
         public bool CanDash => !_stopped && CanStartAction() && CooldownRemaining <= BoundaryEpsilon;
@@ -173,8 +201,27 @@ namespace Game.Movement
         {
             DashDisplacementThisTick = Vector3.zero;
             LaunchSpeedThisTick = 0f;
+            PlungeLandedThisTick = false;
             if (!(deltaTime > 0f))
             {
+                return;
+            }
+
+            if (_phase == MobilityPhase.Plunge)
+            {
+                // Grounded only counts once the dive has started, so a plunge started at the apex of a low
+                // jump still shows its hang.
+                if (grounded && _elapsed >= _timings.PlungeHang)
+                {
+                    PlungeLandedThisTick = true;
+                    SetPhase(MobilityPhase.None);
+                }
+                else
+                {
+                    _elapsed += deltaTime;
+                }
+
+                DrainCooldown(deltaTime);
                 return;
             }
 

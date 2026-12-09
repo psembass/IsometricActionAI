@@ -48,6 +48,16 @@ namespace Game.Movement
         private static readonly int JumpFallingHash = Animator.StringToHash("Jump_Falling");
         private static readonly int JumpLandingHash = Animator.StringToHash("Jump_Landing");
 
+        // Added by the plunge: holds one frame of the overhead pose while the player hangs and dives. The state
+        // plays at speed 0, so the crossfade's time offset picks the frame.
+        private static readonly int PlungeAirHash = Animator.StringToHash("Plunge_Air");
+
+        [Tooltip("Seconds into the Plunge_Air state's clip (Sword_Regular_C) of the overhead pose held during a plunge.")]
+        [SerializeField, Min(0f)] private float plungeAirPoseSeconds = 0.45f;
+
+        [Tooltip("Seconds of the crossfade into the plunge's overhead pose.")]
+        [SerializeField, Min(0f)] private float plungeAirCrossfade = 0.06f;
+
         // Added by the player-death-and-hud change. Entered only from PlayDeath.
         private static readonly int DeathHash = Animator.StringToHash("Death");
 
@@ -80,7 +90,7 @@ namespace Game.Movement
         private CharacterController _controller;
 
         // Attack animation by move data: one map per step, built on first use. Null while no attack is animated.
-        private readonly MoveAnimationMap[] _attackMaps = new MoveAnimationMap[ComboTimings.DashAttackStep + 1];
+        private readonly MoveAnimationMap[] _attackMaps = new MoveAnimationMap[ComboTimings.LastStep + 1];
         private MoveAnimationMap _attackMap;
         private MoveAnimationData _attackData;
         private int _segment;
@@ -178,6 +188,11 @@ namespace Game.Movement
                 case MobilityPhase.Landing:
                     SetActionSpeed(FitSpeed(jumpLandingClip, timings.LandingDuration));
                     CrossFade(JumpLandingHash, timings.LandCrossfade);
+                    break;
+
+                case MobilityPhase.Plunge:
+                    SetActionSpeed(1f);
+                    animator.CrossFadeInFixedTime(PlungeAirHash, plungeAirCrossfade, 0, plungeAirPoseSeconds);
                     break;
 
                 case MobilityPhase.None:
@@ -353,7 +368,7 @@ namespace Game.Movement
 
         private static string StepName(int step)
         {
-            return step == ComboTimings.DashAttackStep ? "DashAttack" : "Attack" + step;
+            return ComboTimings.StepName(step);
         }
 
         private bool IsStunned => stun != null && stun.IsStunned;

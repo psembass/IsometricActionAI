@@ -26,6 +26,10 @@ namespace Game.Combat
         [Tooltip("Entered from a forward dash. Stands alone: a Chain window on it is not used. After a dash the attack carries on the dash's remaining movement, so the lunge fields here only apply without a dash. Hit values are placeholders to tune against the blade.")]
         [SerializeField] private AttackStepConfig dashAttack = ComboTimings.DefaultDashAttack;
 
+        [Header("Plunge")]
+        [Tooltip("The slam when a downward air attack lands. Stands alone: a Chain window on it is not used.")]
+        [SerializeField] private AttackStepConfig plunge = ComboTimings.DefaultPlunge;
+
         [Header("Input")]
         [Tooltip("Frames before a chain window opens, or before a recovery ends, in which a press is remembered.")]
         [SerializeField, Min(0)] private int inputBufferFrames = 15;
@@ -47,7 +51,8 @@ namespace Game.Combat
                 attackCrossfadeFrames,
                 recoveryCrossfadeFrames,
                 exitCrossfadeFrames,
-                dashAttack);
+                dashAttack,
+                plunge);
         }
 
         // Defaults for a new asset. Every move gets a Cancel window over its whole length, and no hitstop.

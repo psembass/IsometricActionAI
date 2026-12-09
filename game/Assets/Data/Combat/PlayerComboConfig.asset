@@ -160,6 +160,40 @@ MonoBehaviour:
       hitboxCenter: {x: 0.45, y: 0, z: 0.65}
       hitboxSize: {x: 2.5, y: 1.2, z: 2.3}
     stunFrames: 42
+  plunge:
+    move:
+      startupFrames: 3
+      activeFrames: 6
+      recoveryFrames: 36
+      windows:
+      - type: 0
+        startFrame: 3
+        endFrame: 9
+      - type: 2
+        startFrame: 0
+        endFrame: 45
+      hitstopFrames: 10
+      animation:
+        segments:
+        - clip: {fileID: 6926879671862455652, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: Plunge_Slam
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 12
+        active:
+          segmentIndex: 0
+          sourceFrame: 15.72
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 18
+    lungeDistance: 0
+    lungeFrames: 0
+    hit:
+      damage: 35
+      hitboxCenter: {x: 0, y: -0.4, z: 0.3}
+      hitboxSize: {x: 3.4, y: 1.4, z: 3.4}
+    stunFrames: 60
   inputBufferFrames: 15
   attackCrossfadeFrames: 3
   recoveryCrossfadeFrames: 6

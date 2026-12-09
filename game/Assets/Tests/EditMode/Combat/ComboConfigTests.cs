@@ -47,7 +47,7 @@ namespace Game.Tests.EditMode.Combat
             try
             {
                 ComboTimings timings = config.ToTimings();
-                for (int step = 1; step <= ComboTimings.DashAttackStep; step++)
+                for (int step = 1; step <= ComboTimings.LastStep; step++)
                 {
                     MoveData move = timings.GetStep(step).move;
 

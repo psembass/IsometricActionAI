@@ -183,6 +183,12 @@ namespace Game.Combat
         /// As <see cref="StartDashAttack()"/>, but the attack carries on the dash's remaining movement
         /// (<paramref name="carriedDistance"/> m over <paramref name="carriedSeconds"/>) instead of its own lunge.
         /// </summary>
+        /// <summary>Starts the plunge slam at once: the landing of a downward air attack.</summary>
+        public void StartPlunge()
+        {
+            _machine?.StartPlunge();
+        }
+
         public void StartDashAttack(float carriedDistance, float carriedSeconds)
         {
             _machine?.StartDashAttack(carriedDistance, carriedSeconds);

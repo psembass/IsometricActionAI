@@ -41,6 +41,12 @@ namespace Game.Movement
         [SerializeField, Min(0f)] private float jumpCrossfadeSeconds = MobilityTimings.DefaultJumpCrossfade;
         [SerializeField, Min(0f)] private float landCrossfadeSeconds = MobilityTimings.DefaultLandCrossfade;
 
+        [Header("Plunge (attack in the air)")]
+        [Tooltip("Seconds the player hangs in the overhead pose before diving.")]
+        [SerializeField, Min(0f)] private float plungeHangSeconds = MobilityTimings.DefaultPlungeHang;
+        [Tooltip("Downward speed of the dive, m/s. Must be greater than zero.")]
+        [SerializeField, Min(0f)] private float plungeSpeed = MobilityTimings.DefaultPlungeSpeed;
+
         /// <summary>
         /// Builds the immutable snapshot the state machine runs on. <paramref name="gravity"/> (negative)
         /// is the player's own, so the launch speed has a single source of truth.
@@ -59,7 +65,9 @@ namespace Game.Movement
                 landingDuration,
                 jumpCrossfadeSeconds,
                 landCrossfadeSeconds,
-                gravity);
+                gravity,
+                plungeHangSeconds,
+                plungeSpeed);
         }
     }
 }

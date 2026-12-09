@@ -123,9 +123,9 @@ namespace Game.Tests.EditMode.Combat
             foreach (ComboConfig config in LoadAll<ComboConfig>())
             {
                 ComboTimings timings = config.ToTimings();
-                for (int step = 1; step <= ComboTimings.DashAttackStep; step++)
+                for (int step = 1; step <= ComboTimings.LastStep; step++)
                 {
-                    string name = step == ComboTimings.DashAttackStep ? "DashAttack" : $"Attack{step}";
+                    string name = ComboTimings.StepName(step);
                     Assert.IsNull(MoveValidator.Validate(name, timings.GetStep(step).move), config.name);
                 }
             }

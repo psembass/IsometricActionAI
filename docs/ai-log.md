@@ -915,3 +915,15 @@
 - Done: `AttackTokenPool` (plain C#, 8 tests): at most N holders, a minimum gap between grants, and an expiry safety net. `EnemyAttackTokens` asset (`Data/Combat/EnemyAttackTokens.asset`: 2 attackers, 0.45 s between starts, unused slot returned after 0.6 s, 3.5 s expiry) shared by both orc prefabs through `EnemyAi.attackTokens`. An enemy asks for a slot only when its attack is ready (`EnemyAttack.IsReady`), holds it through wind-up and hit window, and frees it as soon as recovery starts, or when stunned, dead, disabled or out of the Attack state. Without the asset the old behaviour stays. EditMode 758/758.
 - Not verified: Play mode (no PlayMode tests in the project; editor unfocused). Enemies without a slot currently just stand and face the player inside attack range; circling or backing off is a possible next step.
 - Note: not specced in `/openspec` (the ai-lead branch does not require it); `enemy-attack`/`enemy-ai` specs do not describe this rule yet.
+
+## ai-lead 10: plunge attack (helm-breaker style)
+
+- User request: more moves; use the jump in combat, e.g. a DMC helm-breaker-like air-to-ground sword attack.
+- Done:
+  - Mobility: new `MobilityPhase.Plunge`. An attack press while rising or falling starts it: the player hangs for `plungeHangSeconds` (0.12) in the overhead pose, then dives at `plungeSpeed` (20 m/s, no gravity) until grounded; the landing tick sets `PlungeLandedThisTick`. No dash or jump during a plunge; `Stop` ends it without a landing. `PlayerMovement` lets the plunge own vertical motion and blocks steering.
+  - Combo: step 5 `ComboTimings.PlungeStep` (outside the chain like the dash attack), `StartPlunge()`, `LastStep`, `StepName`. Default: 3 startup / 6 active / 36 recovery frames, hit 35 damage in a 3.4 × 1.4 × 3.4 m box around the player, 60 stun frames; the asset adds 10 hitstop frames. A press in its recovery starts a new combo.
+  - Animation: `Sword_Regular_C` (24 fps) is reused. New animator states `Plunge_Air` (speed 0, held at 0.45 s: airborne, sword overhead) and `Plunge_Slam` (move animation segments: startup from source frame 12, active 15.72, recovery 18; the impact frames drive the sword into the ground). Checked with a pose strip.
+  - `PlungeImpactFeedback` on Player: camera shake 0.6 and a HitSpark burst at the feet when the slam starts, so it lands heavily even on a miss.
+  - Tests: `MobilityPlungeTests` (8), `ComboPlungeTests` (4), step-range test updated. EditMode 770/770.
+- Spec divergence: `openspec/specs/player-jump` says attack presses are ignored while airborne; on this branch they start the plunge. The spec is not updated (OpenSpec is not required on ai-lead).
+- Not verified: Play mode (feel, dive speed, slam timing, whether enemies under the landing are hit as expected).

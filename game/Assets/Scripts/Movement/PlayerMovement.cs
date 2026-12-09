@@ -126,10 +126,20 @@ namespace Game.Movement
                 _verticalVelocity = mobility.LaunchSpeedThisTick;
             }
 
-            VerticalStep vertical = VerticalMotion.Step(_verticalVelocity, gravity, deltaTime, _controller.isGrounded, groundedVerticalSpeed);
-            _verticalVelocity = vertical.Velocity;
+            float? plunge = mobility != null ? mobility.PlungeVerticalVelocity : null;
+            if (plunge.HasValue)
+            {
+                // The plunge owns the vertical motion: a hang (0), then a dive at constant speed, no gravity.
+                _verticalVelocity = plunge.Value;
+                displacement.y = plunge.Value * deltaTime;
+            }
+            else
+            {
+                VerticalStep vertical = VerticalMotion.Step(_verticalVelocity, gravity, deltaTime, _controller.isGrounded, groundedVerticalSpeed);
+                _verticalVelocity = vertical.Velocity;
+                displacement.y = vertical.Displacement;
+            }
 
-            displacement.y = vertical.Displacement;
             _controller.Move(displacement);
         }
 
@@ -148,6 +158,7 @@ namespace Game.Movement
                 displacement = dashDisplacement;
             }
             else if (!attacking && phase != MobilityPhase.DashRecovery && phase != MobilityPhase.Landing
+                && phase != MobilityPhase.Plunge
                 && !(stun != null && stun.IsStunned))
             {
                 // Not stunned: a stun skips this step, so the player neither moves nor turns.

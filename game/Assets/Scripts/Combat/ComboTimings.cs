@@ -21,6 +21,33 @@ namespace Game.Combat
         /// </summary>
         public const int DashAttackStep = 4;
 
+        /// <summary>
+        /// Step number of the plunge slam: the landing of a downward air attack. Like the dash attack it stands
+        /// outside the chain, is entered from mobility (the plunge touching the ground) and never chains.
+        /// </summary>
+        public const int PlungeStep = 5;
+
+        /// <summary>Highest step number.</summary>
+        public const int LastStep = PlungeStep;
+
+        /// <summary>Placeholder plunge slam: a short startup from the overhead pose, a wide hit around the player.</summary>
+        public static AttackStepConfig DefaultPlunge => new AttackStepConfig(
+            new MoveData
+            {
+                startupFrames = 3,
+                activeFrames = 6,
+                recoveryFrames = 36,
+                windows = new List<MoveWindow>
+                {
+                    new MoveWindow(MoveWindowType.Hit, 3, 9),
+                    new MoveWindow(MoveWindowType.Cancel, 0, 45),
+                },
+            },
+            0f,
+            0,
+            new AttackHitConfig(35, new Vector3(0f, -0.4f, 0.3f), new Vector3(3.4f, 1.4f, 3.4f)),
+            60);
+
         /// <summary>Placeholder dash attack values, tuned in Play mode against the Sword_Dash_RM blade.</summary>
         public static AttackStepConfig DefaultDashAttack => new AttackStepConfig(
             new MoveData
@@ -48,9 +75,14 @@ namespace Game.Combat
             int attackCrossfadeFrames,
             int recoveryCrossfadeFrames,
             int exitCrossfadeFrames,
-            AttackStepConfig? dashAttack = null)
+            AttackStepConfig? dashAttack = null,
+            AttackStepConfig? plunge = null)
         {
-            _steps = new[] { attack1.Clone(), attack2.Clone(), attack3.Clone(), (dashAttack ?? DefaultDashAttack).Clone() };
+            _steps = new[]
+            {
+                attack1.Clone(), attack2.Clone(), attack3.Clone(), (dashAttack ?? DefaultDashAttack).Clone(),
+                (plunge ?? DefaultPlunge).Clone(),
+            };
             InputBufferFrames = inputBufferFrames;
             AttackCrossfadeFrames = attackCrossfadeFrames;
             RecoveryCrossfadeFrames = recoveryCrossfadeFrames;
@@ -70,12 +102,15 @@ namespace Game.Combat
         /// <summary>The dash attack's configuration, the same as <c>GetStep(DashAttackStep)</c>.</summary>
         public AttackStepConfig DashAttack => _steps[DashAttackStep - 1];
 
-        /// <summary>Returns the configuration of an attack. <paramref name="step"/> is 1 to 3, or 4 for the dash attack.</summary>
+        /// <summary>The plunge slam's configuration, the same as <c>GetStep(PlungeStep)</c>.</summary>
+        public AttackStepConfig Plunge => _steps[PlungeStep - 1];
+
+        /// <summary>Returns the configuration of an attack: 1 to 3, 4 for the dash attack, 5 for the plunge slam.</summary>
         public AttackStepConfig GetStep(int step)
         {
-            if (step < 1 || step > DashAttackStep)
+            if (step < 1 || step > LastStep)
             {
-                throw new ArgumentOutOfRangeException(nameof(step), step, "Combo step must be 1 to 4.");
+                throw new ArgumentOutOfRangeException(nameof(step), step, "Combo step must be 1 to 5.");
             }
 
             return _steps[step - 1];
@@ -107,7 +142,7 @@ namespace Game.Combat
                 return $"Exit crossfade frames must not be negative (was {ExitCrossfadeFrames}).";
             }
 
-            for (int step = 1; step <= DashAttackStep; step++)
+            for (int step = 1; step <= LastStep; step++)
             {
                 string error = ValidateStep(step, _steps[step - 1]);
                 if (error != null)
@@ -119,9 +154,20 @@ namespace Game.Combat
             return null;
         }
 
+        /// <summary>Name of a step for messages and animation maps: Attack1-3, DashAttack or Plunge.</summary>
+        public static string StepName(int step)
+        {
+            switch (step)
+            {
+                case DashAttackStep: return "DashAttack";
+                case PlungeStep: return "Plunge";
+                default: return $"Attack{step}";
+            }
+        }
+
         private static string ValidateStep(int step, AttackStepConfig config)
         {
-            string name = step == DashAttackStep ? "DashAttack" : $"Attack{step}";
+            string name = StepName(step);
 
             // Attack3 and the dash attack never chain, so a Chain window on them has no effect and is not checked.
             MoveData move = step < StepCount ? config.move : WithoutChainWindows(config.move);
