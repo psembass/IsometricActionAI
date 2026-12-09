@@ -8874,6 +8874,7 @@ GameObject:
   - component: {fileID: 385497717}
   - component: {fileID: 385497720}
   - component: {fileID: 385497721}
+  - component: {fileID: 385497722}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -9047,8 +9048,8 @@ MonoBehaviour:
   animator: {fileID: 0}
   maxSpeed: 6
   dashAttackClip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
-  plungeAirPoseSeconds: 0.45
   plungeAirCrossfade: 0.06
+  plungeDiveCrossfade: 0.05
   hitClip: {fileID: -8329453844697678848, guid: e586d8163e59cd44984f2ef44968a113, type: 3}
   stun: {fileID: 385497704}
   combat: {fileID: 0}
@@ -9213,6 +9214,27 @@ MonoBehaviour:
   trauma: 0.6
   impactPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
   particlesPerSystem: 24
+--- !u!114 &385497722
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d9ff4c7f63bdc345976c16755644f9f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.DashAfterimages
+  mobility: {fileID: 0}
+  renderers:
+  - {fileID: 485240730}
+  rigidMeshes:
+  - {fileID: 1084093487}
+  material: {fileID: 2100000, guid: 778c389814fa4ea45bdaab0043165169, type: 2}
+  interval: 0.04
+  lifetime: 0.22
+  duringPlunge: 1
 --- !u!1001 &390343232
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11121,6 +11143,11 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: b7cf0372a2c823a4684311c3cb6f0674, type: 3}
   m_PrefabInstance: {fileID: 480956320}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &485240730 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7018914307874261512, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+  m_PrefabInstance: {fileID: 1084093479}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &486025614
 GameObject:
@@ -25140,6 +25167,11 @@ MonoBehaviour:
   capacity: 24
   subdivisions: 4
   emitDuringRecovery: 0
+--- !u!33 &1084093487 stripped
+MeshFilter:
+  m_CorrespondingSourceObject: {fileID: 6433687026162193945, guid: e4f6bb5b35528b246b30ee31d06c3bcc, type: 3}
+  m_PrefabInstance: {fileID: 1084093479}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1088706148
 PrefabInstance:
   m_ObjectHideFlags: 0

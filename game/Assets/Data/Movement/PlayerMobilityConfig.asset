@@ -23,3 +23,5 @@ MonoBehaviour:
   landingDuration: 0.1
   jumpCrossfadeSeconds: 0.05
   landCrossfadeSeconds: 0.05
+  plungeHangSeconds: 0.2
+  plungeSpeed: 20

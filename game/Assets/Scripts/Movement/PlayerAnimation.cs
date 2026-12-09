@@ -48,15 +48,18 @@ namespace Game.Movement
         private static readonly int JumpFallingHash = Animator.StringToHash("Jump_Falling");
         private static readonly int JumpLandingHash = Animator.StringToHash("Jump_Landing");
 
-        // Added by the plunge: holds one frame of the overhead pose while the player hangs and dives. The state
-        // plays at speed 0, so the crossfade's time offset picks the frame.
+        // Added by the plunge: Plunge_Air (Plunge_Rise) lifts the sword overhead while the player hangs, then
+        // Plunge_Dive holds the diving pose from the moment the dive starts until the slam.
         private static readonly int PlungeAirHash = Animator.StringToHash("Plunge_Air");
+        private static readonly int PlungeDiveHash = Animator.StringToHash("Plunge_Dive");
 
-        [Tooltip("Seconds into the Plunge_Air state's clip (Sword_Regular_C) of the overhead pose held during a plunge.")]
-        [SerializeField, Min(0f)] private float plungeAirPoseSeconds = 0.45f;
-
-        [Tooltip("Seconds of the crossfade into the plunge's overhead pose.")]
+        [Tooltip("Seconds of the crossfade into the plunge's overhead raise.")]
         [SerializeField, Min(0f)] private float plungeAirCrossfade = 0.06f;
+
+        [Tooltip("Seconds of the crossfade from the overhead raise into the dive pose.")]
+        [SerializeField, Min(0f)] private float plungeDiveCrossfade = 0.05f;
+
+        private bool _plungeDiving;
 
         // Added by the player-death-and-hud change. Entered only from PlayDeath.
         private static readonly int DeathHash = Animator.StringToHash("Death");
@@ -192,7 +195,8 @@ namespace Game.Movement
 
                 case MobilityPhase.Plunge:
                     SetActionSpeed(1f);
-                    animator.CrossFadeInFixedTime(PlungeAirHash, plungeAirCrossfade, 0, plungeAirPoseSeconds);
+                    _plungeDiving = false;
+                    CrossFade(PlungeAirHash, plungeAirCrossfade);
                     break;
 
                 case MobilityPhase.None:
@@ -201,6 +205,25 @@ namespace Game.Movement
 
                 // DashRecovery: the dash state keeps playing.
             }
+        }
+
+        /// <summary>Switches the plunge from the overhead raise to the dive pose once the dive starts.</summary>
+        private void UpdatePlungeDive()
+        {
+            if (mobility == null || mobility.Phase != MobilityPhase.Plunge)
+            {
+                _plungeDiving = false;
+                return;
+            }
+
+            float? vertical = mobility.PlungeVerticalVelocity;
+            if (_plungeDiving || !vertical.HasValue || vertical.Value >= 0f || IsStunned)
+            {
+                return;
+            }
+
+            _plungeDiving = true;
+            CrossFade(PlungeDiveHash, plungeDiveCrossfade);
         }
 
         private static float RiseSeconds(MobilityTimings timings)
@@ -334,6 +357,8 @@ namespace Game.Movement
         // Runs after PlayerCombat (-50) has ticked and before the animator evaluates.
         private void Update()
         {
+            UpdatePlungeDive();
+
             if (_attackMap == null)
             {
                 // Hitstop also holds a character that is hit while not attacking.

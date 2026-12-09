@@ -25,7 +25,7 @@ MonoBehaviour:
         startFrame: 0
         endFrame: 78
       - type: 1
-        startFrame: 12
+        startFrame: 23
         endFrame: 54
       hitstopFrames: 4
       animation:
@@ -65,7 +65,7 @@ MonoBehaviour:
         startFrame: 0
         endFrame: 85
       - type: 1
-        startFrame: 15
+        startFrame: 27
         endFrame: 60
       hitstopFrames: 4
       animation:
@@ -175,18 +175,18 @@ MonoBehaviour:
       hitstopFrames: 10
       animation:
         segments:
-        - clip: {fileID: 6926879671862455652, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+        - clip: {fileID: 7400000, guid: 15c7476fdc371824aa87f6dc86ee0c85, type: 2}
           animatorState: Plunge_Slam
           stateSpeed: 1
         startup:
           segmentIndex: 0
-          sourceFrame: 12
+          sourceFrame: 0
         active:
           segmentIndex: 0
-          sourceFrame: 15.72
+          sourceFrame: 1
         recovery:
           segmentIndex: 0
-          sourceFrame: 18
+          sourceFrame: 4
     lungeDistance: 0
     lungeFrames: 0
     hit:
