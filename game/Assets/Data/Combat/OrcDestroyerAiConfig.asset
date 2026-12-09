@@ -19,3 +19,33 @@ MonoBehaviour:
   loseAggroRadius: 70
   attackRange: 2
   attackExitMargin: 0.3
+  crowd:
+    enabled: 1
+    ringMargin: 1
+    enterBand: 0.6
+    exitBand: 1.8
+    radialGain: 4
+    maxSpeed: 2.5
+    acceleration: 10
+    strafeSpeed: 1.2
+    strafeSecondsMin: 0.9
+    strafeSecondsMax: 2.4
+    flipChance: 0.45
+    pauseChance: 0.25
+    pauseSecondsMin: 0.3
+    pauseSecondsMax: 0.9
+    spacingRadius: 1.6
+    spacingStrength: 2.5
+    stepBackInset: 0.7
+    stepBackChance: 0.4
+    stepBackSpeed: 2
+    stepBackSeconds: 0.45
+    stepBackCooldown: 1.2
+    feintChance: 0.12
+    feintSpeed: 3.2
+    feintInSeconds: 0.22
+    feintOutSeconds: 0.35
+    tauntChance: 0.2
+    tauntSeconds: 3
+    tauntCooldown: 6
+    engageTimeout: 1.5

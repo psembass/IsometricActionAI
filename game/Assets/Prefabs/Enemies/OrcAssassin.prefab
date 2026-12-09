@@ -186,6 +186,13 @@ MonoBehaviour:
   movingParameter: Moving
   attackTokens: {fileID: 11400000, guid: 92174f8ff795bc040b8771b7b33e88fa, type: 2}
   repathDistance: 0.25
+  moveXParameter: MoveX
+  moveZParameter: MoveZ
+  locomotionDampSeconds: 0.12
+  tauntStates:
+  - Taunt1
+  - Taunt2
+  tauntCrossfadeSeconds: 0.2
 --- !u!114 &579566437411337489
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -223,6 +230,8 @@ MonoBehaviour:
   health: {fileID: 0}
   attack: {fileID: 0}
   ai: {fileID: 0}
+  agent: {fileID: 0}
+  hitstop: {fileID: 0}
 --- !u!114 &6150643976227362060
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -30,6 +30,12 @@ namespace Game.Enemies
         [Tooltip("Extra metres beyond the attack range before an attacking enemy resumes the chase. Stops flicker at the edge.")]
         [SerializeField, Min(0f)] private float attackExitMargin = 0.3f;
 
+        [Tooltip("How this enemy behaves while it waits for an attack slot: the ring around the player, strafing, spacing, step-backs, feints and taunts.")]
+        [SerializeField] private EnemyCrowdSettings crowd = new EnemyCrowdSettings();
+
+        /// <summary>The crowd tuning as authored (call <see cref="EnemyCrowdSettings.Sanitize"/> before use).</summary>
+        public EnemyCrowdSettings Crowd => crowd ??= new EnemyCrowdSettings();
+
         public EnemyAiSettings ToSettings() => new EnemyAiSettings(
             moveSpeed, acceleration, turnSpeedDegrees, aggroRadius, loseAggroRadius, attackRange, attackExitMargin);
     }

@@ -1039,3 +1039,44 @@
 - Checked: no console errors. Rendered the game camera at three positions across the arena; the torch pools and shadows render normally.
 - Not verified in Play mode: whether the flicker is gone while moving the player.
 - Not committed: `FortArena.unity` also holds the user's own torch moves, so the scene was left for the user to commit.
+
+## ai-lead 20: waiting enemies circle the player like a DMC crowd
+
+- Before: an enemy in attack range without an attack slot stood still until a slot freed.
+- Now an enemy near the player that has no slot holds a ring just outside its attack range (attack range + `ringMargin`, so 2.5 m for the Assassin and 3.0 m for the Destroyer) and keeps facing the player.
+  - It strafes sideways in legs of random length and direction, with pauses between them.
+  - Neighbours closer than the spacing radius push it away. A neighbour ahead of its strafe reverses the strafe, at most once per shortest leg.
+  - When the player comes within ring - `stepBackInset` it may step back quickly (one roll per cooldown).
+  - Now and then it feints: it steps in and walks back out to where it started, without taking a slot.
+  - After a cooldown it may taunt, standing still.
+- When a slot is free, a ready enemy on the ring takes it, breaks off and attacks through the existing Chase and Attack rules. The slot is kept while it closes in (`engageTimeout`, 1.5 s). The unused-slot timer of `EnemyAttackTokens` now starts when the enemy reaches attack range.
+- A stun (hit, knockback, parry) stops the circling. The enemy picks it up again when the stun ends. A parry hold-off keeps the enemy from being ready, so it circles instead of taking a slot.
+- Code:
+  - Decisions are in plain C#: `CrowdCircler` (modes, timers, random rolls in a fixed order) and `CrowdSteering` (ring and circle-zone rules with hysteresis, the velocity for each mode, separation and blocked-ahead checks).
+  - `EnemyCrowdRegistry` lists the living enemies, so no scene search is needed. `EnemyCrowdSettings` holds the tuning, as a "Crowd" section in each `Orc*AiConfig`.
+  - `EnemyAi` moves a circling enemy with `NavMeshAgent.Move` (it stays on the navmesh, with no path) and writes the local velocity to new `MoveX`/`MoveZ` animator floats.
+  - With no attack slots, no attack component or the crowd turned off, the enemy behaves as before.
+- Animation, all through MCP:
+  - Clips the orcs have:
+    - Assassin: atack1-26, backwalkshield, death1-4, dodge, gethit, idle1-5, jump, run, run2, run3, sneakcrunchback, sneakwalk, sneakwalk (2), strafeleft, straferight, walk, walk3, walkshield.
+    - Destroyer: atack1-12, death1-4, dodge, gethit, idle1-5, jump, rage, rage2, run1-3, sneakwalk, strafeleft, straferight, walk1-3.
+  - Previously used: idle1, run/run1, atack17/atack1, gethit (Hit and Stagger) and death1.
+  - Move is now a 2D freeform blend tree "Locomotion" on MoveX/MoveZ: idle at the centre, walk forward, run at the type's top speed, strafeleft and straferight, and a back walk.
+    - The Assassin uses `backwalkshield` for the back walk.
+    - The Destroyer has no back-walk clip, so it uses `walk1` with time scale -1.
+  - New states Taunt1 and Taunt2: Assassin idle2 and idle3, Destroyer rage and rage2. Each returns to Idle near its end, and leaves at once on Moving, Attacking or Hit.
+  - The strafe, back and walk clips were set to loop in their import settings, keeping their file IDs. The Asset Store folder is git-ignored, so this import change is only in this checkout.
+- Tunables per type: the Destroyer strafes slower (1.2 m/s), feints less and taunts more; the Assassin feints more and steps back more often.
+- Tests: 35 new (`CrowdCirclerTests`, `CrowdSteeringTests`, `EnemyCrowdSettingsTests`). EditMode 937/937. Console clean.
+- Checked in Play mode in FortArena, through MCP. The player stood still and was made invulnerable, and 4 extra orcs were spawned at runtime (nothing saved).
+  - The enemies hold the ring (circling distance 1.6-3.5 m) and face the player within 4 degrees.
+  - Over 24 s the samples showed every mode: strafe 307, pause 66, step back 51, feint 44, taunt 27. Strafe directions flipped 78 times.
+  - At most two enemies engaged at once.
+  - A parried enemy circled again 1.3 s after its stagger. Right after a crowd hold-off, 5 of 7 enemies were circling.
+  - The Destroyer's rage taunt plays.
+- Fixed during the check: `Animator.HasState` is false in `Awake`, so the taunt states are now looked up on the first taunt.
+- Not verified: how it looks and feels (I only read numbers, never watched it), with the player moving and attacking.
+  - Whether the strafe and back-walk clips match the motion: there is no foot-sliding check, and the Destroyer's reversed walk1 may look odd.
+  - What the Assassin's idle2 and idle3 look like as taunts (chosen by name; it has no rage clip). The Assassin taunt animation was not seen in the sampled window.
+  - The closest two enemies came was 0.87 m. That was usually an engaged or attacking enemy passing one on the ring, so `spacingStrength` may need raising.
+- Unsure: during the check, `Application.runInBackground` was switched on so the unfocused editor kept ticking. In the editor that writes `PlayerSettings.runInBackground`, so it was set back to false; `ProjectSettings.asset` shows no change for it.
