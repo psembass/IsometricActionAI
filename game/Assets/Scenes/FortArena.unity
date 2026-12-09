@@ -8875,6 +8875,8 @@ GameObject:
   - component: {fileID: 385497720}
   - component: {fileID: 385497721}
   - component: {fileID: 385497722}
+  - component: {fileID: 385497724}
+  - component: {fileID: 385497723}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -9016,6 +9018,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  guard: {fileID: 0}
   maxColliders: 16
 --- !u!114 &385497711
 MonoBehaviour:
@@ -9050,6 +9053,10 @@ MonoBehaviour:
   dashAttackClip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
   plungeAirCrossfade: 0.06
   plungeDiveCrossfade: 0.05
+  guard: {fileID: 0}
+  guardHoldSeconds: 0.3
+  parryReplaySeconds: 0.08
+  parryReplaySpeed: 2
   hitClip: {fileID: -8329453844697678848, guid: e586d8163e59cd44984f2ef44968a113, type: 3}
   stun: {fileID: 385497704}
   combat: {fileID: 0}
@@ -9082,6 +9089,7 @@ MonoBehaviour:
   combat: {fileID: 0}
   mobility: {fileID: 0}
   stun: {fileID: 385497704}
+  guard: {fileID: 0}
 --- !u!143 &385497714
 CharacterController:
   m_ObjectHideFlags: 0
@@ -9235,6 +9243,47 @@ MonoBehaviour:
   interval: 0.04
   lifetime: 0.22
   duringPlunge: 1
+--- !u!114 &385497723
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e0a58313ccfae649be1609dc28bd039, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.GuardFeedback
+  guard: {fileID: 385497724}
+  blockSparkPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
+  parrySparkPrefab: {fileID: 2169187763193325738, guid: aa25771e7c19b10438a66046b083e824, type: 3}
+  blockEmitCounts: 080000000100000001000000
+  parryEmitCounts: 280000000200000002000000
+  contactHeight: 0.15
+  contactDistance: 0.6
+  shakeChannel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
+  blockTrauma: 0.15
+  parryTrauma: 0.45
+--- !u!114 &385497724
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 385497702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2bd4996797e38041a14cd05ef8a7086, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerGuard
+  config: {fileID: 11400000, guid: 5064841ebb509434f9f57397280c05ee, type: 2}
+  inputActions: {fileID: 0}
+  health: {fileID: 0}
+  combat: {fileID: 0}
+  mobility: {fileID: 0}
+  stun: {fileID: 0}
+  hitstop: {fileID: 0}
 --- !u!1001 &390343232
 PrefabInstance:
   m_ObjectHideFlags: 0

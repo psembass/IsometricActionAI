@@ -24,8 +24,12 @@ namespace Game.Combat
         /// <summary>Frames of hitstop for both sides when the hit removes HP. <see cref="Health"/> ignores it.</summary>
         public readonly int HitstopFrames;
 
-        public DamageInfo(int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f, int hitstopFrames = 0)
+        /// <summary>True when the player's guard blocked the hit and only chip damage is left.</summary>
+        public readonly bool Guarded;
+
+        public DamageInfo(int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f, int hitstopFrames = 0, bool guarded = false)
         {
+            Guarded = guarded;
             HitstopFrames = hitstopFrames;
             Amount = amount;
             Source = source;

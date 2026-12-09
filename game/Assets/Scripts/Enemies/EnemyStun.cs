@@ -19,7 +19,7 @@ namespace Game.Enemies
     /// </summary>
     [DefaultExecutionOrder(-10)]
     [DisallowMultipleComponent]
-    public sealed class EnemyStun : MonoBehaviour
+    public sealed class EnemyStun : MonoBehaviour, IParryable
     {
         [Tooltip("Stun tuning of this enemy type. Required: without it the enemy is never stunned.")]
         [SerializeField] private EnemyStunConfig config;
@@ -110,6 +110,29 @@ namespace Game.Enemies
                 return;
             }
 
+            StartStun(seconds);
+        }
+
+        /// <summary>
+        /// The player parried this enemy's swing: cancels it and stuns the enemy for <paramref name="seconds"/>
+        /// scaled by this type's stun scale, even through an Armor window. Does nothing when dead or unconfigured.
+        /// </summary>
+        public void Stagger(float seconds)
+        {
+            if (_settings == null || health == null || health.IsDead)
+            {
+                return;
+            }
+
+            float scaled = _settings.StunSecondsFor(seconds, health.CurrentHp, armored: false);
+            if (scaled > 0f)
+            {
+                StartStun(scaled);
+            }
+        }
+
+        private void StartStun(float seconds)
+        {
             if (attack != null)
             {
                 attack.Cancel();

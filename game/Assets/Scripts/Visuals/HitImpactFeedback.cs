@@ -79,6 +79,12 @@ namespace Game.Visuals
 
         private void OnDamaged(DamageResult result)
         {
+            // Chip damage through the guard has its own feedback (GuardFeedback).
+            if (result.Info.Guarded)
+            {
+                return;
+            }
+
             Vector3 centre = transform.position + Vector3.up * contactHeight;
             Vector3 away = transform.forward * -1f;
             GameObject source = result.Info.Source;

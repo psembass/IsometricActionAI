@@ -21,6 +21,9 @@ namespace Game.Combat
 
         [SerializeField] private LayerMask hitMask = ~0;
 
+        [Tooltip("Optional. Raises the damage of the counter attack after a parry. Found on this object when empty.")]
+        [SerializeField] private PlayerGuard guard;
+
         [Tooltip("Most colliders one overlap query can return. Extra colliders are ignored with a one-time warning.")]
         [SerializeField, Min(1)] private int maxColliders = 16;
 
@@ -45,6 +48,11 @@ namespace Game.Combat
                 self = GetComponent<HealthComponent>();
             }
 
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
+            }
+
             _scanner = new HitScanner(maxColliders, name, this);
         }
 
@@ -66,7 +74,7 @@ namespace Game.Combat
                 hitMask,
                 attacker,
                 combat.HitSwingIdThisTick,
-                hit.damage,
+                guard != null ? guard.DamageFor(combat.HitSwingIdThisTick, hit.damage) : hit.damage,
                 gameObject,
                 stepConfig.StunSeconds,
                 stepConfig.move.hitstopFrames,

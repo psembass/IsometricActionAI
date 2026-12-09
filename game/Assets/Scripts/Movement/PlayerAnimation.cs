@@ -61,6 +61,24 @@ namespace Game.Movement
 
         private bool _plungeDiving;
 
+        // Added by the guard change. Plays Sword_Block at ActionSpeed: the raise, then held at guardHoldSeconds.
+        private static readonly int GuardHash = Animator.StringToHash("Guard");
+
+        [Tooltip("Optional. Its guard raises, parries and drops crossfade the Guard animation. Found on this object when empty.")]
+        [SerializeField] private PlayerGuard guard;
+
+        [Tooltip("Seconds into Sword_Block at which the guard pose is fully up; the clip is held there while guarding.")]
+        [SerializeField, Min(0f)] private float guardHoldSeconds = 0.3f;
+
+        [Tooltip("Seconds into Sword_Block from which a parry replays the raise, a short snap back into the hold.")]
+        [SerializeField, Min(0f)] private float parryReplaySeconds = 0.08f;
+
+        [Tooltip("Playback speed of the parry snap.")]
+        [SerializeField, Min(0.01f)] private float parryReplaySpeed = 2f;
+
+        private float _guardClipSeconds;
+        private float _guardClipSpeed;
+
         // Added by the player-death-and-hud change. Entered only from PlayDeath.
         private static readonly int DeathHash = Animator.StringToHash("Death");
 
@@ -122,6 +140,11 @@ namespace Game.Movement
                 stun = GetComponent<PlayerStun>();
             }
 
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
+            }
+
             if (animator == null)
             {
                 Debug.LogError($"{nameof(PlayerAnimation)} found no Animator on the player or its children.", this);
@@ -140,6 +163,13 @@ namespace Game.Movement
             {
                 mobility.PhaseChanged += OnMobilityPhaseChanged;
             }
+
+            if (guard != null)
+            {
+                guard.Started += OnGuardStarted;
+                guard.Ended += OnGuardEnded;
+                guard.Parried += OnParried;
+            }
         }
 
         private void OnDisable()
@@ -153,6 +183,76 @@ namespace Game.Movement
             {
                 mobility.PhaseChanged -= OnMobilityPhaseChanged;
             }
+
+            if (guard != null)
+            {
+                guard.Started -= OnGuardStarted;
+                guard.Ended -= OnGuardEnded;
+                guard.Parried -= OnParried;
+            }
+        }
+
+        private void OnGuardStarted()
+        {
+            if (IsStunned)
+            {
+                return;
+            }
+
+            StopAttackAnimation();
+            PlayGuardFrom(0f, 1f);
+        }
+
+        private void OnParried(GameObject attacker)
+        {
+            if (guard.IsGuarding && !IsStunned)
+            {
+                PlayGuardFrom(parryReplaySeconds, parryReplaySpeed);
+            }
+        }
+
+        /// <summary>
+        /// Back to idle or run, unless a dash, jump, attack or stun already took over this frame (they crossfade
+        /// themselves). An attack pressed out of the guard crossfades after this, from PlayerCombat.
+        /// </summary>
+        private void OnGuardEnded()
+        {
+            bool free = (mobility == null || mobility.Phase == MobilityPhase.None) && (combat == null || !combat.IsBusy);
+            if (!enabled || IsStunned || !free)
+            {
+                return;
+            }
+
+            CrossFade(LocomotionHash, GuardCrossfadeSeconds());
+        }
+
+        private void PlayGuardFrom(float seconds, float speed)
+        {
+            _guardClipSeconds = seconds;
+            _guardClipSpeed = speed;
+            SetActionSpeed(seconds < guardHoldSeconds ? speed : 0f);
+            animator.CrossFadeInFixedTime(GuardHash, GuardCrossfadeSeconds(), 0, seconds);
+        }
+
+        /// <summary>Plays the raise until the hold time, then freezes the Guard state there while the guard is up.</summary>
+        private void UpdateGuardHold()
+        {
+            if (guard == null || !guard.IsGuarding || _guardClipSeconds >= guardHoldSeconds)
+            {
+                return;
+            }
+
+            _guardClipSeconds += Time.deltaTime * _guardClipSpeed * HitstopTimeScale;
+            if (_guardClipSeconds >= guardHoldSeconds)
+            {
+                SetActionSpeed(0f);
+            }
+        }
+
+        private float GuardCrossfadeSeconds()
+        {
+            GuardSettings settings = guard != null ? guard.Settings : null;
+            return settings != null ? settings.GuardCrossfadeSeconds : ExitCrossfadeSeconds();
         }
 
         /// <summary>
@@ -358,6 +458,7 @@ namespace Game.Movement
         private void Update()
         {
             UpdatePlungeDive();
+            UpdateGuardHold();
 
             if (_attackMap == null)
             {

@@ -1,0 +1,152 @@
+using Game.Combat;
+using UnityEngine;
+
+namespace Game.Visuals
+{
+    /// <summary>
+    /// Visual impact of the player's guard: a spark burst between the player and the attacker on a block, a
+    /// bigger one and a camera shake on a parry. Each spark is one pooled instance whose particle systems are
+    /// emitted on demand, so guarded hits never instantiate anything.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class GuardFeedback : MonoBehaviour
+    {
+        [SerializeField, Tooltip("Guard to listen to. Found on this object when empty.")]
+        private PlayerGuard guard;
+
+        [SerializeField, Tooltip("Spark of a block: a root with child particle systems in world space. Optional.")]
+        private GameObject blockSparkPrefab;
+
+        [SerializeField, Tooltip("Spark of a parry. Optional; may be the same prefab as the block's.")]
+        private GameObject parrySparkPrefab;
+
+        [SerializeField, Tooltip("Particles emitted per child system on a block, in child order. Missing entries use the last value.")]
+        private int[] blockEmitCounts = { 8, 1, 1 };
+
+        [SerializeField, Tooltip("Particles emitted per child system on a parry, in child order. Missing entries use the last value.")]
+        private int[] parryEmitCounts = { 40, 2, 2 };
+
+        [SerializeField, Min(0f), Tooltip("Height of the contact point above the player's origin.")]
+        private float contactHeight = 0.15f;
+
+        [SerializeField, Min(0f), Tooltip("Contact point offset from the player toward the attacker (the sword in front).")]
+        private float contactDistance = 0.6f;
+
+        [SerializeField, Tooltip("Camera shake channel. Optional.")]
+        private CameraShakeChannel shakeChannel;
+
+        [SerializeField, Range(0f, 1f), Tooltip("Trauma added by a block.")]
+        private float blockTrauma = 0.15f;
+
+        [SerializeField, Range(0f, 1f), Tooltip("Trauma added by a parry.")]
+        private float parryTrauma = 0.45f;
+
+        private Spark _blockSpark;
+        private Spark _parrySpark;
+
+        private struct Spark
+        {
+            public Transform Root;
+            public ParticleSystem[] Systems;
+        }
+
+        private void Awake()
+        {
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
+            }
+
+            if (guard == null)
+            {
+                Debug.LogError($"{nameof(GuardFeedback)} on '{name}' has no {nameof(PlayerGuard)}.", this);
+                enabled = false;
+                return;
+            }
+
+            _blockSpark = CreateSpark(blockSparkPrefab, "block");
+            _parrySpark = CreateSpark(parrySparkPrefab, "parry");
+            guard.Blocked += OnBlocked;
+            guard.Parried += OnParried;
+        }
+
+        private void OnDestroy()
+        {
+            if (guard != null)
+            {
+                guard.Blocked -= OnBlocked;
+                guard.Parried -= OnParried;
+            }
+
+            DestroySpark(_blockSpark);
+            DestroySpark(_parrySpark);
+        }
+
+        private void OnBlocked(GameObject attacker)
+        {
+            Emit(_blockSpark, blockEmitCounts, attacker);
+            Shake(blockTrauma);
+        }
+
+        private void OnParried(GameObject attacker)
+        {
+            Emit(_parrySpark, parryEmitCounts, attacker);
+            Shake(parryTrauma);
+        }
+
+        private void Shake(float trauma)
+        {
+            if (shakeChannel != null && trauma > 0f)
+            {
+                shakeChannel.Raise(trauma);
+            }
+        }
+
+        private void Emit(Spark spark, int[] counts, GameObject attacker)
+        {
+            if (spark.Root == null)
+            {
+                return;
+            }
+
+            Vector3 toward = transform.forward;
+            if (attacker != null)
+            {
+                Vector3 flat = attacker.transform.position - transform.position;
+                flat.y = 0f;
+                if (flat.sqrMagnitude > 0.0001f)
+                {
+                    toward = flat.normalized;
+                }
+            }
+
+            Vector3 position = transform.position + Vector3.up * contactHeight + toward * contactDistance;
+            spark.Root.SetPositionAndRotation(position, Quaternion.LookRotation(toward, Vector3.up));
+            for (int i = 0; i < spark.Systems.Length; i++)
+            {
+                int count = counts.Length == 0 ? 1 : counts[Mathf.Min(i, counts.Length - 1)];
+                spark.Systems[i].Emit(count);
+            }
+        }
+
+        private Spark CreateSpark(GameObject prefab, string label)
+        {
+            if (prefab == null)
+            {
+                return default;
+            }
+
+            GameObject instance = Instantiate(prefab);
+            instance.name = $"{prefab.name} ({label}, {name})";
+            return new Spark { Root = instance.transform, Systems = instance.GetComponentsInChildren<ParticleSystem>() };
+        }
+
+        private static void DestroySpark(Spark spark)
+        {
+            if (spark.Root != null)
+            {
+                Destroy(spark.Root.gameObject);
+            }
+        }
+    }
+}

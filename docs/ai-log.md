@@ -973,3 +973,20 @@
   - The Rise and Dive clips are resampled (30 Hz and 120 Hz) with the left hand re-solved each key. Worst drift is now 5 mm.
 - Checked with full-body and close-up renders and a 1/30 s sequence through the swing and slam (no elbow flips). EditMode 778/778.
 - Not verified: Play mode. The end of the slam (0.5-0.8 s) still blends back to the one-handed idle, so the left hand lets go there; that is intended.
+
+## ai-lead 15: guard and parry (Royal Guard style)
+
+- Task from the lead session: hold to block hits from the front, press just before a hit lands to parry (no damage, hitstop, spark, attacker staggered, counter window), using the hero's unused `Sword_Block` clip.
+- Rules (plain C#, `Scripts/Combat/Guard/`): `GuardStateMachine` with `GuardSettings`, tuned in `Data/Combat/PlayerGuardConfig.asset` (frames at 60 fps):
+  - Block: hits within a 150 degree arc in front lose all but 20 % of their damage (at least 1 HP), with no stun. Hits from behind land in full.
+  - Parry: a hit within 9 frames of a guard press is parried. A press within 30 frames of the previous press opens no parry window, so mashing only blocks. Several hits in the same window are all parried.
+  - Counter: a parry opens a 45-frame window; the first attack started in it deals 1.5x damage on all its hits.
+  - Parry stagger 72 frames (scaled by the enemy's stun scale, so the Destroyer recovers in half the time), through Armor windows. Hitstop 10 frames on a parry, 4 on a block, both sides.
+- Hook: `Health.Interceptor` (`IDamageInterceptor`) sees every hit that is not ignored for death or invulnerability. `DamageInfo` got an optional `Guarded` flag so `HitImpactFeedback` skips chip hits. Enemies get staggered through `IParryable`, implemented by `EnemyStun.Stagger`, so Combat does not reference Enemies.
+- Adapter `PlayerGuard` (execution order -55, between mobility and combat): a fresh press cuts a combo through its Cancel windows, a dash recovery or a landing; holding raises the guard once the player is free. Release, an attack press, a dash or jump, a stun or death drop it. While guarding the player stands still but turns toward the move input, to aim the block.
+- Input: new `Player/Guard` action bound to right mouse, Q and gamepad right shoulder.
+- Animation: new `Guard` state (`Sword_Block` at ActionSpeed) in `Player.controller`. `PlayerAnimation` plays the raise and holds the clip at 0.3 s (the pose is up from 0.2 to 0.5 s in the clip); a parry replays the raise from 0.08 s at double speed as a snap. `GuardFeedback` emits the `HitSpark` prefab (small on a block, big on a parry) and shakes the camera.
+- Scene (via MCP, console checked, no new errors): `PlayerGuard` and `GuardFeedback` on the Player.
+- Tests: 38 new (`GuardStateMachineTests`, including the Health interceptor). EditMode 816/816.
+- Not verified in Play mode: the feel of the 9-frame window against the orcs' wind-ups, the guard pose and parry snap in motion, the spark placement, and the counter damage. Unsure: whether blocking should be allowed to cancel attacks at any point of a swing (it follows the Cancel windows, which currently cover every whole move). No guard meter or guard break yet.
+- Noticed, not touched: the console has repeated errors about `Player/CharacterModel/Skinned_Mesh_0.001` ("data for mesh 'Hero_Body' does not match"); they came before this task.

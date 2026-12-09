@@ -46,6 +46,10 @@ namespace Game.Movement
         [Tooltip("Optional. While it is stunned, move input is ignored and the player does not turn; gravity still applies. Found on this object when empty.")]
         [SerializeField] private PlayerStun stun;
 
+        [Header("Guard")]
+        [Tooltip("Optional. While the guard is up the player stands still but turns toward the move input, to aim the block. Found on this object when empty.")]
+        [SerializeField] private PlayerGuard guard;
+
         private CharacterController _controller;
         private InputAction _moveAction;
         private MovementSolver _solver;
@@ -82,6 +86,11 @@ namespace Game.Movement
             if (stun == null)
             {
                 stun = GetComponent<PlayerStun>();
+            }
+
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
             }
         }
 
@@ -163,7 +172,8 @@ namespace Game.Movement
             {
                 // Not stunned: a stun skips this step, so the player neither moves nor turns.
                 Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-                var settings = new MovementSettings(maxSpeed, turnDegreesPerSecond);
+                bool guarding = guard != null && guard.IsGuarding;
+                var settings = new MovementSettings(guarding ? 0f : maxSpeed, turnDegreesPerSecond);
                 MovementState state = _solver.Step(input, ResolveCameraYaw(), deltaTime, settings);
                 displacement = state.Velocity * deltaTime;
                 transform.rotation = Quaternion.Euler(0f, state.YawDegrees, 0f);
