@@ -899,4 +899,4 @@
 - User feedback: outlines look pixelated.
 - Done: `InkOutline.shader` uses soft thresholds (depth: smoothstep 0.5×–1× threshold; normals 0.7×–1×) instead of a hard `step`, so pixels the edge only grazes get partial ink. First try (fade centred on the threshold) made some wall lines faint; now every old line keeps full ink and only gains a soft fringe. FXAA on Main Camera.
 - Verified: zoomed before/after crops of the wall edge and characters from the game camera.
-- Open: the FXAA camera setting was set while the user was in Play mode, so it is lost on exit; it must be re-applied in edit mode (I did not stop their Play session this time).
+- FXAA was first set during the user's Play session (lost on exit); re-applied in edit mode after the user confirmed. Scene diff is the one `m_Antialiasing` line.
