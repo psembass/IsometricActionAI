@@ -1,6 +1,8 @@
 using System;
 using Game.Combat;
+using Game.Combat.Moves;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Game.Enemies
 {
@@ -9,8 +11,11 @@ namespace Game.Enemies
     /// leaves the enemy alive and carries a stun (scaled by this enemy's <see cref="EnemyStunConfig"/>)
     /// cancels the running swing, starts the stun on the plain C# <see cref="EnemyStunTimer"/> and puts
     /// <see cref="EnemyAi"/> into Stunned. When the stun ends it raises the swing cooldown to the post-stun
-    /// delay, so the orc does not swing at once. The component is disabled while the enemy is not stunned,
-    /// so <see cref="Update"/> costs nothing until a stun.
+    /// delay, so the orc does not swing at once. A hit with a knockback also pushes the enemy away from the
+    /// attacker (<see cref="KnockbackRules"/>, scaled by this type's knockback scale) with the plain C#
+    /// <see cref="KnockbackSlide"/>: through the NavMeshAgent, so it stays on the navmesh, after the hit's
+    /// hitstop, and with the stun stretched to cover the slide so the AI never fights it. The component is
+    /// disabled while the enemy is not stunned, so <see cref="Update"/> costs nothing until a stun.
     /// <para>
     /// Execution order -10 lets a stun that ends this frame hand control back to <see cref="EnemyAi"/>
     /// before its own Update. The stun arrives in the player's LateUpdate, before
@@ -34,7 +39,15 @@ namespace Game.Enemies
         [Tooltip("AI that is put into Stunned. Found on this object when empty. Optional.")]
         [SerializeField] private EnemyAi ai;
 
+        [Tooltip("Moves the enemy during a knockback, staying on the navmesh. Found on this object when empty; without it the transform moves.")]
+        [SerializeField] private NavMeshAgent agent;
+
+        [Tooltip("The knockback waits for this enemy's hitstop to end. Found on this object when empty. Optional.")]
+        [SerializeField] private HitstopComponent hitstop;
+
         private readonly EnemyStunTimer _timer = new EnemyStunTimer();
+        private readonly KnockbackSlide _slide = new KnockbackSlide();
+        private Vector3 _pushDirection;
         private EnemyStunSettings _settings;
 
         /// <summary>Raised when a parry staggers this enemy, with the stun seconds and the direction away from the player.</summary>
@@ -63,6 +76,16 @@ namespace Game.Enemies
             if (ai == null)
             {
                 ai = GetComponent<EnemyAi>();
+            }
+
+            if (agent == null)
+            {
+                agent = GetComponent<NavMeshAgent>();
+            }
+
+            if (hitstop == null)
+            {
+                hitstop = GetComponent<HitstopComponent>();
             }
 
             if (config == null)
@@ -100,24 +123,63 @@ namespace Game.Enemies
 
         private void Update()
         {
+            // The hit's freeze holds the enemy in place; the push starts when it ends.
+            bool frozen = hitstop != null && hitstop.Clock.IsActive;
+            float step = frozen ? 0f : _slide.Tick(Time.deltaTime);
+            if (step > 0f)
+            {
+                Push(_pushDirection * step);
+            }
+
             _timer.Tick(Time.deltaTime);
             if (!_timer.IsStunned)
             {
+                _slide.Stop();
                 enabled = false;
             }
         }
 
         private void OnDamaged(DamageResult result)
         {
-            // A lethal hit goes to Death, never to a stun; an armored swing is not cut short.
-            float seconds = _settings.StunSecondsFor(
-                result.Info.StunSeconds, result.CurrentHp, attack != null && attack.IsArmored);
+            // A lethal hit goes to Death, never to a stun or a push; an armored swing is neither cut short nor pushed.
+            DamageInfo info = result.Info;
+            bool armored = attack != null && attack.IsArmored;
+            float seconds = _settings.StunSecondsFor(info.StunSeconds, result.CurrentHp, armored);
+            float push = KnockbackRules.DistanceFor(
+                info.KnockbackDistance, info.KnockbackSeconds, _settings.KnockbackScale, result.CurrentHp, armored);
+            if (push > 0f)
+            {
+                // Without a source the attacker is taken to stand in front, so the enemy is pushed backwards.
+                Transform source = info.Source != null ? info.Source.transform : null;
+                _pushDirection = source != null
+                    ? KnockbackRules.Direction(source.position, source.forward, transform.position)
+                    : KnockbackRules.Direction(transform.position + transform.forward, -transform.forward, transform.position);
+                _slide.Start(push, info.KnockbackSeconds);
+
+                // The hit's hitstop starts right after this event, and the slide waits for it.
+                float freeze = hitstop != null ? FrameTime.ToSeconds(info.HitstopFrames) : 0f;
+                seconds = KnockbackRules.StunSecondsWithSlide(seconds, push, info.KnockbackSeconds, freeze);
+            }
+
             if (!(seconds > 0f))
             {
                 return;
             }
 
             StartStun(seconds);
+        }
+
+        private void Push(Vector3 delta)
+        {
+            if (agent != null && agent.enabled && agent.isOnNavMesh)
+            {
+                // Move keeps the agent on the navmesh, so walls and navmesh edges stop the slide.
+                agent.Move(delta);
+            }
+            else
+            {
+                transform.position += delta;
+            }
         }
 
         /// <summary>
@@ -173,6 +235,7 @@ namespace Game.Enemies
 
         private void OnDied()
         {
+            _slide.Stop();
             _timer.Stop();
             enabled = false;
         }

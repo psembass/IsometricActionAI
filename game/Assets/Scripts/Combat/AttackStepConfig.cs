@@ -28,13 +28,23 @@ namespace Game.Combat
         [Tooltip("Frames an enemy hit by this attack is stunned, before the enemy's own stun scale. Must not be negative. 0 means this attack does not stun.")]
         public int stunFrames;
 
-        public AttackStepConfig(MoveData move, float lungeDistance, int lungeFrames, AttackHitConfig hit, int stunFrames = 0)
+        [Tooltip("Meters an enemy hit by this attack is pushed away from the player, before the enemy's own knockback scale. 0 means no push.")]
+        public float knockbackDistance;
+
+        [Tooltip("Frames at 60 fps the push takes. It eases out: fast at first, settling at the end. Must be greater than zero when the knockback distance is set.")]
+        public int knockbackFrames;
+
+        public AttackStepConfig(
+            MoveData move, float lungeDistance, int lungeFrames, AttackHitConfig hit, int stunFrames = 0,
+            float knockbackDistance = 0f, int knockbackFrames = 0)
         {
             this.move = move;
             this.lungeDistance = lungeDistance;
             this.lungeFrames = lungeFrames;
             this.hit = hit;
             this.stunFrames = stunFrames;
+            this.knockbackDistance = knockbackDistance;
+            this.knockbackFrames = knockbackFrames;
         }
 
         /// <summary>Seconds the attack state lasts: the move's startup plus active phases.</summary>
@@ -48,6 +58,9 @@ namespace Game.Combat
 
         /// <summary>Seconds an enemy hit by this attack is stunned, before the enemy's own scale.</summary>
         public float StunSeconds => FrameTime.ToSeconds(stunFrames);
+
+        /// <summary>Seconds the knockback push takes.</summary>
+        public float KnockbackSeconds => FrameTime.ToSeconds(knockbackFrames);
 
         /// <summary>True when the move has a Hit window with a length, so the attack can hit.</summary>
         public bool HasHitWindow => MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Hit, out MoveWindow hitWindow)

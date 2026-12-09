@@ -3,11 +3,15 @@ namespace Game.Enemies
     /// <summary>Immutable snapshot of one enemy type's stun tuning, built from <see cref="EnemyStunConfig"/>.</summary>
     public sealed class EnemyStunSettings
     {
-        public EnemyStunSettings(float stunScale, float postStunDelaySeconds = 0f)
+        public EnemyStunSettings(float stunScale, float postStunDelaySeconds = 0f, float knockbackScale = 1f)
         {
             StunScale = stunScale;
             PostStunDelaySeconds = postStunDelaySeconds;
+            KnockbackScale = knockbackScale;
         }
+
+        /// <summary>Multiplies the push of every hit this enemy takes. 1 takes the full push, 0 is never pushed.</summary>
+        public float KnockbackScale { get; }
 
         /// <summary>Multiplies the stun time of every hit this enemy takes. 0 means it is never stunned.</summary>
         public float StunScale { get; }
@@ -31,7 +35,7 @@ namespace Game.Enemies
         }
 
         /// <summary>
-        /// Returns a copy in which a negative or NaN scale or delay is 0. <paramref name="error"/> names the
+        /// Returns a copy in which a negative or NaN scale, delay or knockback scale is 0. <paramref name="error"/> names the
         /// first bad field, or is null when valid.
         /// </summary>
         public EnemyStunSettings Sanitize(out string error)
@@ -40,8 +44,9 @@ namespace Game.Enemies
 
             float scale = Fix(StunScale, "Stun scale", ref error);
             float delay = Fix(PostStunDelaySeconds, "Post-stun delay", ref error);
+            float knockback = Fix(KnockbackScale, "Knockback scale", ref error);
 
-            return error == null ? this : new EnemyStunSettings(scale, delay);
+            return error == null ? this : new EnemyStunSettings(scale, delay, knockback);
         }
 
         private static float Fix(float value, string field, ref string error)

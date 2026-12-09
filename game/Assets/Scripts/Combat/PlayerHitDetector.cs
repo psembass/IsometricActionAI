@@ -78,7 +78,9 @@ namespace Game.Combat
                 gameObject,
                 stepConfig.StunSeconds,
                 stepConfig.move.hitstopFrames,
-                combat.Hitstop);
+                combat.Hitstop,
+                stepConfig.knockbackDistance,
+                stepConfig.KnockbackSeconds);
         }
 
 #if UNITY_EDITOR

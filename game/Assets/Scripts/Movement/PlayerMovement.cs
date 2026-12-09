@@ -188,6 +188,21 @@ namespace Game.Movement
             return displacement;
         }
 
+        /// <summary>
+        /// Turns the player at once to a world direction (ground plane), for the dash magnet. The next movement
+        /// step turns from there. Does nothing when dead or for a zero direction.
+        /// </summary>
+        public void FaceDirection(Vector3 direction)
+        {
+            if (_dead || _solver == null)
+            {
+                return;
+            }
+
+            _solver.FaceDirection(direction);
+            transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
+        }
+
         /// <summary>Snaps facing to the held move direction once, as each attack starts.</summary>
         private void OnAttackStarted(int step)
         {

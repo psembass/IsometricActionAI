@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyStunConfig
   stunScale: 0.5
   postStunDelaySeconds: 0.3
+  knockbackScale: 0.5

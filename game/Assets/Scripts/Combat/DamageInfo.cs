@@ -27,8 +27,21 @@ namespace Game.Combat
         /// <summary>True when the player's guard blocked the hit and only chip damage is left.</summary>
         public readonly bool Guarded;
 
-        public DamageInfo(int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f, int hitstopFrames = 0, bool guarded = false)
+        /// <summary>
+        /// Meters the hit asks to push the target away from <see cref="Source"/>, before the target's own
+        /// knockback scale. <see cref="Health"/> ignores it. 0 means no push.
+        /// </summary>
+        public readonly float KnockbackDistance;
+
+        /// <summary>Seconds the push takes. Only meaningful with a <see cref="KnockbackDistance"/>.</summary>
+        public readonly float KnockbackSeconds;
+
+        public DamageInfo(
+            int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f, int hitstopFrames = 0,
+            bool guarded = false, float knockbackDistance = 0f, float knockbackSeconds = 0f)
         {
+            KnockbackDistance = knockbackDistance;
+            KnockbackSeconds = knockbackSeconds;
             Guarded = guarded;
             HitstopFrames = hitstopFrames;
             Amount = amount;

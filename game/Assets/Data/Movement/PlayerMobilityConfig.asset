@@ -25,3 +25,10 @@ MonoBehaviour:
   landCrossfadeSeconds: 0.05
   plungeHangSeconds: 0.2
   plungeSpeed: 20
+  magnetConeDegrees: 35
+  magnetRange: 5
+  magnetStopDistance: 1.4
+  dashAttackMagnetConeDegrees: 50
+  dashAttackMagnetRange: 5.5
+  dashAttackMagnetStopDistance: 1.5
+  dashAttackMagnetExtraReach: 1.5

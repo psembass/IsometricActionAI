@@ -46,7 +46,9 @@ namespace Game.Combat
             0f,
             0,
             new AttackHitConfig(35, new Vector3(0f, -0.4f, 0.3f), new Vector3(3.4f, 1.4f, 3.4f)),
-            60);
+            60,
+            2.5f,
+            20);
 
         /// <summary>Placeholder dash attack values, tuned in Play mode against the Sword_Dash_RM blade.</summary>
         public static AttackStepConfig DefaultDashAttack => new AttackStepConfig(
@@ -63,7 +65,10 @@ namespace Game.Combat
             },
             1.5f,
             12,
-            new AttackHitConfig(20, new Vector3(0f, 1f, 1.2f), new Vector3(1.6f, 1.2f, 1.8f)));
+            new AttackHitConfig(20, new Vector3(0f, 1f, 1.2f), new Vector3(1.6f, 1.2f, 1.8f)),
+            0,
+            2.5f,
+            20);
 
         private readonly AttackStepConfig[] _steps;
 
@@ -209,6 +214,21 @@ namespace Game.Combat
             if (config.stunFrames < 0)
             {
                 return $"{name} stun frames must not be negative (was {config.stunFrames}).";
+            }
+
+            if (!(config.knockbackDistance >= 0f))
+            {
+                return $"{name} knockback distance must not be negative (was {config.knockbackDistance}).";
+            }
+
+            if (config.knockbackFrames < 0)
+            {
+                return $"{name} knockback frames must not be negative (was {config.knockbackFrames}).";
+            }
+
+            if (config.knockbackDistance > 0f && config.knockbackFrames <= 0)
+            {
+                return $"{name} knockback frames must be greater than zero when the knockback distance is set (was {config.knockbackFrames}).";
             }
 
             return ValidateHit(name, config);

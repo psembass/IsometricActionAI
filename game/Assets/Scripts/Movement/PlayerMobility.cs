@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Game.Combat;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,6 +14,12 @@ namespace Game.Movement
     /// frame's decision. It is the attack gate of <see cref="PlayerCombat"/>: attack presses are dropped
     /// during a dash's movement and while airborne; in the air the press starts a plunge instead, and the
     /// plunge's landing starts the combo's plunge slam.
+    /// <para>
+    /// Dash magnet: when a dash with move input starts and an enemy stands in a cone around its direction, the
+    /// dash turns straight at it, the player faces it, and the dash stops at attack range in front of it. The dash
+    /// attack does the same with its own, wider magnet. The rules live in <see cref="DashMagnet"/>; enemies are
+    /// found once per press with an overlap and the hurtbox registry, never per frame.
+    /// </para>
     /// </summary>
     [DefaultExecutionOrder(-60)]
     [RequireComponent(typeof(CharacterController))]
@@ -42,6 +49,16 @@ namespace Game.Movement
         [Tooltip("Optional. While stunned, Dash, Jump and attack presses are dropped. Found on this object when empty.")]
         [SerializeField] private PlayerStun stun;
 
+        [Tooltip("Layers searched for enemies that pull a dash (their hurtboxes).")]
+        [SerializeField] private LayerMask magnetMask = ~0;
+
+        [Tooltip("Most colliders one magnet search can return.")]
+        [SerializeField, Min(1)] private int maxMagnetColliders = 32;
+
+        private readonly List<Vector3> _magnetTargets = new List<Vector3>();
+        private Collider[] _magnetBuffer;
+        private DashMagnetSettings _dashMagnet;
+        private DashMagnetSettings _dashAttackMagnet;
         private CharacterController _controller;
         private MobilityStateMachine _machine;
         private InputAction _dashAction;
@@ -120,6 +137,17 @@ namespace Game.Movement
                 return;
             }
 
+            _dashMagnet = config.ToDashMagnet();
+            _dashAttackMagnet = config.ToDashAttackMagnet();
+            string magnetError = _dashMagnet.Validate("Dash magnet") ?? _dashAttackMagnet.Validate("Dash attack magnet");
+            if (magnetError != null)
+            {
+                // The dash still works without its magnet.
+                Debug.LogError($"{nameof(PlayerMobility)} on '{name}' has an invalid magnet in '{config.name}': {magnetError} The magnet is off.", this);
+                _dashMagnet = null;
+                _dashAttackMagnet = null;
+            }
+
             Timings = timings;
             _machine = new MobilityStateMachine(timings);
             _machine.PhaseChanged += (from, to) => PhaseChanged?.Invoke(from, to);
@@ -159,7 +187,7 @@ namespace Game.Movement
             {
                 // Cancel first, then start: the dash's crossfade is then the last one this frame.
                 Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-                _machine.TryDash(input, movement.CameraYaw, movement.FacingYaw);
+                StartDash(input);
             }
 
             // A Jump press while stunned is dropped, not remembered.
@@ -190,10 +218,10 @@ namespace Game.Movement
             {
                 case MobilityPhase.Dash:
                     // Only a forward dash turns into the dash attack; other dashes drop the press (the gate).
+                    Vector3 dashDirection = _machine.DashDirectionVector;
                     if (_machine.EndForDashAttack() && combat != null)
                     {
-                        // The attack carries on the dash's remaining distance, so the total matches a plain dash.
-                        combat.StartDashAttack(_machine.DashRemainingDistance, _machine.DashRemainingSeconds);
+                        StartDashAttack(dashDirection);
                     }
 
                     break;
@@ -209,6 +237,85 @@ namespace Game.Movement
                     // The press cuts the recovery; PlayerCombat then sees it as a normal Attack1 from idle.
                     _machine.EndForAction();
                     break;
+            }
+        }
+
+        // A dash with input pulls toward the enemy closest to its line; with no input (the back dodge) it never does.
+        private void StartDash(Vector2 input)
+        {
+            if (input.magnitude > MovementSolver.InputEpsilon
+                && TryMagnet(DashDirection.Resolve(input, movement.CameraYaw, movement.FacingYaw), Timings.DashDistance, _dashMagnet, out DashMagnetPlan plan))
+            {
+                // Facing the enemy first makes this a forward dash, so an attack press turns it into the dash attack.
+                movement.FaceDirection(plan.Direction);
+                _machine.TryDash(plan.Direction, plan.Distance, movement.FacingYaw);
+                return;
+            }
+
+            _machine.TryDash(input, movement.CameraYaw, movement.FacingYaw);
+        }
+
+        // The attack carries on the dash's remaining distance, so without a magnet the total matches a plain dash.
+        // With one it heads straight at the enemy and may reach a little further, at the dash's speed.
+        private void StartDashAttack(Vector3 dashDirection)
+        {
+            float distance = _machine.DashRemainingDistance;
+            float seconds = _machine.DashRemainingSeconds;
+            if (!TryMagnet(dashDirection, distance, _dashAttackMagnet, out DashMagnetPlan plan))
+            {
+                combat.StartDashAttack(distance, seconds);
+                return;
+            }
+
+            float speed = Timings.DashDistance / Timings.DashDuration;
+            float carriedSeconds = speed > 0f ? plan.Distance / speed : 0f;
+            // The carried movement only runs during the attack phase, so a long pull is sped up to fit.
+            if (combat.Timings != null)
+            {
+                carriedSeconds = Mathf.Min(carriedSeconds, combat.Timings.DashAttack.AttackSeconds);
+            }
+
+            combat.StartDashAttack(plan.Distance, carriedSeconds);
+            // After the start: the attack snaps the facing to the held input, the magnet overrides it.
+            movement.FaceDirection(plan.Direction);
+        }
+
+        private bool TryMagnet(Vector3 aim, float maxDistance, DashMagnetSettings settings, out DashMagnetPlan plan)
+        {
+            plan = default;
+            if (settings == null || !settings.IsEnabled)
+            {
+                return false;
+            }
+
+            Vector3 origin = transform.position;
+            CollectMagnetTargets(origin, settings.Range);
+            int index = DashMagnet.SelectTarget(origin, aim, _magnetTargets, _magnetTargets.Count, settings);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            plan = DashMagnet.Plan(origin, _magnetTargets[index], maxDistance, aim, settings);
+            return true;
+        }
+
+        // Living enemies' root positions within the range. An enemy with several colliders is listed more than once,
+        // which does not change the pick.
+        private void CollectMagnetTargets(Vector3 origin, float range)
+        {
+            _magnetTargets.Clear();
+            _magnetBuffer ??= new Collider[Mathf.Max(1, maxMagnetColliders)];
+            int count = Physics.OverlapSphereNonAlloc(origin, range, _magnetBuffer, magnetMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                if (HurtboxRegistry.TryGet(_magnetBuffer[i], out Hurtbox hurtbox)
+                    && hurtbox.HealthComponent != null
+                    && !hurtbox.HealthComponent.IsDead
+                    && TeamRules.CanHit(Team.Player, hurtbox.Team))
+                {
+                    _magnetTargets.Add(hurtbox.HealthComponent.transform.position);
+                }
             }
         }
 

@@ -1009,3 +1009,21 @@
   - Hold-off: on a parry, every enemy within 8 m (found once with `OverlapSphereNonAlloc` and the hurtbox registry) that is still in its wind-up drops the swing, and no enemy starts a new swing for 60 frames. This goes through a new `IHoldOff` interface, implemented by `EnemyAttack.HoldOff` (cancel wind-up, then `RaiseCooldown`). A swing whose hit window is already open carries on, and the grace deflects it.
 - Tests: 12 new grace tests. EditMode 847/847. Console clean apart from the earlier unrelated messages. No scene change was needed (the new fields use their defaults).
 - Not verified in Play mode: whether dropping the wind-up looks natural on the orcs (they go straight back to Idle, with no flinch), and whether 8 m and 1 s feel right in a full wave. An enemy in recovery when the parry happens keeps its normal cooldown, which may be shorter than the hold-off.
+
+## ai-lead 18: knockback for crowd control, and the dash magnet
+
+- User feedback: player attacks have no knockback for crowd control. The dash attack should pull toward an enemy a little and knock it away. In general a dash done close to an enemy should pull toward it, so the dash closes the distance for an attack; at the moment a dash can end beside the enemy.
+- Knockback (rules in plain C# `KnockbackRules`):
+  - Each attack in `PlayerComboConfig` now has a knockback distance and a duration in frames, carried through `HitScanner` in `DamageInfo`. Attack1 0.4 m and Attack2 0.5 m (10 frames each); Attack3, the dash attack and the plunge 2.2 to 2.5 m (20 frames).
+  - `EnemyStun` pushes the enemy away from the attacker on the ground plane once the hit's hitstop ends, using the existing ease-out `KnockbackSlide` and `NavMeshAgent.Move`, so the push stays on the navmesh.
+  - The stun is stretched to cover the hitstop and the slide, so the AI stays in Stunned and does not chase or swing while it slides.
+  - Resistance is the new `knockbackScale` in the enemy stun configs: Assassin 1, Destroyer 0.5 (half the distance over the same time, so it also slides slower).
+  - No push on a lethal hit (the death sequence owns the body) or during an Armor window. The optional lift was left out: the agents are tied to the navmesh, so a lift would need a model-only offset.
+- Dash magnet (rules in plain C# `DashMagnet`):
+  - When a dash with move input starts, living enemies are found once with `OverlapSphereNonAlloc` and the hurtbox registry. An enemy inside a 35 degree half-cone around the dash direction and within 5 m pulls the dash; the one closest to the aim line wins, and the nearer one breaks a tie.
+  - The player turns to face that enemy (so the dash counts as a forward dash and can become the dash attack). The dash heads straight at the enemy at the normal speed and stops 1.4 m from its centre: `MobilityStateMachine.TryDash(direction, distance, facing)` caps the distance and keeps the timeline.
+  - No input (the back dodge), or nothing in the cone, gives a plain dash as before.
+- Dash attack magnet: a 50 degree half-cone, 5.5 m range and 1.5 m stop distance. It may travel up to 1.5 m beyond what the dash had left, at dash speed, fitted inside the attack phase. The player is turned to the target after the attack's own facing snap.
+- Tunables: `PlayerMobilityConfig` (new "Dash magnet" and "Dash attack magnet" sections), `PlayerComboConfig`, `Orc*StunConfig`. `PlayerMobility` has a magnet layer mask and buffer size. No scene change was needed (the new fields use their defaults).
+- Tests: 56 new (`KnockbackRulesTests`, `DashMagnetTests`, `MobilityMagnetDashTests`, `AttackKnockbackConfigTests`). EditMode 903/903. Console clean apart from the earlier unrelated messages.
+- Not verified in Play mode: how the push distances feel in a wave, whether the 1.4 m stop puts the first swing on the enemy every time, how the magnet feels against moving enemies (the target is picked when the dash starts, not tracked), and whether props without navmesh carving block the slide. Unsure: whether a magnet dash should turn the player (it changes a side dash into a forward one when the cone catches an enemy).
