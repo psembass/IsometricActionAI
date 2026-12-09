@@ -61,6 +61,15 @@ namespace Game.Enemies
 
         public MovePhase CurrentPhase => _timeline?.CurrentPhase ?? MovePhase.None;
 
+        /// <summary>Wind-up progress of the running swing, 0..1 (see <see cref="EnemyAttackTimeline.WindUpProgress"/>).</summary>
+        public float WindUpProgress => _timeline?.WindUpProgress ?? 0f;
+
+        /// <summary>Hitbox centre in local space, or zero without valid settings.</summary>
+        public Vector3 HitboxCenter => _settings?.HitboxCenter ?? Vector3.zero;
+
+        /// <summary>Full hitbox size in local space, or zero without valid settings.</summary>
+        public Vector3 HitboxSize => _settings?.HitboxSize ?? Vector3.zero;
+
         public bool IsArmored => _timeline != null && _timeline.IsMoveWindowOpen(MoveWindowType.Armor);
 
         public bool InHitstop => hitstop != null && hitstop.Clock.IsActive;

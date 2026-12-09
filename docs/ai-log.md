@@ -868,3 +868,10 @@
 - My mistake on the way: the first pose checks rendered the skinned renderer directly in edit mode and showed stale skinning (body identical across clips). Baking the mesh gave the real result.
 - Not verified: Play mode (editor unfocused). The arms are ~14% shorter than the generated art because the rig's bones were not lengthened; legs and head were not fitted separately.
 - Unsure: generator and licence of the `.glb` (marked TO CONFIRM in `docs/assets.md`); the 66 MB `.glb` is left uncommitted.
+
+## ai-lead 4: enemy attack telegraphs
+
+- Done: `EnemyAttackTimeline.WindUpProgress` (0..1, plain C#, 4 new tests) exposed through `EnemyAttack` with the hitbox centre and size; `AttackTelegraph` component on both orc prefabs builds a ground quad from the hitbox and drives `Game/TelegraphDecal` (reach area + border, wind-up fill with a bright leading edge, hot flash in the active frames, fade in recovery). EditMode 739/739.
+- Verified: edit-mode renders at 60% wind-up and in the active flash from the game camera; first colour read orange through bloom and tonemapping, retuned to red.
+- Not verified: Play mode (editor unfocused), i.e. the marker following real swings, cancels and deaths.
+- Note: the "SkinnedMeshRenderer ... does not match the expected mesh data size" errors in the console came from my temporary swap test in step 3; a fresh render with the current mesh logs none.

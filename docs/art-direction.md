@@ -20,3 +20,10 @@ Target: Ravenswatch-like dark-fantasy cel shading, seen from the isometric camer
 - **Slash trails.** `BladeTrail` on the sword records blade base and tip during the active phase and draws a Catmull-Rom smoothed crescent (`Game/SlashTrail`): hard white cutting edge at the tip, orange body that retreats toward the tip as it ages.
 - **Hitstop.** Light hits 4 frames, finisher 8, dash attack 5; Assassin hits 6, Destroyer hits 8. Freeze frames sell weight more than any particle does.
 - The existing enemy hit flash (`EnemyHitFeedback` through `CharacterTint`) works with `Game/ToonLit`, which reads the same `_EmissionColor` property.
+
+## Enemy telegraphs
+- `AttackTelegraph` on each orc draws its real hitbox footprint on the ground (`Game/TelegraphDecal`) while it swings: a faint red area with a hard border shows the reach at once, a fill grows from the enemy to the far edge over the wind-up (`EnemyAttackTimeline.WindUpProgress`), and the whole area flashes hot during the hit frames, then fades in recovery.
+- Built from the attack config's own hitbox, so the marker can never disagree with the damage.
+
+## Hero
+- `Hero_Body.asset` (24k tris) with `HeroCharacter.mat`: base colour pushed above 1 and a cool rim so the black armour still separates from the night floor. Pipeline: `tools/blender/fit_hero_to_rig.py` then **Game > Art > Build Hero Mesh**.

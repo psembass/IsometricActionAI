@@ -22,6 +22,7 @@ GameObject:
   - component: {fileID: 5560247856548000445}
   - component: {fileID: 2525705218271974962}
   - component: {fileID: 462236911911134000}
+  - component: {fileID: 190409746155048983}
   m_Layer: 0
   m_Name: OrcDestroyer
   m_TagString: Untagged
@@ -279,6 +280,21 @@ MonoBehaviour:
   shakeChannel: {fileID: 11400000, guid: c31e7eb2eae5da84ea0f4bbb6ec9e378, type: 2}
   hitTrauma: 0.22
   killTrauma: 0.45
+--- !u!114 &190409746155048983
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 439882075706943919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e2cfd2fe8f0e514d9c738aec92fe6ae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Runtime::Game.Visuals.AttackTelegraph
+  material: {fileID: 2100000, guid: e4f378af59304674ba4698d239c1e43f, type: 2}
+  groundOffset: 0.04
+  fadeSeconds: 0.25
 --- !u!1001 &8758096203042783328
 PrefabInstance:
   m_ObjectHideFlags: 0
