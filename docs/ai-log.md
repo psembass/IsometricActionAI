@@ -944,3 +944,13 @@
 - Found: the sword is a separate `MeshRenderer` (`hand_r/weapon_slot_r/Sword_opt`), not part of the skinned mesh.
 - Afterimages wired on the Player via MCP (hero skinned mesh plus the sword `MeshFilter`); material toned down after a render check (opacity 0.32). EditMode 778/778.
 - Not verified in Play mode: the plunge sequence in motion (raise, dive switch, slam timing), afterimage spacing at real dash speed, and how the slower chain feels. Stopping the user's Play mode from MCP was blocked by the permission check, so the compile waited for the user.
+
+## ai-lead 13: plunge poses redone from the key-pose sheet
+
+- User feedback: everything else from ai-lead 12 is fine, but the plunge still does not match. The new reference sheet shows wind-up, overhead apex, a forward swing, a fall with the sword forward-down at about -30 degrees, and a lunge landing with the sword still at -30 degrees. The user does not want the sword stabbed vertically into the ground.
+- Done: rewrote `PlungePoses` (Windup, Apex, Swing, Strike, Dive, Impact) and rebuilt the three clips into the existing assets, so GUIDs, controller states and combo markers stay the same.
+  - Dive and Impact aim the sword at exactly -30 degrees (checked numerically).
+  - Impact is a lunge with the sword tip on the ground about 1.35 m in front.
+  - The `Strike` key (sword level) was added after a render showed the swing passing sideways between Swing and Dive.
+- Checked with 4-view renders of the poses and sampled clip frames. EditMode 778/778.
+- Not verified: Play mode. The swing (0.16 s at the start of the dive) may be too fast or too slow at the real dive speed, and the dive is short when the jump is low.

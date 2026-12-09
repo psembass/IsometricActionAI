@@ -1,11 +1,14 @@
 using UnityEngine;
 
-// The three key poses of the plunge (helm breaker): Raise (airborne, sword overhead in both
-// hands), Dive (pitched forward, sword leading down, legs trailing), Impact (crouch, sword
-// driven into the ground in front). Each starts from Idle_Sword frame 0.
+// Key poses of the plunge, after the user's reference sheet: Windup (sword cocked over the right
+// shoulder), Apex (both hands overhead, sword back behind the head, legs tucked), Swing (sword
+// overhead, coming forward), Dive (hands at the hips, sword forward-down at about -30 degrees,
+// knees bent below), Impact (deep lunge, sword still at -30 degrees with its tip on the ground).
+// Each starts from Idle_Sword frame 0. Model space: +x right, +y up, +z forward.
 public static class PlungePoses
 {
     static float footY, pelvisY;
+    public const float SwordPitch = 30f;
 
     public static void Base()
     {
@@ -16,6 +19,12 @@ public static class PlungePoses
     }
 
     static Vector3 Local(string bone) => PoseLab.modelRoot.InverseTransformPoint(PoseLab.bones[bone].position);
+
+    static Vector3 Forward(float pitchDown, float x = 0.06f)
+    {
+        float r = pitchDown * Mathf.Deg2Rad;
+        return new Vector3(x, -Mathf.Sin(r), Mathf.Cos(r));
+    }
 
     static void LeftHandOnGrip()
     {
@@ -32,49 +41,87 @@ public static class PlungePoses
         PoseLab.AimSword(swordDir);
     }
 
-    public static void Raise(float s = 1f)
+    static void TuckLegs(float s)
+    {
+        Vector3 pv = Local("pelvis");
+        PoseLab.IK("thigh_l", "calf_l", "foot_l", PoseLab.P(pv.x - 0.12f, pv.y - Mathf.Lerp(0.8f, 0.5f, s), pv.z + 0.18f * s), PoseLab.D(0, 0.1f, 1));
+        PoseLab.IK("thigh_r", "calf_r", "foot_r", PoseLab.P(pv.x + 0.12f, pv.y - Mathf.Lerp(0.8f, 0.62f, s), pv.z - 0.25f * s), PoseLab.D(0, 0.2f, 1));
+    }
+
+    public static void Windup()
     {
         Base();
-        PoseLab.Rot("spine_01", "x", -6f * s);
-        PoseLab.Rot("spine_02", "x", -10f * s);
-        PoseLab.Rot("spine_03", "x", -8f * s);
-        PoseLab.Rot("head", "x", 10f * s);
+        PoseLab.Rot("spine_01", "y", -10f);
+        PoseLab.Rot("spine_02", "y", -12f);
+        PoseLab.Rot("spine_02", "x", -4f);
         Vector3 sh = Local("upperarm_r");
-        RightHand(sh + new Vector3(-0.12f, 0.5f, -0.02f), PoseLab.D(0.05f, 0.7f, -1f), PoseLab.D(1f, 0.2f, -0.2f));
+        RightHand(sh + new Vector3(-0.08f, 0.2f, 0.12f), PoseLab.D(0.25f, 0.55f, -1f), PoseLab.D(1f, -0.3f, -0.2f));
         LeftHandOnGrip();
-        float py = pelvisY;
-        PoseLab.IK("thigh_l", "calf_l", "foot_l", PoseLab.P(-0.12f, py - 0.5f, 0.22f), PoseLab.D(0, 0, 1));
-        PoseLab.IK("thigh_r", "calf_r", "foot_r", PoseLab.P(0.12f, py - 0.66f, -0.18f), PoseLab.D(0, 0.2f, 1));
+        TuckLegs(0.5f);
+    }
+
+    public static void Apex()
+    {
+        Base();
+        PoseLab.Rot("spine_01", "x", -6f);
+        PoseLab.Rot("spine_02", "x", -10f);
+        PoseLab.Rot("spine_03", "x", -8f);
+        PoseLab.Rot("head", "x", 10f);
+        Vector3 sh = Local("upperarm_r");
+        RightHand(sh + new Vector3(-0.14f, 0.55f, 0.02f), PoseLab.D(0.05f, 0.75f, -1f), PoseLab.D(1f, 0.2f, -0.2f));
+        LeftHandOnGrip();
+        TuckLegs(1f);
+    }
+
+    public static void Swing()
+    {
+        Base();
+        PoseLab.Rot("spine_02", "x", 4f);
+        Vector3 sh = Local("upperarm_r");
+        RightHand(sh + new Vector3(-0.14f, 0.38f, 0.3f), PoseLab.D(0.05f, 1f, 0.45f), PoseLab.D(1f, 0f, -0.3f));
+        LeftHandOnGrip();
+        TuckLegs(0.8f);
+    }
+
+    // Between Swing and Dive: arms out in front, sword level, so the swing stays a vertical arc.
+    public static void Strike()
+    {
+        Base();
+        PoseLab.Rot("spine_02", "x", 6f);
+        Vector3 sh = Local("upperarm_r");
+        RightHand(sh + new Vector3(-0.16f, -0.12f, 0.42f), PoseLab.modelRoot.TransformDirection(Forward(0f).normalized), PoseLab.D(1f, -0.4f, -0.4f));
+        LeftHandOnGrip();
+        TuckLegs(0.6f);
     }
 
     public static void Dive()
     {
         Base();
-        PoseLab.Rot("pelvis", "x", 22f);
+        PoseLab.Rot("pelvis", "x", 8f);
         PoseLab.Rot("spine_02", "x", 8f);
-        PoseLab.Rot("head", "x", -25f);
+        PoseLab.Rot("head", "x", -8f);
         Vector3 sh = Local("upperarm_r");
-        RightHand(sh + new Vector3(-0.1f, -0.38f, 0.42f), PoseLab.D(0.05f, -0.6f, 1f), PoseLab.D(1f, 0.3f, -0.3f));
+        RightHand(sh + new Vector3(-0.16f, -0.42f, 0.3f), PoseLab.modelRoot.TransformDirection(Forward(SwordPitch).normalized), PoseLab.D(1f, -0.2f, -0.6f));
         LeftHandOnGrip();
         Vector3 pv = Local("pelvis");
-        PoseLab.IK("thigh_l", "calf_l", "foot_l", PoseLab.P(pv.x - 0.12f, pv.y - 0.45f, pv.z - 0.6f), PoseLab.D(0, -1f, 0.4f));
-        PoseLab.IK("thigh_r", "calf_r", "foot_r", PoseLab.P(pv.x + 0.13f, pv.y - 0.25f, pv.z - 0.8f), PoseLab.D(0, -1f, 0.2f));
+        PoseLab.IK("thigh_l", "calf_l", "foot_l", PoseLab.P(pv.x - 0.12f, pv.y - 0.62f, pv.z - 0.12f), PoseLab.D(0, 0, 1));
+        PoseLab.IK("thigh_r", "calf_r", "foot_r", PoseLab.P(pv.x + 0.13f, pv.y - 0.55f, pv.z - 0.3f), PoseLab.D(0, 0, 1));
     }
 
     public static void Impact(float crouch = 1f)
     {
         Base();
         var pelvis = PoseLab.bones["pelvis"];
-        pelvis.position += PoseLab.modelRoot.TransformDirection(new Vector3(0f, -0.36f * crouch, 0.05f * crouch));
-        PoseLab.Rot("pelvis", "x", 18f * crouch);
-        PoseLab.Rot("spine_02", "x", 14f * crouch);
-        PoseLab.Rot("head", "x", -12f * crouch);
-        Vector3 swordDir = PoseLab.D(0.05f, -1f, 0.5f);
-        Vector3 tip = new Vector3(0.12f, 0.02f, 0.95f);
-        Vector3 hand = tip - PoseLab.modelRoot.InverseTransformDirection(swordDir) * PoseLab.swordLength;
-        RightHand(hand, swordDir, PoseLab.D(1f, -0.2f, -0.5f));
+        pelvis.position += PoseLab.modelRoot.TransformDirection(new Vector3(0f, -0.38f * crouch, 0.04f * crouch));
+        PoseLab.Rot("pelvis", "x", 14f * crouch);
+        PoseLab.Rot("spine_02", "x", 16f * crouch);
+        PoseLab.Rot("head", "x", -16f * crouch);
+        Vector3 dirLocal = Forward(SwordPitch).normalized;
+        Vector3 tip = new Vector3(0.2f, 0.03f, 1.38f);
+        Vector3 hand = tip - dirLocal * PoseLab.swordLength;
+        RightHand(hand, PoseLab.modelRoot.TransformDirection(dirLocal), PoseLab.D(1f, -0.4f, -0.4f));
         LeftHandOnGrip();
-        PoseLab.IK("thigh_r", "calf_r", "foot_r", PoseLab.P(0.16f, footY, 0.38f), PoseLab.D(0, 0, 1));
-        PoseLab.IK("thigh_l", "calf_l", "foot_l", PoseLab.P(-0.16f, footY + 0.05f, -0.42f), PoseLab.D(0, -0.6f, 1f));
+        PoseLab.IK("thigh_r", "calf_r", "foot_r", PoseLab.P(0.17f, footY, 0.42f), PoseLab.D(0, 0, 1));
+        PoseLab.IK("thigh_l", "calf_l", "foot_l", PoseLab.P(-0.17f, footY + 0.04f, -0.55f), PoseLab.D(0, -0.5f, 1f));
     }
 }
