@@ -64,6 +64,10 @@ namespace Game.Movement
         private InputAction _dashAction;
         private InputAction _jumpAction;
         private InputAction _attackAction;
+
+        // The test combo set's attack (PlayerCombat.TestAttackActionPath). Only read while a test set is assigned,
+        // and only to cut a dash recovery or a landing: the dash attack and plunge stay on the main attack.
+        private InputAction _testAttackAction;
         private InputAction _moveAction;
         private bool _invulnerabilityWritten;
 
@@ -201,6 +205,10 @@ namespace Game.Movement
             {
                 ArbitrateAttackPress();
             }
+            else if (WasPressed(_testAttackAction) && !(stun != null && stun.IsStunned))
+            {
+                ArbitrateTestAttackPress();
+            }
 
             WriteInvulnerability(_machine.IsInvulnerable);
         }
@@ -210,6 +218,16 @@ namespace Game.Movement
         {
             _machine?.Stop();
             ClearInvulnerability();
+        }
+
+        /// <summary>A test-set press cuts a dash recovery or a landing like an attack press; anything else drops it.</summary>
+        private void ArbitrateTestAttackPress()
+        {
+            MobilityPhase phase = _machine.Phase;
+            if (phase == MobilityPhase.DashRecovery || phase == MobilityPhase.Landing)
+            {
+                _machine.EndForAction();
+            }
         }
 
         private void ArbitrateAttackPress()
@@ -354,6 +372,10 @@ namespace Game.Movement
             _dashAction = Find(asset, DashActionPath);
             _jumpAction = Find(asset, JumpActionPath);
             _attackAction = Find(asset, AttackActionPath);
+            if (combat != null && combat.TestConfig != null)
+            {
+                _testAttackAction = Find(asset, PlayerCombat.TestAttackActionPath);
+            }
             _moveAction = Find(asset, MoveActionPath);
         }
 

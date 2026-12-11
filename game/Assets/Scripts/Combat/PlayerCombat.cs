@@ -18,8 +18,17 @@ namespace Game.Combat
         /// <summary>Action path inside the actions asset. Bound to left mouse and gamepad West.</summary>
         private const string AttackActionPath = "Player/Attack";
 
+        /// <summary>Action path of the test set's attack. Bound to the middle mouse button only.</summary>
+        public const string TestAttackActionPath = "Player/TestAttack";
+
+        /// <summary>Index of the test set in the state machine. The main set is 0.</summary>
+        private const int TestSet = 1;
+
         [Tooltip("Combo tuning. Required: attacks are disabled and an error is logged when it is missing or invalid.")]
         [SerializeField] private ComboConfig config;
+
+        [Tooltip("Temporary test combo set, started by Player/TestAttack (middle mouse). Optional: leave empty to turn it off. Validated like the main config.")]
+        [SerializeField] private ComboConfig testConfig;
 
         [Tooltip("Actions asset containing Player/Attack. Falls back to the project-wide actions when empty.")]
         [SerializeField] private InputActionAsset inputActions;
@@ -32,6 +41,7 @@ namespace Game.Combat
 
         private ComboStateMachine _machine;
         private InputAction _attackAction;
+        private InputAction _testAttackAction;
         private IAttackGate _attackGate;
 
         /// <summary>Raised on every combo state change. Subscribers can rely on this existing before Awake of other components.</summary>
@@ -55,8 +65,17 @@ namespace Game.Combat
         /// <summary>The assigned combo config, or null. Used by editor Gizmos before Play mode.</summary>
         public ComboConfig Config => config;
 
-        /// <summary>The validated timings in use, or null when the component is disabled by a bad config.</summary>
-        public ComboTimings Timings { get; private set; }
+        /// <summary>The optional test combo config, or null.</summary>
+        public ComboConfig TestConfig => testConfig;
+
+        /// <summary>
+        /// The validated timings of the set the running (or last) combo uses: the main set or the test set. Null
+        /// when the component is disabled by a bad config.
+        /// </summary>
+        public ComboTimings Timings => _machine?.Timings;
+
+        /// <summary>True while the running (or last) combo uses the test set.</summary>
+        public bool IsTestSetActive => _machine != null && _machine.ActiveSet == TestSet;
 
         public ComboState State => _machine?.State ?? ComboState.Idle;
 
@@ -109,8 +128,20 @@ namespace Game.Combat
                 return;
             }
 
-            Timings = timings;
-            _machine = new ComboStateMachine(timings);
+            ComboTimings testTimings = null;
+            if (testConfig != null)
+            {
+                testTimings = testConfig.ToTimings();
+                string testError = testTimings.Validate();
+                if (testError != null)
+                {
+                    Debug.LogError($"{nameof(PlayerCombat)} on '{name}' has an invalid test combo config '{testConfig.name}': {testError} Attacks are disabled.", this);
+                    enabled = false;
+                    return;
+                }
+            }
+
+            _machine = testTimings != null ? new ComboStateMachine(timings, testTimings) : new ComboStateMachine(timings);
             _machine.StateChanged += (from, to) =>
             {
                 // Also covers a move cut short from outside Update (cancel, stun, death).
@@ -119,6 +150,10 @@ namespace Game.Combat
             };
             _machine.AttackStarted += step => AttackStarted?.Invoke(step);
             _attackAction = ResolveAttackAction();
+            if (testTimings != null)
+            {
+                _testAttackAction = ResolveAction(TestAttackActionPath);
+            }
         }
 
         private void OnEnable()
@@ -141,10 +176,16 @@ namespace Game.Combat
             SyncInvulnerability();
 
             // WasPressedThisFrame fires once per press, so holding the button never repeats.
-            if (_attackAction != null && _attackAction.WasPressedThisFrame()
-                && (_attackGate == null || !_attackGate.BlocksAttackPress))
+            bool gateOpen = _attackGate == null || !_attackGate.BlocksAttackPress;
+            if (_attackAction != null && _attackAction.WasPressedThisFrame() && gateOpen)
             {
                 _machine.PressAttack();
+            }
+
+            // The test set's press, read like the main one. Within a combo only the set that started it chains.
+            if (_testAttackAction != null && _testAttackAction.WasPressedThisFrame() && gateOpen)
+            {
+                _machine.PressAttack(TestSet);
             }
         }
 
@@ -213,6 +254,11 @@ namespace Game.Combat
 
         private InputAction ResolveAttackAction()
         {
+            return ResolveAction(AttackActionPath);
+        }
+
+        private InputAction ResolveAction(string path)
+        {
             InputActionAsset asset = inputActions != null ? inputActions : InputSystem.actions;
             if (asset == null)
             {
@@ -222,10 +268,10 @@ namespace Game.Combat
                 return null;
             }
 
-            InputAction action = asset.FindAction(AttackActionPath, throwIfNotFound: false);
+            InputAction action = asset.FindAction(path, throwIfNotFound: false);
             if (action == null)
             {
-                Debug.LogError($"{nameof(PlayerCombat)}: action '{AttackActionPath}' was not found in '{asset.name}'.", this);
+                Debug.LogError($"{nameof(PlayerCombat)}: action '{path}' was not found in '{asset.name}'.", this);
             }
 
             return action;

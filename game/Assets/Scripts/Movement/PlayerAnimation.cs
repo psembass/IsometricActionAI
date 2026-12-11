@@ -110,8 +110,10 @@ namespace Game.Movement
 
         private CharacterController _controller;
 
-        // Attack animation by move data: one map per step, built on first use. Null while no attack is animated.
-        private readonly MoveAnimationMap[] _attackMaps = new MoveAnimationMap[ComboTimings.LastStep + 1];
+        // Attack animation by move data: one map per move, built on first use. Keyed by the move, not the step,
+        // because the main and test combo sets each have their own Attack1-3. Null while no attack is animated.
+        private readonly System.Collections.Generic.Dictionary<MoveData, MoveAnimationMap> _attackMaps =
+            new System.Collections.Generic.Dictionary<MoveData, MoveAnimationMap>();
         private MoveAnimationMap _attackMap;
         private MoveAnimationData _attackData;
         private int _segment;
@@ -420,12 +422,14 @@ namespace Game.Movement
             StopAttackAnimation();
             AttackStepConfig config = timings.GetStep(step);
             MoveAnimationData data = config.move.animation;
-            if (_attackMaps[step] == null)
+            if (!_attackMaps.TryGetValue(config.move, out MoveAnimationMap map))
             {
-                _attackMaps[step] = MoveAnimationMap.Create(StepName(step), config.move, data, data?.ReadClips());
-                if (_attackMaps[step].Error != null)
+                string moveName = combat.IsTestSetActive ? "Test " + StepName(step) : StepName(step);
+                map = MoveAnimationMap.Create(moveName, config.move, data, data?.ReadClips());
+                _attackMaps.Add(config.move, map);
+                if (map.Error != null)
                 {
-                    Debug.LogError($"{nameof(PlayerAnimation)}: {_attackMaps[step].Error} The animation plays at speed 1.", this);
+                    Debug.LogError($"{nameof(PlayerAnimation)}: {map.Error} The animation plays at speed 1.", this);
                 }
             }
 
@@ -434,7 +438,7 @@ namespace Game.Movement
                 return false;
             }
 
-            _attackMap = _attackMaps[step];
+            _attackMap = map;
             _attackData = data;
             _segment = 0;
             _animatedSeconds = 0f;

@@ -1132,3 +1132,183 @@
   - behaviour and feel values to leave alone for difficulty.
 - It also gives current values, easier and harder directions, a suggested Easy / Normal / Hard table, and the warning that `CombatTimingRules` tests fail when an enemy wind-up gets too short to react to.
 - Unsure: the preset table is a starting point and has not been play-tested. There is no runtime difficulty switch; the guide proposes a `DifficultyProfile` asset as the next step.
+
+## ai-lead 23: mocap attack retarget and middle-click preview
+
+- User request: put the new mocap clip `MocapAttack_1.fbx` on the main character to preview it with the sword. Options were a preview or a temporary middle-mouse binding; the user chose both (plan A + B).
+- Found:
+  - Unity rejects the file ("File is corrupted"), but Blender 5.3 reads it: 66 frames at 30 fps, a Mixamo-style skeleton (`Hips`, `Spine1`, ...), creator "RGB MoCap".
+  - The player rig is the Generic Mesh2Motion rig (`root/pelvis/spine_01/...`) with no avatar, so the clip had to be retargeted in Blender.
+- Done:
+  - `tools/blender/retarget_mocap.py` (headless). It maps 50 bones, fingers included, by name, and copies each bone's world rotation change from its rest pose onto the target's rest pose. Before that, it turns each target rest bone to point like the source bone.
+  - The pelvis follows the hips, scaled by the hip-height ratio, and the clip starts in place at the origin. Output: `MocapAttack_1_retargeted.fbx`, armature and one clip, rest pose from `hit-chest.fbx`.
+  - Unity import via MCP: Generic, cameras and lights off, clip renamed from `Scene` to `MocapAttack_1`, loop off. Its 67 bone paths match `hit-chest`, plus one identity curve on the Animator object, which is harmless because `Skinned_Mesh_0` has an identity transform.
+  - Via MCP:
+    - `Player.controller` has a new `MocapPreview` state that returns to `Locomotion` at exit time 0.93 with a 0.15 s fade.
+    - New throwaway `Assets/Scripts/Throwaway/MocapPreviewKey.cs`: it crossfades into `MocapPreview` when `UI/MiddleClick` is pressed. Visual only: no hit, no damage, no movement lock.
+    - The component was added to `Player` in `FortArena` and the scene saved. The console shows no new errors.
+  - Checks:
+    - Sampled poses on a temporary copy of the character: two-handed overhead wind-up from 0.5 to 1.2 s, then a forward slash from right to left between 1.5 and 1.9 s.
+    - Play mode, enemies off: the state ran at speed 1, a game-camera frame was captured mid-strike, and it returned to `Locomotion`.
+- Corrected along the way (my own):
+  - The first export faced backwards: the performer stands turned about 150 degrees from the rest pose on the first frame. The script now turns the whole motion so the first frame faces forward.
+  - The isolated screenshots first showed a stale skinned mesh (the sword moved, the body did not). That was a capture artifact, fixed by forcing the skin to refresh before each screenshot.
+- Unsure:
+  - The facing fix uses the line between the thighs on the first frame. If the performer's stance is staggered, the clip may face up to about 30 degrees off forward.
+  - The pelvis travels about 0.67 m forward and the hips turn about 70 degrees during the clip. With no root motion, the character snaps back when the state ends.
+  - Injected mouse input does not reach the game while the editor is unfocused, so the middle-click path itself was checked by binding and code, not by a real click. The crossfade was started directly.
+  - Not checked frame by frame: wrist twist and finger grip on the sword, and foot sliding. EditMode tests were not run: no gameplay code changed, and the scene was flagged dirty after Play mode, which blocks the test runner.
+  - Source and license of the mocap are marked TO CONFIRM in `docs/assets.md`. Nothing committed.
+
+## ai-lead 24: Blender editing scene for mocap attacks
+
+- User request: a Blender scene where the new mocap clip `Animations/Mocap/Attack 1.fbx` plays on the main character with the sword, so hand placement and timing can be fixed by hand.
+- Found:
+  - `Attack 1.fbx` has the same skeleton as `MocapAttack_1.fbx` (96 frames at 30 fps).
+  - `Hero_Rigged.fbx` has the same rig as the game clips (`hit-chest.fbx`). Bone rest positions and orientations are identical at 100x the scale, plus 13 `*_end` leaf bones that the Player also has. So the clip can be edited directly on the hero rig.
+- Done:
+  - `tools/blender/retarget_mocap.py`: the retarget is now a function, `retarget(src, tgt, frame_step)`, and `drop_action`. The command-line use is unchanged; a re-run on `MocapAttack_1.fbx` gives the same facing fix (150.3 degrees) and hip travel (0.726 m).
+  - New `tools/blender/mocap_edit_scene.py`. It builds `art-source/mocap/Attack 1.blend` (16 MB):
+    - `Hero_Rig` with the hero body and `hero_albedo.png`;
+    - the sword on `hand_r` through a `weapon_slot_r` empty, with the in-game grip. That is the model FBX's slot plus the Unity 30 degree tilt: the Unity local rotation converted to the Blender bone frame, and its difference from the FBX slot measures exactly 30.0 degrees;
+    - the clip `Attack_1` at 60 fps (frames 1..191, 1 mocap frame = 2 game frames);
+    - the raw mocap in a hidden "Mocap source (reference)" collection, retimed to 60 fps.
+  - New `tools/blender/export_mocap_edit.py`. It exports `Hero_Rig`'s action over the scene frame range as an FBX laid out like the game clips: object "Armature" at 1/100 scale, no added leaf bones, take named after the action.
+- Checks:
+  - Workbench renders at frames 1, 100 and 150 show the hilt in the right hand and the sword following it.
+  - A test export re-imported in Blender matches the scene's bone positions with 0.00 cm error at frames 1, 60, 100, 150 and 191, shifted by one frame on Blender's re-import.
+  - Comparing rest poses after re-import is meaningless: for armature-only FBX files Blender re-imports the animated pose as rest, and the already-working `MocapAttack_1_retargeted.fbx` shows the same difference.
+- Corrected along the way: my first comparison used rest poses (see above) and pointed to a false mismatch; I switched to comparing the animated pose.
+- Unsure:
+  - The exported clip was not imported into Unity: the Unity MCP connection was down. Its file layout matches the earlier clip that plays correctly.
+  - This take's hips travel up to 1.86 m (forward and to the side). With no root motion in game, the character would snap back at the end, so it should be edited towards in place.
+  - The facing fix for this take is 146.9 degrees, judged from the first frame's stance.
+  - The sword is a plain child of the hand, so the off hand does not follow the grip; there is no IK for two-handed holds.
+  - Nothing committed.
+
+## ai-lead 25: left-hand grip on the sword for mocap editing
+
+- User request: a left-hand slot on the sword that works the same way in every take, with an on/off switch, because the hero holds the sword two-handed in some parts of an attack and one-handed in others. No new .blend.
+- Done:
+  - New `tools/blender/left_grip.py`, to run inside the open Blender (Alt+P). It is safe to run again. It adds:
+    - a `LeftGrip` empty under `weapon_slot_r`;
+    - an IK constraint (chain 2) on `lowerarm_l` and a Copy Rotation on `hand_l`, both aimed at it;
+    - a `grip` slider (0..1) on `hand_l` that drives both influences through an AVERAGE driver, so no Python auto-run is needed.
+  - Running it also captures the grip from the current frame's left-hand pose with the constraints muted. It saves the grip relative to the sword to `tools/blender/left_grip.json` and prints the frames where the grip is out of the arm's reach.
+  - `mocap_edit_scene.py` adds the same setup to new scenes (grip 0) and places the grip from `left_grip.json` when it exists. `export_mocap_edit.py` bakes bone constraints into keys in memory before exporting (`nla.bake`, visual keying); the .blend is not saved.
+- Tested on copies of the user's `Attack 1.blend`; the user's open file and `left_grip.json` were not touched:
+  - Grip captured at frame 59 and keyed 0/1/1/0 at 53/59/121/127. The hand lands where it was posed (0.00 cm, 0.00 degrees), and its rotation follows the grip exactly on every keyed-on frame.
+  - Baked export vs scene: 0.0 cm on both hands, the forearm, pelvis and head at 8 frames.
+  - A fresh scene build runs with the grip set up.
+- Corrected along the way (my own):
+  - The first capture put the grip at the hand bone's head, but the IK places the forearm's tail, which is 3.8 cm away in this rig (the bones are not connected). It now captures at the forearm tail with the hand's rotation.
+  - The first reach check flagged partly blended frames; it is now geometric (shoulder-to-grip distance against the 53.2 cm arm).
+- Found: in `Attack 1` the grip is out of reach on frames 84-113, up to 21.5 cm at frame 92, because the mocap right hand holds the sword too far from the body. The sword or right arm has to come closer there; the arm is not stretched.
+- Unsure: no pole target, so the IK elbow direction comes from the current pose and may flip in extreme poses. The test run left a `tools/blender/__pycache__/` folder, which is not gitignored; I did not delete it. Later runs of `mocap_edit_scene.py` no longer write one. Nothing committed.
+
+## ai-lead 26: in-place mocap clips
+
+- User questions:
+  - Rig bones look outside the mesh, with gaps at the joints. Answer: expected. The FBX stores joints only, Blender guesses bone tails on import, and this rig's bones are not connected (3.8 cm at the wrist).
+  - The clip travels diagonally. Measured: 1.83 m, 36 degrees to the character's left. The body faces forward at the start (-1 degree) and the end (-7 degrees), so the facing fix is right and the step itself is diagonal.
+- Decision, agreed with the user: no root motion in game (attacks play in place, the lunge comes from code), so make clips in place rather than straightening the path.
+- Done:
+  - New `tools/blender/in_place.py`, run inside the open Blender (Alt+P). It moves every pelvis location key back over its frame-1 position on the ground plane only, keeps the height and all rotations, and does not touch other bones.
+  - `retarget_mocap.retarget(..., in_place=False)` gives the command-line retarget the same output as before (re-run: 0.726 m travel reported, as before). `mocap_edit_scene.py` builds in place by default; `--keep-travel` keeps the travel.
+- Tested on a copy of the user's saved `Attack 1.blend`:
+  - 96 pelvis keys moved, 1.83 m removed, 0.0 cm horizontal drift after.
+  - 0 of the other 790 channels changed, and the height changed at most 0.03 cm between keys.
+  - A second run changed 0.0 cm.
+  - A fresh build has 0.000 cm travel and picked up the user's saved `left_grip.json`.
+- Unsure: with the 1.83 m step removed, the planted feet slide during the step (about frames 80-160), and that has to be fixed by hand. Suggested recording smaller steps (0.3-0.5 m, the lunge length). Nothing committed.
+
+## ai-lead 27: test combo set on middle mouse (OpenSpec `test-combo-set`)
+
+- Spec first: `openspec/changes/test-combo-set/` (proposal, design, player-combat delta, tasks). Decisions agreed with the user:
+  - the test set is a full `ComboConfig` (3 steps; a 4+ attack combo is a later change);
+  - the button that starts a combo picks its set, and only that button chains;
+  - the test set is active while assigned, middle mouse only;
+  - step 1 is 14/10/46 frames to match the clip.
+  - Asked mid-way and approved: `PlayerMobility.cs`, which was not on the first file list, so a middle click cuts a dash recovery or landing like a left click.
+- Done:
+  - `ComboStateMachine` takes several timing sets. `PressAttack(set)` switches sets only when a combo starts (from idle, a restart after Attack3, a dash attack or plunge recovery cut, or a remembered restart, which keeps its set). The dash attack and plunge use the main set.
+  - `PlayerCombat` has an optional `testConfig` and the `Player/TestAttack` action. `Timings` now returns the active set.
+  - `PlayerAnimation` caches animation maps per move.
+  - Added `Player/TestAttack` on `<Mouse>/middleButton`.
+  - Exported `Attack_1.fbx` from `Attack 1.blend` with `export_mocap_edit.py`. The markers came from the .blend: `startup` f1, `active` f15, `recovery` f25, range 1-71, so source frames 0/14/24 of 70.
+  - Through Unity MCP:
+    - imported the clip as Generic, no avatar, cameras and lights off;
+    - added the `Attack1_Mocap` state;
+    - created `TestComboConfig.asset` (it validates; the map plays all phases at speed 1);
+    - assigned it on Player in FortArena;
+    - deleted `MocapPreviewKey.cs`, which the user approved.
+- Found: the `MocapPreviewKey` component and the `MocapPreview` animator state were never saved to `FortArena.unity` or `Player.controller`, so only the script had to go.
+- Tests: EditMode 974/974 passed, including 14 new `ComboTestSetTests`.
+- Play mode, driven through queued mouse events and with the player made invulnerable at runtime only:
+  - a middle click played `Attack1_Mocap` at speed 1, the hit window opened at about frame 14, hitstop showed a hit, and a second middle click chained into Attack2 with the old clip;
+  - a left click played the main `Attack1` and `Attack1_Recovery`, and a middle click inside its chain window did not chain.
+  - The console showed no new errors.
+- Unsure:
+  - The editor ran at about 10 fps in the background, so phase timing was only sampled coarsely.
+  - The orcs killed the idle player in the first run.
+  - The pre-existing `Mocap/Attack 1.fbx` (raw source) still logs "File is corrupted" on import. That was already noted in `docs/assets.md`, and I did not touch it.
+  - Nothing committed.
+
+## ai-lead 28: mocap clip ends on the Idle pose
+
+- The user reported an abrupt switch from the custom attack (`Attack 1.blend`) to Idle. I proposed two ways to reach the Idle pose: ease the last N frames into it, or add a key N frames after the end. The user approved the first, as a script run inside the open Blender.
+- New `tools/blender/end_on_idle.py`, run with Alt+P:
+  - It imports `retargeted_animations.fbx` for a moment and reads frame 0 of `Idle_Sword`, the take the Locomotion blend tree idles on. It then removes the import and puts back the fps, frame range, frame, selection and mode.
+  - The two rigs point their bones different ways in their rest poses, so the script gives every Hero_Rig bone Idle's transform relative to its parent.
+  - It blends the last 12 frames (smoothstep, a key on every frame) into that pose, and blends the `grip` slider to 0. The clip keeps its length, so `TestComboConfig` is unchanged.
+  - It marks the action and refuses a second run.
+- Tested on copies of the user's `Attack 1.blend` (with `active` renamed back to `hand_l`):
+  - Frames 1-58 changed at most 0.00003.
+  - No objects or actions were left over, and the fps and range were unchanged.
+  - Exported with `export_mocap_edit.py` and re-imported, the last frame matches `Idle_Sword` frame 0 at 0.0 degrees and 0.0 units on every bone. Before the script, the difference was up to 20 degrees and 0.21 units at the pelvis.
+- Found:
+  - In the user's `.blend`, the `hand_l` bone has been renamed to `active`. An export from that file would not animate the left hand in Unity. The script stops with a message until the bone is renamed back. I did not touch the user's file.
+  - `root` is keyed at a constant 35 degrees away from Idle's root, so the ease also turns the whole body 35 degrees over the last 12 frames.
+- Unsure:
+  - Whether that 35-degree root offset is intended.
+  - The step from frame 70 to 71 is about 0.7 degrees, which is fine. I have not checked it in Unity play mode.
+  - Nothing committed.
+
+## 2026-12-11 — Mocap Attack_1 re-export did not play
+- The user re-exported `Mocap/Attack_1.fbx` from Blender's FBX dialog. The result was 30 MB: 71 takes (every action), the mesh, sword, textures and the `Person 1` mocap skeleton, and no take named `Attack_1`. That broke the clip ID the Animator and `TestComboConfig` use. I pointed the user to `export_mocap_edit.py`.
+- After the script re-export (850 KB), I checked through Unity MCP and changed nothing:
+  - one clip, `Attack_1`, with the same fileID as before;
+  - all 80 bone paths bind on `Skinned_Mesh_0`;
+  - sampled in AnimationMode (reverted), the right hand moves more than 1 m;
+  - `Attack1_Mocap` and `TestComboConfig` both resolve the clip.
+- Cause of "still no movement": Unity was still in the Play session that started while the broken FBX was imported. The runtime Animator had no `Attack_1`, and the console showed "Test Attack1.animation.segments[0] has no clip". The fix is to stop Play mode and start it again.
+- The new FBX has 13 extra `*_end` leaf bones (head, fingers, balls), which `hit-chest.fbx` does not have. They are harmless (no curves bind to missing paths), but `export_mocap_edit.py` sets `add_leaf_bones=False`, so I'm not sure where they come from: maybe from the .blend rig itself.
+- Follow-up: the user restarted Play and still saw a static default pose for a while. Restarting Play was not the fix.
+  - I drove a hidden copy of the Player with the real `Player.controller`. It enters `Attack1_Mocap`, but the state holds 0 clips and gets a placeholder length of 1 s.
+  - `Player.controller` `animationClips` lists every clip except `Attack_1`, even though `state.motion` resolves to it and the YAML reference is correct.
+  - The same clip works in a temporary controller, so the controller's compiled data is stale from when the clip was missing. Reimporting the controller did not rebuild it.
+  - Next step: assign the same clip to the state again so it recompiles, then test it and save. The saved YAML should not change.
+  - Done, with the user's approval. I assigned the same clip to `Attack1_Mocap` again through MCP. The controller now lists `Attack_1`, and the hidden copy plays 1 clip of 1.17 s in the state.
+  - The `Player.controller` diff is the same as before (the same 29 added lines), so the YAML is unchanged. No new console errors; the "has no clip" error is older.
+  - Unsure: I have not seen the attack in Play mode myself. The user still needs to check it there.
+
+## 2026-12-11 — Smaller smear on the mocap attack (question, no changes)
+- `BladeTrail` emits only during `MovePhase.Active`, so the arc covers the blade's travel during the active window.
+- Sampled the blade tip (`TrailTip`) in AnimationMode, reverted afterwards:
+  - `Sword_Regular_A`: the active window (source frames 0..5.6 of 9) holds about 47% of the clip's tip travel.
+  - Mocap `Attack_1`: the active window (source frames 14..24 of 70, from the .blend markers) holds about 15% of it. The fastest part of the swing is source frames 10..16, and frames 19..24 are almost still.
+- Suggested moving the `active`/`recovery` markers earlier, to about source frames 9..17. I have not changed `TestComboConfig`.
+- Unsure: the exact marker frames are the user's call, because they also move when the hitbox is live.
+- Follow-up: the user re-exported `Attack_1` with new markers (`active` f13, `recovery` f24). I reimported it through MCP. The clip ID is unchanged and the controller still lists the clip.
+  - The new active window holds about 41% of the tip travel; the best 10-frame window gives about 44%.
+  - `TestComboConfig` still uses source frames 14/24. The user saw the result, said it looks okay and did not ask for the config change, so it is left as is.
+
+## 2026-12-11 — Commits
+- The user asked me to commit what is ready. Committed:
+  - the Blender mocap tools;
+  - the test combo set change (code, input action, Animator state, scene reference, `TestComboConfig`, tests, openspec change, `Attack 1` mocap source, `Attack 1.blend`, `Attack_1.fbx`, docs).
+- Left uncommitted:
+  - URP/Graphics/ProjectSettings diffs. Editor-generated prefilter and serialization changes, plus WebGL batching settings I did not make: the user should decide.
+  - `MocapAttack_1.fbx` and `MocapAttack_1_retargeted.fbx`: Unity cannot import the first, and the second is unused since the preview was removed.
+  - The 66 MB `.glb`, `Character_ref.jpg`, `game/Screenshots/`, `game/.ai-game-dev/snippets/` and `tools/blender/__pycache__/`.
+- Unsure: I could not re-run the EditMode tests before committing, because the editor was in Play mode. The last green run is the one logged for task 4.1.

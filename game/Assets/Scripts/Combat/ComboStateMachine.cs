@@ -56,10 +56,15 @@ namespace Game.Combat
             HitClose,
         }
 
-        private readonly ComboTimings _timings;
+        private readonly ComboTimings[] _sets;
+        private ComboTimings _timings;
+        private int _set;
         private ComboState _state = ComboState.Idle;
         private float _elapsed;
         private bool _bufferedPress;
+
+        // The set a remembered restart press belongs to. A remembered chain press is always the active set's.
+        private int _bufferedSet;
         private bool _hitOpen;
 
         // Set only by StartDashAttack(distance, seconds); replaces the dash attack's configured lunge.
@@ -68,9 +73,39 @@ namespace Game.Combat
         private float _carriedLungeSeconds;
 
         public ComboStateMachine(ComboTimings timings)
+            : this(new[] { timings })
         {
-            _timings = timings ?? throw new ArgumentNullException(nameof(timings));
         }
+
+        /// <summary>
+        /// A machine with several combo sets. Set 0 is the main set: it is active at first, and the dash
+        /// attack and plunge always use it. A combo uses the set of the press that started it; see
+        /// <see cref="PressAttack(int)"/>.
+        /// </summary>
+        public ComboStateMachine(params ComboTimings[] sets)
+        {
+            if (sets == null || sets.Length == 0)
+            {
+                throw new ArgumentException("At least one combo set is needed.", nameof(sets));
+            }
+
+            _sets = new ComboTimings[sets.Length];
+            for (int i = 0; i < sets.Length; i++)
+            {
+                _sets[i] = sets[i] ?? throw new ArgumentNullException(nameof(sets), $"Combo set {i} is null.");
+            }
+
+            _timings = _sets[0];
+        }
+
+        /// <summary>Number of combo sets.</summary>
+        public int SetCount => _sets.Length;
+
+        /// <summary>Index of the set the running (or last) combo uses. 0 is the main set.</summary>
+        public int ActiveSet => _set;
+
+        /// <summary>Timings of the set the running (or last) combo uses.</summary>
+        public ComboTimings Timings => _timings;
 
         /// <summary>Raised on every state change, with the state left and the state entered.</summary>
         public event Action<ComboState, ComboState> StateChanged;
@@ -172,17 +207,33 @@ namespace Game.Combat
             }
         }
 
-        /// <summary>Registers one attack press. Call after <see cref="Tick"/> in the same frame.</summary>
+        /// <summary>Registers one attack press of the main set. Call after <see cref="Tick"/> in the same frame.</summary>
         public void PressAttack()
         {
+            PressAttack(0);
+        }
+
+        /// <summary>
+        /// Registers one attack press of combo set <paramref name="set"/>. Call after <see cref="Tick"/> in the
+        /// same frame. A press that starts a combo (from idle, or by a restart) switches to its set; within a
+        /// combo only presses of the active set chain. A press of another set that would not start a new combo
+        /// is ignored. An unknown set is ignored.
+        /// </summary>
+        public void PressAttack(int set)
+        {
+            if (set < 0 || set >= _sets.Length)
+            {
+                return;
+            }
+
             switch (_state.Phase)
             {
                 case ComboPhase.Idle:
-                    EnterAttack(1);
+                    EnterAttack(1, set);
                     break;
 
                 case ComboPhase.Attack:
-                    if (_state.Step < ComboTimings.StepCount)
+                    if (set == _set && _state.Step < ComboTimings.StepCount)
                     {
                         PressInChainWindow(_elapsed);
                     }
@@ -192,7 +243,7 @@ namespace Game.Combat
                     break;
 
                 case ComboPhase.Recovery:
-                    PressDuringRecovery();
+                    PressDuringRecovery(set);
                     break;
             }
         }
@@ -253,7 +304,7 @@ namespace Game.Combat
         /// </summary>
         public void StartDashAttack()
         {
-            EnterAttack(ComboTimings.DashAttackStep);
+            EnterAttack(ComboTimings.DashAttackStep, 0);
         }
 
         /// <summary>
@@ -264,7 +315,7 @@ namespace Game.Combat
         /// </summary>
         public void StartDashAttack(float carriedDistance, float carriedSeconds)
         {
-            EnterAttack(ComboTimings.DashAttackStep);
+            EnterAttack(ComboTimings.DashAttackStep, 0);
             _carriedLunge = true;
             _carriedLungeDistance = carriedDistance;
             _carriedLungeSeconds = carriedSeconds;
@@ -276,23 +327,23 @@ namespace Game.Combat
         /// </summary>
         public void StartPlunge()
         {
-            EnterAttack(ComboTimings.PlungeStep);
+            EnterAttack(ComboTimings.PlungeStep, 0);
         }
 
-        private void PressDuringRecovery()
+        private void PressDuringRecovery(int set)
         {
             int step = _state.Step;
             if (step == ComboTimings.DashAttackStep || step == ComboTimings.PlungeStep)
             {
                 // The dash attack has no chain window, but its long recovery can be cut by a new combo.
-                EnterAttack(1);
+                EnterAttack(1, set);
                 return;
             }
 
             if (step >= ComboTimings.StepCount)
             {
                 // The last recovery has no window: any press cuts it and starts a new combo.
-                EnterAttack(1);
+                EnterAttack(1, set);
                 return;
             }
 
@@ -300,16 +351,22 @@ namespace Game.Combat
             float timeline = config.AttackSeconds + _elapsed;
             if (timeline <= config.ChainEndSeconds + BoundaryEpsilon)
             {
-                // Inside or before the window: chain (cutting the recovery), or remember the press.
-                PressInChainWindow(timeline);
+                // Inside or before the window: chain (cutting the recovery), or remember the press. Only the
+                // active set chains.
+                if (set == _set)
+                {
+                    PressInChainWindow(timeline);
+                }
+
                 return;
             }
 
-            // The window has closed: only a press near the end of the recovery restarts the combo.
+            // The window has closed: only a press near the end of the recovery restarts the combo, in its own set.
             float untilEnd = config.RecoverySeconds - _elapsed;
             if (untilEnd <= _timings.InputBufferSeconds + BoundaryEpsilon)
             {
                 _bufferedPress = true;
+                _bufferedSet = set;
             }
         }
 
@@ -335,6 +392,7 @@ namespace Game.Combat
             if (config.ChainStartSeconds - timeline <= _timings.InputBufferSeconds + BoundaryEpsilon)
             {
                 _bufferedPress = true;
+                _bufferedSet = _set;
             }
         }
 
@@ -411,7 +469,7 @@ namespace Game.Combat
             // Recovery ended: a remembered press restarts the combo without passing through idle.
             if (_bufferedPress)
             {
-                EnterAttack(1);
+                EnterAttack(1, _bufferedSet);
             }
             else
             {
@@ -419,6 +477,16 @@ namespace Game.Combat
             }
         }
 
+        /// <summary>Starts a new combo (or the dash attack or plunge) in <paramref name="set"/>.</summary>
+        private void EnterAttack(int step, int set)
+        {
+            // Switched before the state change, so StateChanged listeners already see the new set's timings.
+            _set = set;
+            _timings = _sets[set];
+            EnterAttack(step);
+        }
+
+        /// <summary>Starts <paramref name="step"/> in the active set.</summary>
         private void EnterAttack(int step)
         {
             _bufferedPress = false;
