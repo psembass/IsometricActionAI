@@ -1457,3 +1457,17 @@
 - Not checked by me: the red on mouse hover, real clicks, Enter and R on both screens, and a full 4-wave victory in real play. Task 4.4 is left for the user.
 - Unsure: the first-show glyph hitch of the dynamic atlas on WebGL; the `DeathPromptView` name no longer fits (kept for scene references).
 - Correction from the user: after these changes neither end screen showed. Cause: the user had switched off the `HUD/DeathPrompt` root in the editor to preview it (unsaved). The view relied on that root staying active and only toggled `Panel`. Fix: `Show()` now activates its own root first; that runs Awake, which hides the panel and wires input, and then the panel is shown. The scene was not saved, so the root is still off. I did not run a play check, because entering Play through MCP may save the user's unsaved scene. The user is to check.
+
+## 2026-12-14 — Commit everything
+- The user asked to commit everything. I made three commits: the lifebar change, the end-screen change, then the rest of the pending work.
+- Before the third commit I asked about three problems:
+  - The 66 MB `.glb` model was not covered by LFS. The user chose to add `*.glb` (and `*.gltf`) LFS rules to `.gitattributes`.
+  - `tools/blender/__pycache__` held compiled Python files. The user chose to add `__pycache__/` and `*.pyc` to `.gitignore`.
+  - Several new assets were missing from `docs/assets.md`. The user gave their sources:
+    - images: Gemini
+    - model: Hunyuan 3D
+    - animations: the user's own mocap with toyxyz RGB MoCap, hand-edited in Blender
+
+    I added them to `docs/assets.md`.
+- The FortArena scene was still unsaved in the editor, with `DeathPrompt` switched off. That is not on disk, so it is not committed.
+- Unsure: the render-pipeline and project-settings edits in the last commit are the user's editor changes, which I didn't review in detail. They include turning off static and dynamic batching for WebGL and re-wrapping some YAML lines.
