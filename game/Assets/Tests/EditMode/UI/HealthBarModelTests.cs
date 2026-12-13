@@ -17,7 +17,6 @@ namespace Game.Tests.EditMode.UI
             var model = new HealthBarModel(100, 100);
 
             Assert.AreEqual(1f, model.Fill, 1e-5f);
-            Assert.AreEqual("100 / 100", model.Label);
             Assert.IsFalse(model.IsEmpty);
         }
 
@@ -29,7 +28,6 @@ namespace Game.Tests.EditMode.UI
             model.Apply(Result(8, 92));
 
             Assert.AreEqual(0.92f, model.Fill, 1e-5f);
-            Assert.AreEqual("92 / 100", model.Label);
         }
 
         [Test]
@@ -42,7 +40,6 @@ namespace Game.Tests.EditMode.UI
             model.Apply(Result(8, 59));
 
             Assert.AreEqual(0.59f, model.Fill, 1e-5f);
-            Assert.AreEqual("59 / 100", model.Label);
         }
 
         [Test]
@@ -53,7 +50,6 @@ namespace Game.Tests.EditMode.UI
             model.Apply(new DamageResult(new DamageInfo(25), 10, 0));
 
             Assert.AreEqual(0f, model.Fill);
-            Assert.AreEqual("0 / 100", model.Label);
             Assert.IsTrue(model.IsEmpty);
         }
 
@@ -67,7 +63,7 @@ namespace Game.Tests.EditMode.UI
 
             model.Apply(Result(8, 0));
 
-            Assert.AreEqual("0 / 100", model.Label);
+            Assert.AreEqual(0f, model.Fill);
             Assert.AreEqual(0, changed);
         }
 
@@ -91,23 +87,21 @@ namespace Game.Tests.EditMode.UI
         }
 
         [Test]
-        public void MaxOf80ReadsEightyOfEighty()
+        public void MaxOf80IsFull()
         {
             var model = new HealthBarModel(80, 80);
 
-            Assert.AreEqual("80 / 80", model.Label);
             Assert.AreEqual(1f, model.Fill, 1e-5f);
         }
 
         [Test]
-        public void RulesAloneGiveFillAndLabelFor37()
+        public void RulesAloneGiveFillFor37()
         {
             var model = new HealthBarModel(100, 100);
 
             model.Apply(Result(63, 37));
 
             Assert.AreEqual(0.37f, model.Fill, 1e-5f);
-            Assert.AreEqual("37 / 100", model.Label);
         }
     }
 }

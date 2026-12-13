@@ -1,6 +1,6 @@
 using Game.Combat;
-using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Game.UI
 {
@@ -14,11 +14,16 @@ namespace Game.UI
         [Tooltip("The player's health. Required: without it an error is logged and the bar hides.")]
         [SerializeField] private HealthComponent target;
 
-        [Tooltip("Fill rectangle. Its right anchor is set to the fill fraction, so it needs no sprite.")]
-        [SerializeField] private RectTransform fill;
+        [Tooltip("Red fill Image (Filled, Horizontal, origin Left) laid over the empty bar, same rect and sprite size.")]
+        [SerializeField] private Image fill;
 
-        [Tooltip("Label showing \"current / max\".")]
-        [SerializeField] private TMP_Text label;
+        [Tooltip("Where the slot starts, as a fraction of the fill sprite's width. 0 HP fills up to here (nothing visible).")]
+        [Range(0f, 1f)]
+        [SerializeField] private float slotStart = 0.135f;
+
+        [Tooltip("Where the slot ends, as a fraction of the fill sprite's width. Max HP fills up to here.")]
+        [Range(0f, 1f)]
+        [SerializeField] private float slotEnd = 0.854f;
 
         private HealthBarModel _model;
 
@@ -39,6 +44,16 @@ namespace Game.UI
             Render();
         }
 
+        // Editor only: lets Slot Start / Slot End be tuned in the Inspector during Play mode
+        // without waiting for the next hit. Not called in builds.
+        private void OnValidate()
+        {
+            if (_model != null)
+            {
+                Render();
+            }
+        }
+
         private void OnDestroy()
         {
             if (_model != null && target != null)
@@ -49,17 +64,14 @@ namespace Game.UI
 
         private void Render()
         {
-            if (fill != null)
+            if (fill == null)
             {
-                Vector2 anchor = fill.anchorMax;
-                anchor.x = _model.Fill;
-                fill.anchorMax = anchor;
+                return;
             }
 
-            if (label != null)
-            {
-                label.text = _model.Label;
-            }
+            // The sprite has frame on both sides of the slot: map the HP fraction onto the slot only,
+            // so the visible red length is linear in HP. Empty HP shows no red at all.
+            fill.fillAmount = _model.IsEmpty ? 0f : Mathf.Lerp(slotStart, slotEnd, _model.Fill);
         }
     }
 }
