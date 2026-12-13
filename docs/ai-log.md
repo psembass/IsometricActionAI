@@ -1471,3 +1471,14 @@
     I added them to `docs/assets.md`.
 - The FortArena scene was still unsaved in the editor, with `DeathPrompt` switched off. That is not on disk, so it is not committed.
 - Unsure: the render-pipeline and project-settings edits in the last commit are the user's editor changes, which I didn't review in detail. They include turning off static and dynamic batching for WebGL and re-wrapping some YAML lines.
+
+## 2026-12-14 — Archive `player-hud-styled-bar` and `run-end-screen`
+- Ticked the owner-check tasks (3.3 and 4.4), since the user had confirmed both features in Play mode.
+- Synced and archived both with `openspec archive --yes`:
+  - `player-hud`: 4 requirements modified, 1 added
+  - `end-screen`: new main spec, 4 requirements
+  - `run-victory`: new main spec, 5 requirements
+  - `player-death`: 1 requirement renamed to "A Game Over end screen appears after a delay", 2 modified
+- Updated `player-death`'s Purpose by hand. It still said "You died" prompt; the follow-up in the change's tasks asked for this.
+- All four specs pass `openspec validate --strict`. No delta headers are left, and no "You died" or "Restart button" text remains.
+- The CLI warned that `run-end-screen` had more than 10 deltas (non-blocking). Next time a change like this could be split: the look of the screen, then victory.

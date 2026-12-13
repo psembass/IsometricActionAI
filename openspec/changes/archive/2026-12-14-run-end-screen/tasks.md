@@ -35,7 +35,7 @@
   Verify by checking the console after each change.
 - [x] 4.2 Run all EditMode tests; verify they all pass
 - [x] 4.3 Play check by script: kill the player, then show Game Over; clear the waves, then show Thank you for playing with the player frozen
-- [ ] 4.4 Owner check in the editor: the look, the red on hover, and Play again by click, Enter and R on both screens
+- [x] 4.4 Owner check in the editor: the look, the red on hover, and Play again by click, Enter and R on both screens
 
 ## Workflow follow-up
 

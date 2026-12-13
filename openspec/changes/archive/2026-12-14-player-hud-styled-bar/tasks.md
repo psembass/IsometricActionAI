@@ -26,7 +26,7 @@
 
   Verify by checking the console for errors after the change.
 - [x] 3.2 Run all EditMode tests; verify they all pass
-- [ ] 3.3 Play `FortArena` and take hits; verify that:
+- [x] 3.3 Play `FortArena` and take hits; verify that:
   - the bar starts full
   - the red shrinks from the right on each hit
   - no numbers are shown
