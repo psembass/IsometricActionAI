@@ -14,19 +14,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.ComboConfig
   attack1:
     move:
-      startupFrames: 14
-      activeFrames: 10
+      startupFrames: 10
+      activeFrames: 5
       recoveryFrames: 46
       windows:
       - type: 0
-        startFrame: 14
-        endFrame: 17
+        startFrame: 10
+        endFrame: 13
       - type: 2
         startFrame: 0
-        endFrame: 70
+        endFrame: 61
       - type: 1
-        startFrame: 23
-        endFrame: 54
+        startFrame: 14
+        endFrame: 45
       hitstopFrames: 4
       animation:
         segments:
@@ -53,37 +53,34 @@ MonoBehaviour:
     knockbackFrames: 10
   attack2:
     move:
-      startupFrames: 14
-      activeFrames: 13
+      startupFrames: 10
+      activeFrames: 5
       recoveryFrames: 58
       windows:
       - type: 0
-        startFrame: 14
-        endFrame: 17
+        startFrame: 10
+        endFrame: 13
       - type: 2
         startFrame: 0
-        endFrame: 85
+        endFrame: 73
       - type: 1
-        startFrame: 27
-        endFrame: 60
+        startFrame: 15
+        endFrame: 48
       hitstopFrames: 4
       animation:
         segments:
-        - clip: {fileID: -8608144336197457821, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
-          animatorState: Attack2
-          stateSpeed: 1
-        - clip: {fileID: -3643565565006441482, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
-          animatorState: Attack2_Recovery
+        - clip: {fileID: 8457827382905983551, guid: 7e050275b8ccaf24fb3c6797a60fbc6a, type: 3}
+          animatorState: Attack2_Mocap
           stateSpeed: 1
         startup:
           segmentIndex: 0
           sourceFrame: 0
         active:
           segmentIndex: 0
-          sourceFrame: 5.6
+          sourceFrame: 14
         recovery:
-          segmentIndex: 1
-          sourceFrame: 0
+          segmentIndex: 0
+          sourceFrame: 25
     lungeDistance: 0.3
     lungeFrames: 6
     hit:

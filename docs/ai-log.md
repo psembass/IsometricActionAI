@@ -1312,3 +1312,28 @@
   - `MocapAttack_1.fbx` and `MocapAttack_1_retargeted.fbx`: Unity cannot import the first, and the second is unused since the preview was removed.
   - The 66 MB `.glb`, `Character_ref.jpg`, `game/Screenshots/`, `game/.ai-game-dev/snippets/` and `tools/blender/__pycache__/`.
 - Unsure: I could not re-run the EditMode tests before committing, because the editor was in Play mode. The last green run is the one logged for task 4.1.
+
+## ai-lead 27: --turn option for mocap retargeting
+
+- User request: a turn option, so a clip that comes out facing the wrong way can be rebuilt facing forward with the root bone straight instead of turned. Context: the first-frame facing fix gets confused by a sideways stance; the user's new take faced the character's right.
+- Done:
+  - `retarget_mocap.retarget(..., turn_deg=0.0)` adds a turn about the vertical after the automatic facing fix; positive turns the character to its left.
+  - `--turn DEG` works on both command lines (`retarget_mocap.py`, `mocap_edit_scene.py`), and the report shows the automatic fix and the turn separately.
+  - Both scripts now stop with a clear "run it from a terminal" message when started without command-line arguments. Before, it was `ValueError: '--' is not in list`, which the user hit running the script from Blender's Text editor.
+- Tested on `art-source/mocap/Attack 1.fbx` (the raw mocap now lives in `art-source/mocap/`):
+  - With no turn: forward is -Y at frames 1, 60 and 191, as before.
+  - `--turn 90`: forward is +X, the character's left, on all three frames, and the root rotation is identity.
+- Unsure: the turn is applied as given; the script does not guess when a clip needs one. Nothing committed.
+
+## 2026-12-13 — Faster test combo through Unity retiming
+- User request: make the test combo's mocap attacks faster inside Unity, trying 10 startup and 5 active.
+- No code needed: the move-animation spec already plays each phase at the speed that fits its frame count. Data change only, made through MCP (SerializedObject), not by editing YAML.
+  - `TestComboConfig` attack1: 14/10/46 → 10/5/46; Hit 10–13, Chain 14–45, Cancel 0–61.
+  - attack2: 14/13/58 → 10/5/58; Hit 10–13, Chain 15–48, Cancel 0–73.
+  - Chain windows keep their offset from the end of active. Recovery is unchanged (speed 1). Attack3, dash attack and plunge are untouched.
+  - `ComboTimings.Validate()` returns OK. Design D5 is updated, and now also records the test Attack2 mocap step.
+- Corrections: none.
+- Unsure:
+  - I kept the Hit window at 3 frames, not the full 5 active frames. The user can switch it to 10–15.
+  - EditMode tests not run: the editor was in Play mode. Feel in play not checked by me.
+  - The 2026-12-11 log says `Attack_1` was re-exported with its active marker at f13. The config still uses source frame 14, so contact may show one source frame late.

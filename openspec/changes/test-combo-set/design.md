@@ -23,6 +23,10 @@ The state machine stays built around three steps, with Chain windows on Attack1 
 ### D5. Test step 1 frame data
 From `Attack 1.blend` (60 fps, range 1–71, markers `startup` 1, `active` 15, `recovery` 25), the exported clip starts at Blender frame 1, so the markers are source frames 0, 14 and 24 of a 70-frame clip. The move is authored to play the clip at speed 1: startup 14, active 10, recovery 46. Windows: Hit 14–17, Chain 23–54, Cancel 0–70. Lunge, damage, hitbox, stun, knockback and hitstop are copied from the main Attack1. One segment, animator state `Attack1_Mocap`, state speed 1.
 
+Retimed after the first test (2026-12-13), using per-phase playback speed (move-animation spec); the clip and its markers are unchanged:
+- Step 1: startup 10, active 5, recovery 46 (total 61). Windows: Hit 10–13, Chain 14–45, Cancel 0–61. Startup plays at 1.4×, active at 2×, recovery at 1×.
+- Step 2 is now the second mocap attack (`Attack2_Mocap`, markers at source frames 0, 14, 25): startup 10, active 5, recovery 58 (total 73). Windows: Hit 10–13, Chain 15–48, Cancel 0–73. Startup plays at 1.4×, active at 2.2×, recovery at 1×.
+
 ### D6. Input
 `Player/TestAttack` (Button) bound to `<Mouse>/middleButton` only. `PlayerCombat` reads it like `Player/Attack`, behind the same attack gate. `PlayerMobility` reads it only to cut a dash recovery or a landing; during a dash or in the air the gate drops it (no dash attack or plunge from the test set).
 
