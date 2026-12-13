@@ -1337,3 +1337,9 @@
   - I kept the Hit window at 3 frames, not the full 5 active frames. The user can switch it to 10–15.
   - EditMode tests not run: the editor was in Play mode. Feel in play not checked by me.
   - The 2026-12-11 log says `Attack_1` was re-exported with its active marker at f13. The config still uses source frame 14, so contact may show one source frame late.
+
+## 2026-12-13 — Tests and commits
+- EditMode tests: 974/974 passed after the retime.
+- Committed in three parts: the `--turn` retarget option; the second mocap attack (`Attack_2.fbx`, `Attack2_Mocap` state, raw mocap and `Attack 2.blend` in `art-source/`, the move of `Attack 1.fbx` out of `Assets/`), with new `docs/assets.md` rows; the test combo retime.
+- Left uncommitted for the user: `FortArena.unity` (`EnemySpawns` deactivated plus editor pose-hint noise), URP/Graphics/ProjectSettings diffs, the stray `art-source/mocap/Attack 1.fbx.meta`, `MocapAttack_1*.fbx`, the `.glb`, `Character_ref.jpg`, `game/Screenshots/`, `game/.ai-game-dev/`, `tools/blender/__pycache__/`.
+- Unsure: the raw mocap rows in `docs/assets.md` assume the same "RGB MoCap" pipeline as `Attack 1.fbx` (marked TO CONFIRM).
