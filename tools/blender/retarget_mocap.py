@@ -1,7 +1,11 @@
 """Retarget a Mixamo-named mocap clip onto the player's Mesh2Motion rig and export it as an FBX.
 
 Run headless (no Blender add-on needed):
-  blender -b --factory-startup --python tools/blender/retarget_mocap.py -- <mocap.fbx> <rig.fbx> <out.fbx> [clip_name]
+  blender -b --factory-startup --python tools/blender/retarget_mocap.py -- <mocap.fbx> <rig.fbx> <out.fbx> [clip_name] [--turn DEG]
+
+It is a command-line script: run it from a terminal, not from Blender's Text editor.
+--turn DEG turns the whole clip about the vertical after the automatic facing fix: positive turns the character
+to its left, negative to its right (use it when the first frame's stance makes the clip face the wrong way).
 
 <rig.fbx> is any FBX that holds the player rig (root/pelvis/spine_01/...), for example
 game/Assets/Art/Animations/hit-chest.fbx. Only its armature and rest pose are used; its own animation is dropped.
@@ -76,11 +80,12 @@ def mapped_child(bones, name, mapped):
     return kids[0] if len(kids) == 1 else None
 
 
-def retarget(src, tgt, frame_step=1, in_place=False):
+def retarget(src, tgt, frame_step=1, in_place=False, turn_deg=0.0):
     """Keys the source armature's action onto the target armature as a new action.
 
     Every source frame f0..f1 becomes target frame (f - f0) * frame_step + 1, so frame_step 2 turns a 30 fps
-    take into 60 fps frame numbers (keys on every other frame, interpolated between). With in_place, the pelvis
+    take into 60 fps frame numbers (keys on every other frame, interpolated between). turn_deg adds a turn about the vertical after the automatic
+    facing fix (positive: to the character's left). With in_place, the pelvis
 keeps only the hips' up/down movement, not their horizontal travel. Returns a dict of stats.
     """
     scene = bpy.context.scene
@@ -128,6 +133,8 @@ keeps only the hips' up/down movement, not their horizontal travel. Returns a di
                                src.matrix_world @ src.pose.bones["RightUpLeg"].head)
     face_fix = first_across.rotation_difference(rest_across)  # a turn about world Z only
     face_fix_deg = math.degrees(face_fix.angle)
+    # Extra turn chosen by the user. The rig faces -Y with its left on +X, so a positive turn about +Z turns it left.
+    face_fix = Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(turn_deg)) @ face_fix
 
     # Parents before children.
     order = []
@@ -211,8 +218,28 @@ def drop_action(obj):
         bpy.data.actions.remove(old)
 
 
+def script_args(usage):
+    """Arguments after "--" on the command line, with a clear error when run without them (e.g. from the Text editor)."""
+    if "--" not in sys.argv:
+        raise SystemExit(f"This script takes its arguments on the command line. Run it from a terminal:\n  {usage}")
+    return sys.argv[sys.argv.index("--") + 1:]
+
+
+def pop_turn(argv):
+    """Removes "--turn DEG" from argv and returns (argv, degrees)."""
+    if "--turn" not in argv:
+        return argv, 0.0
+    i = argv.index("--turn")
+    if i + 1 >= len(argv):
+        raise SystemExit("--turn needs a number of degrees, e.g. --turn 90")
+    deg = float(argv[i + 1])
+    return argv[:i] + argv[i + 2:], deg
+
+
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:]
+    argv = script_args("blender -b --factory-startup --python tools/blender/retarget_mocap.py -- "
+                       "<mocap.fbx> <rig.fbx> <out.fbx> [clip_name] [--turn DEG]")
+    argv, turn_deg = pop_turn(argv)
     mocap_path, rig_path, out_path = argv[0], argv[1], argv[2]
     clip_name = argv[3] if len(argv) > 3 else "MocapAttack_1"
 
@@ -229,7 +256,7 @@ def main():
     drop_action(tgt)
     scene.render.fps = fps
 
-    stats = retarget(src, tgt)
+    stats = retarget(src, tgt, turn_deg=turn_deg)
     tgt.animation_data.action.name = clip_name
     frames = stats["source_frames"]
     scene.frame_start, scene.frame_end = 1, frames
@@ -253,7 +280,7 @@ def main():
         bake_anim_simplify_factor=0.0,
     )
     print(f"RETARGET OK frames={frames} fps={fps} seconds={(frames - 1) / fps:.3f} "
-          f"hip_ratio={stats['hip_ratio']:.5f} facing_fix_deg={stats['facing_fix_deg']:.1f} "
+          f"hip_ratio={stats['hip_ratio']:.5f} facing_fix_deg={stats['facing_fix_deg']:.1f} turn_deg={turn_deg:g} "
           f"max_hip_travel_src_m={stats['max_hip_travel_src_m']:.3f} out={out_path}")
 
 

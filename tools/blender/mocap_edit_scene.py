@@ -1,10 +1,13 @@
 """Build a Blender scene for hand-editing a mocap clip on the player character, sword in hand.
 
 Run headless (no Blender add-on needed):
-  blender -b --factory-startup --python tools/blender/mocap_edit_scene.py -- <mocap.fbx> <out.blend> [clip_name] [fps] [--keep-travel]
+  blender -b --factory-startup --python tools/blender/mocap_edit_scene.py -- <mocap.fbx> <out.blend> [clip_name] [fps] [--keep-travel] [--turn DEG]
 
 The clip is made in place (the pelvis keeps its up/down movement but not its horizontal travel), because the game
 has no root motion; pass --keep-travel to keep the performer's travel.
+The facing is fixed automatically from the first frame's hips. If the clip still faces the wrong way, rebuild it
+with --turn DEG: positive turns the character to its left, negative to its right (e.g. --turn 90 when it faces
+its right). The root bone stays straight. It is a command-line script: run it from a terminal, not from the Text editor.
 
 The scene holds:
 - Hero_Rig: the hero armature (the game's Mesh2Motion rig at 1:1 scale) with the hero body skinned to it. The
@@ -89,7 +92,9 @@ def hero_material():
 
 
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:]
+    argv = rm.script_args("blender -b --factory-startup --python tools/blender/mocap_edit_scene.py -- "
+                          "<mocap.fbx> <out.blend> [clip_name] [fps] [--keep-travel] [--turn DEG]")
+    argv, turn_deg = rm.pop_turn(argv)
     keep_travel = "--keep-travel" in argv
     argv = [a for a in argv if a != "--keep-travel"]
     mocap_path, out_blend = argv[0], argv[1]
@@ -154,7 +159,7 @@ def main():
     if abs(step - round(step)) > 1e-6:
         raise RuntimeError(f"fps {fps} must be a whole multiple of the mocap's {src_fps} fps")
     step = int(round(step))
-    stats = rm.retarget(src, rig, frame_step=step, in_place=not keep_travel)
+    stats = rm.retarget(src, rig, frame_step=step, in_place=not keep_travel, turn_deg=turn_deg)
     rig.animation_data.action.name = clip_name
     scene.render.fps = fps
     scene.frame_start, scene.frame_end = 1, stats["last_frame"]
@@ -182,7 +187,7 @@ def main():
 
     tilt = math.degrees(SLOT_ROT_FBX.rotation_difference(SLOT_ROT).angle)
     print(f"EDIT SCENE OK clip={clip_name} fps={fps} (source {src_fps}, step {step}) frames=1..{stats['last_frame']} "
-          f"facing_fix_deg={stats['facing_fix_deg']:.1f} max_hip_travel_src_m={stats['max_hip_travel_src_m']:.3f} "
+          f"facing_fix_deg={stats['facing_fix_deg']:.1f} turn_deg={turn_deg:g} max_hip_travel_src_m={stats['max_hip_travel_src_m']:.3f} "
           f"slot_tilt_deg={tilt:.1f} slot_scale={tuple(round(x, 3) for x in slot_scale)} "
           f"left_grip={'saved grip' if grip_saved else 'not captured yet'} in_place={not keep_travel} out={out_blend}")
 
