@@ -41,7 +41,7 @@
 ## 5. Integration check
 
 - [x] 5.1 Run all EditMode tests and report the result.
-- [ ] 5.2 Play `FortArena` (or give the user exact steps). Check:
+- [x] 5.2 Play `FortArena` (or give the user exact steps). Check:
   - circles appear 2 s in, and the enemies 0.8 s later, each on its circle
   - the circles flash and fade, and pause with the game
   - the player can walk over a circle

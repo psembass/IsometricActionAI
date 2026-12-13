@@ -1390,3 +1390,12 @@
 - The user checked it in play ("works nice") and asked for a commit.
   - Committed the summon change.
   - From `FortArena.unity` I staged only the `summonConfig` line; the user's other scene edits stay uncommitted.
+
+## 2026-12-13 — Archive `enemy-summon-vfx`
+- Ticked task 5.2, because the user had checked the summon in play.
+- Synced the specs:
+  - new main spec `openspec/specs/enemy-summon/spec.md`: 9 requirements
+  - `enemy-waves`: 4 requirements updated in place
+- Moved the change to `openspec/changes/archive/2026-12-13-enemy-summon-vfx/`.
+- The delta had no Purpose, so I wrote one for the new spec instead of leaving "TBD". I also moved the "example values" line out of the first requirement into that Purpose.
+- `openspec validate` passes for `enemy-summon` and `enemy-waves`. Seven other specs were already failing strict validation, mostly with "requirement text too long" warnings. I left them alone.
