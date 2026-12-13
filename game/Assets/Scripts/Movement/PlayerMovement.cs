@@ -99,7 +99,13 @@ namespace Game.Movement
         /// stops all horizontal motion and turning, but keeps applying gravity so an airborne player falls
         /// to the ground instead of floating.
         /// </summary>
-        public void EnterDeadMode()
+        public void EnterDeadMode() => Freeze();
+
+        /// <summary>
+        /// Run end (victory): the same lock as death — no Player input, no horizontal motion or turning,
+        /// gravity still applies. The animator is left alone, so the player stands in idle locomotion.
+        /// </summary>
+        public void Freeze()
         {
             _dead = true;
             _moveAction?.actionMap?.Disable();

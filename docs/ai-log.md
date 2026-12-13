@@ -1399,3 +1399,61 @@
 - Moved the change to `openspec/changes/archive/2026-12-13-enemy-summon-vfx/`.
 - The delta had no Purpose, so I wrote one for the new spec instead of leaving "TBD". I also moved the "example values" line out of the first requirement into that Purpose.
 - `openspec validate` passes for `enemy-summon` and `enemy-waves`. Seven other specs were already failing strict validation, mostly with "requirement text too long" warnings. I left them alone.
+
+## 2026-12-13 — `player-hud-styled-bar`: designed lifebar, no numbers
+- The user supplied lifebar art (reference JPEGs, then transparent `Lifebar_empty.png` / `Lifebar_full.png` on request). I proposed the plan and file list; the user approved, then approved the revised approach below.
+- Found in the editor: the two PNGs differ by 1–2 px in height, and their frame texture is not identical (separately generated), so cutting the full image over the empty one showed a seam in the frame. Changed the design: the frame always comes from `Lifebar_empty`, and a derived `Lifebar_fill.png` holds only the red slot (red-dominance mask, plus the white highlight). I checked prototypes at 75% and both ends at 100% before proposing it.
+- OpenSpec change `player-hud-styled-bar`: `player-hud` delta drops the "current / max" label from 4 requirements and adds "The bar uses the designed lifebar art". `openspec validate --strict` passes.
+- Code:
+  - `HealthBarModel.Label` removed
+  - `HealthBarView` drives a Filled/Horizontal uGUI `Image`; `fillAmount = lerp(slotStart, slotEnd, fill)` with serialized `slotStart` 0.135 / `slotEnd` 0.854 (measured slot x 181–1147 of 1344), and 0 at empty
+  - label asserts removed from the tests; two tests renamed
+- Scene (via rql-mutate):
+  - `HUD/HealthBar` set to 440×90 with `Lifebar_empty`, white
+  - `Fill` stretched with `Lifebar_fill`
+  - `fill` wired
+  - `Label` set inactive, not deleted
+
+  No new console errors; only the existing Timeline and `Test Attack2` ones. Saving also saved the user's earlier uncommitted `FortArena` edits, as agreed.
+- EditMode tests: 989/989 passed.
+- Play check via script: full HP gives fill 0.854; a 25-damage hit gives 75 HP and fill 0.674. A 500-damage hit left the player at 51 HP, not dead (some damage interceptor or cap I didn't investigate), and the bar matched that HP (0.502).
+- Not checked by me: how the bar looks in the Game view (the screenshot tool is hidden); the empty-at-death look in play. Task 3.3 stays open for the user.
+- Unsure: which tool made the lifebar art and the cut-outs (marked TO CONFIRM in `docs/assets.md`); downscale shimmer of 1344 px art shown at 440 px without mipmaps.
+- Correction from the user: changing Slot Start / Slot End in the Inspector during Play did nothing until Play restarted, because the view only renders on damage. I added an editor-only `OnValidate` that re-renders when the model exists, and noted it in the design.
+
+## 2026-12-13 — `run-end-screen`: Game Over / Thank you for playing
+- The user asked for:
+  - a gothic font (named Bradley Gratis as an example)
+  - "Game Over" instead of "You died"
+  - a text label that turns red on hover, instead of the Restart button
+  - the same screen after all waves, titled "Thank you for playing"
+- I asked three questions; the user chose:
+  - Grenze Gotisch (OFL) over Bradley Gratis, whose license for a published project I couldn't confirm
+  - victory after a delay, with the player frozen
+  - "Play again" as the label text
+- OpenSpec change `run-end-screen`:
+  - new specs `end-screen` and `run-victory`
+  - `player-death` delta: renamed the prompt requirement to "A Game Over end screen…" and updated the restart requirement's wording
+
+  `--strict` passes.
+- Font: google/fonts only has the variable TTF. TMP uses its default instance, which reported as Regular and looked fine in an atlas dump. I made a dynamic SDF asset.
+- Code:
+  - `DeathPromptView.Show(outcome, handler)` sets the title; its `_shown` guard gives one screen per run; `SetRestartHandler` is removed
+  - `PlayerDeath` passes GameOver
+  - new plain `RunVictorySequence` (Playing → Waiting → Shown → Restarting, or Cancelled on death), thin `PlayerVictory`, and `RunVictoryConfig` (2 s)
+  - `PlayerMovement.Freeze()`; `EnterDeadMode` now calls it
+  - 13 new tests
+- Scene (via rql-mutate; the user OK'd saving their unsaved Slot End 0.89 along with it):
+  - Title and Label set in Grenze Gotisch, parchment `#E8DCC0`
+  - the button box set to alpha 0
+  - ColorTint now targets the label: red `#D02020` on hover, and the selected colour equals normal
+  - `PlayerVictory` added to the Player and wired
+- EditMode tests: 1002/1002 passed.
+- Play check by script (reflection to raise all-cleared and tick the sequences):
+  - victory: hidden at 1.9 s, shown at 2.0 s with "Thank you for playing", combat off and the Player map off
+  - death: "Game Over"; a later all-cleared report stays cancelled
+  - both screens checked via `ScreenCapture` pictures
+- Correction to my earlier note: the 500-damage hit leaving 51 HP was most likely post-hit invulnerability; a fresh run died to one 100-damage hit.
+- Not checked by me: the red on mouse hover, real clicks, Enter and R on both screens, and a full 4-wave victory in real play. Task 4.4 is left for the user.
+- Unsure: the first-show glyph hitch of the dynamic atlas on WebGL; the `DeathPromptView` name no longer fits (kept for scene references).
+- Correction from the user: after these changes neither end screen showed. Cause: the user had switched off the `HUD/DeathPrompt` root in the editor to preview it (unsaved). The view relied on that root staying active and only toggled `Panel`. Fix: `Show()` now activates its own root first; that runs Awake, which hides the panel and wires input, and then the panel is shown. The scene was not saved, so the root is still off. I did not run a play check, because entering Play through MCP may save the user's unsaved scene. The user is to check.

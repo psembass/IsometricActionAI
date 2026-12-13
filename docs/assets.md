@@ -58,3 +58,18 @@ Textures - extracted from the Hunyuan 3D model (`Assets/Art/Textures/Character/`
 | Raw mocap attack sources `Attack 2.fbx`, `Attack 3.fbx`, `Attack 4.fbx`, `Attack Backslash.fbx`, `Attack LR Sweep.fbx`, `Attack RL Sweep_.fbx`, `Attack Strong.fbx` | `art-source/mocap/` (outside `Assets/`, Git LFS) | Motion capture recorded by the project owner, same software as `Attack 1.fbx` | **TO CONFIRM** | "RGB MoCap" (assumed, same pipeline as `Attack 1.fbx`) **TO CONFIRM** |
 | Mocap editing scene `Attack 2.blend` | `art-source/mocap/Attack 2.blend` (outside `Assets/`, Git LFS) | Built from `Attack 2.fbx` like `Attack 1.blend`; hand-edited by the project owner | As its sources | Blender, `tools/blender/mocap_edit_scene.py` (written by Claude Code) |
 | Mocap attack `Attack_2` (64 frames at 60 fps, 1.067 s), step 2 of the temporary test combo set (`Attack2_Mocap` state) | `Assets/Art/Animations/Mocap/Attack_2.fbx` | Exported from `art-source/mocap/Attack 2.blend` by the project owner | As the source mocap | Blender (export by the project owner) |
+
+## Player HUD lifebar (player-hud-styled-bar)
+| Asset | Path | Source | License | Tool |
+|---|---|---|---|---|
+| Lifebar reference sheets `UI_lifebar.jpeg` (3/4 filled) and `UI_lifebar_2.jpeg` (empty + full) | `docs/art/` (outside `Assets/`) | AI-generated concept art, supplied by the project owner | **TO CONFIRM** (generator's terms) | Generator **TO CONFIRM** (assumed Gemini, like the other concept art) |
+| `Lifebar_empty.png`, `Lifebar_full.png` (transparent cut-outs of the reference sheet) | `docs/art/` | Cut out of `UI_lifebar_2.jpeg` by the project owner | As the reference sheet | Manual edit by the project owner (tool **TO CONFIRM**) |
+| HUD frame sprite `Lifebar_empty` | `Assets/Art/UI/HUD/Lifebar_empty.png` | Copy of `docs/art/Lifebar_empty.png` | As the reference sheet | Imported through Unity MCP |
+| HUD fill sprite `Lifebar_fill` (red slot only, transparent elsewhere) | `Assets/Art/UI/HUD/Lifebar_fill.png` | Derived from `docs/art/Lifebar_full.png`: shifted 1 px to align with the empty bar, then masked to red-dominant pixels (`r − max(g, b)` ramp 0.15–0.35) plus the white slot highlight | As the reference sheet | One-off Unity editor snippet run by Claude Code through MCP `script-execute` |
+
+## End screen font (run-end-screen)
+| Asset | Path | Source | License | Tool |
+|---|---|---|---|---|
+| Grenze Gotisch variable font (`GrenzeGotisch[wght].ttf`, saved as `GrenzeGotisch.ttf`; Regular instance used) and its `OFL.txt` | `Assets/Art/UI/Fonts/GrenzeGotisch/` | Omnibus-Type, via the google/fonts repository (`ofl/grenzegotisch`), downloaded 2026-12-13 | SIL Open Font License 1.1 (license text shipped next to the font) | Downloaded by Claude Code with the owner's approval; unmodified |
+| TMP font asset `GrenzeGotisch SDF` (dynamic SDF atlas, 1024², sampling 90, padding 9) | `Assets/Art/UI/Fonts/GrenzeGotisch/GrenzeGotisch SDF.asset` | Generated from the TTF above | OFL 1.1 (font software derivative) | `TMP_FontAsset.CreateFontAsset` via Unity MCP `script-execute` |
+| Victory tuning `RunVictoryConfig.asset` | `Assets/Data/Combat/RunVictoryConfig.asset` | Original | Project asset | Created through Unity MCP |
