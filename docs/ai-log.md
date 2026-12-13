@@ -1343,3 +1343,50 @@
 - Committed in three parts: the `--turn` retarget option; the second mocap attack (`Attack_2.fbx`, `Attack2_Mocap` state, raw mocap and `Attack 2.blend` in `art-source/`, the move of `Attack 1.fbx` out of `Assets/`), with new `docs/assets.md` rows; the test combo retime.
 - Left uncommitted for the user: `FortArena.unity` (`EnemySpawns` deactivated plus editor pose-hint noise), URP/Graphics/ProjectSettings diffs, the stray `art-source/mocap/Attack 1.fbx.meta`, `MocapAttack_1*.fbx`, the `.glb`, `Character_ref.jpg`, `game/Screenshots/`, `game/.ai-game-dev/`, `tools/blender/__pycache__/`.
 - Unsure: the raw mocap rows in `docs/assets.md` assume the same "RGB MoCap" pipeline as `Attack 1.fbx` (marked TO CONFIRM).
+
+## 2026-12-13 — Spec for enemy summon VFX
+- User request: enemies just appear; add simple spawn VFX, like a pentagram or fire circle on the floor.
+- Asked two questions first. The user chose:
+  - a summon, where the circle comes first and the enemy appears after it
+  - the "fire ring + sigil" look
+- Wrote the OpenSpec change `openspec/changes/enemy-summon-vfx/`: proposal, design, tasks, a new `enemy-summon` capability, and a delta for `enemy-waves`:
+  - enemies appear after the summon time
+  - "wave started" is reported when the circles appear
+  - a wave can't be cleared mid-summon
+- `openspec validate --strict` passes. No code yet.
+- Correction to my own earlier proposal: the config asset goes in `Data/Waves/` (where configs live), not `Settings/`.
+- Unsure:
+  - The option text the user picked said the enemy "rises out of" the circle. I kept the rise out of scope, because it needs the AI and hurtbox held off, and said so in the proposal.
+  - The example values (0.8 s summon, 0.4 s fade, 1.0 m radius) and the fallback rule (a missing or invalid config means plain spawning plus one error) are my proposals.
+  - The "example values" line sits inside the first requirement's text, so it will end up in that requirement when the change is archived.
+
+## 2026-12-13 — Enemy summon VFX implementation (change `enemy-summon-vfx`)
+- Done:
+  - Added `SummonQueue<T>` and `SummonTimings` (plain C#), `SummonConfig` (ScriptableObject) and `SummonCircle` (`Game.Visuals`).
+  - Added the procedural shader `Game/SummonCircle`: fire ring, inner ring, hexagram, rune dots, `_Progress`/`_Flash`/`_Alpha`.
+  - `WaveSpawner` now places the circles and queues spawns when a wave starts. A missing config logs one error and falls back to immediate spawning.
+  - Added EditMode tests: `SummonQueueTests` and `SummonTimingsTests`.
+  - Created through MCP script-execute: `Art/Materials/VFX/SummonCircle.mat`, `Art/VFX/SummonCircle.prefab` (quad with no collider, Ignore Raycast layer, ember particles using the existing `HitFlash.mat` / SoftAdditive) and `Data/Waves/SummonConfig.asset` (0.8 / 0.4 / 1.0).
+  - Checked the look with isolated screenshots at progress 0.5 and 1. After the first shot I toned the fill down (radial streaks) and enlarged the rune dots.
+  - Added a row to the waves table in `docs/architecture.md`.
+- Deviation from my plan: the embers reuse `HitFlash.mat`, so no separate ember material was made.
+- Not done yet: assigning the config in `FortArena` and running the EditMode tests. The scene already had unsaved editor changes, and both steps would save them, so I asked the user first.
+- Unsure: the circle's look on the WebGL build without bloom; the circle radius for the Destroyer (one radius for all).
+- Follow-up, same day. The user said "save it", so I:
+  - assigned `SummonConfig.asset` to `FortArena`'s `WaveSpawner` through rql-mutate. This also saved the user's unsaved scene edits, as agreed.
+  - ran the EditMode tests: 989/989 passed (974 before, plus 15 new).
+- Play check: Unity throttles Play mode while the editor is unfocused, so I stepped frames with `EditorApplication.Step` at a fixed 1/20 s and logged counts every 0.2 s:
+  - wave 1 started at 2.0 s, with 3 circles and 0 enemies
+  - 3 enemies appeared at about 2.8 s
+  - the circles were gone by about 3.3 s
+  - no new errors or warnings
+- Not checked by me:
+  - pausing during a summon
+  - walking or dashing over a circle
+  - waves 2–4
+  - how the circles look in the game camera (I only rendered them isolated)
+
+  Task 5.2 stays open for the user.
+- The user checked it in play ("works nice") and asked for a commit.
+  - Committed the summon change.
+  - From `FortArena.unity` I staged only the `summonConfig` line; the user's other scene edits stay uncommitted.

@@ -19353,6 +19353,7 @@ MonoBehaviour:
   - {fileID: 2111827169}
   navMeshSampleDistance: 2
   enemyParent: {fileID: 0}
+  summonConfig: {fileID: 11400000, guid: 8615f9a31a17de845b198200cb96a740, type: 2}
   onWaveStarted:
     m_PersistentCalls:
       m_Calls: []
