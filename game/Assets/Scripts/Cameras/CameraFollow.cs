@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Game.Cameras
 {
     /// <summary>
-    /// Thin driver for <see cref="CameraFollowSolver"/>: reads the player position in LateUpdate (after the
-    /// player has moved) and translates the camera. Rotation and orthographic size are never touched.
+    /// Thin driver for <see cref="CameraFollowSolver"/> and <see cref="FloorHeightTracker"/>: reads the player
+    /// position and grounded state in LateUpdate (after the player has moved) and translates the camera, on the
+    /// ground plane by the solver and in height by the tracker. Rotation and orthographic size are never touched.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Camera))]
@@ -19,10 +20,11 @@ namespace Game.Cameras
 
         private Camera _camera;
         private CameraFollowSolver _solver;
+        private FloorHeightTracker _floor;
+        private CharacterController _playerGround;
         private bool _following;
         private float _yaw;
         private float _pitch;
-        private float _groundY;
         private float _distance;
         private Vector3 _forward;
 
@@ -41,8 +43,8 @@ namespace Game.Cameras
             _forward = transform.forward;
             _pitch = Mathf.Asin(Mathf.Clamp(-_forward.y, -1f, 1f)) * Mathf.Rad2Deg;
             _yaw = Mathf.Atan2(_forward.x, _forward.z) * Mathf.Rad2Deg;
-            _groundY = player.position.y;
-            _distance = (_groundY - transform.position.y) / _forward.y;
+            float startHeight = player.position.y;
+            _distance = (startHeight - transform.position.y) / _forward.y;
 
             ScreenPlane plane = CurrentPlane();
             if (!plane.IsValid || !(_distance > 0f))
@@ -51,8 +53,17 @@ namespace Game.Cameras
                 return;
             }
 
-            _solver = new CameraFollowSolver(config.ToSettings(boundsCenter, boundsSize));
+            CameraFollowSettings settings = config.ToSettings(boundsCenter, boundsSize);
+            _solver = new CameraFollowSolver(settings);
             _solver.Snap(player.position);
+
+            _floor = new FloorHeightTracker(settings.FloorHeightSmoothing);
+            _floor.Reset(startHeight);
+            if (!player.TryGetComponent(out _playerGround))
+            {
+                Debug.LogError($"CameraFollow on '{name}': player '{player.name}' has no {nameof(CharacterController)} to read its grounded state, so the camera keeps its starting height.", this);
+            }
+
             Apply();
             _following = true;
         }
@@ -64,7 +75,13 @@ namespace Game.Cameras
                 return;
             }
 
-            _solver.Step(player.position, Time.deltaTime, CurrentPlane());
+            float dt = Time.deltaTime;
+            _solver.Step(player.position, dt, CurrentPlane());
+            if (_playerGround != null)
+            {
+                _floor.Step(player.position.y, _playerGround.isGrounded, dt);
+            }
+
             Apply();
         }
 
@@ -106,7 +123,7 @@ namespace Game.Cameras
         private void Apply()
         {
             Vector2 centre = _solver.ViewCentre;
-            transform.position = new Vector3(centre.x, _groundY, centre.y) - _forward * _distance;
+            transform.position = new Vector3(centre.x, _floor.ViewHeight, centre.y) - _forward * _distance;
         }
 
         private void OnDrawGizmos()

@@ -30,7 +30,8 @@ namespace Game.Tests.EditMode.Cameras
                 0.5f,
                 hardLimit ?? new Vector2(0.35f, 0.35f),
                 boundsCenter ?? Vector2.zero,
-                boundsSize ?? new Vector2(400f, 400f));
+                boundsSize ?? new Vector2(400f, 400f),
+                0.2f);
         }
 
         private static CameraFollowSolver Solver(CameraFollowSettings settings, Vector3 player)

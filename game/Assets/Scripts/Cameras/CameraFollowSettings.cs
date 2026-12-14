@@ -19,6 +19,9 @@ namespace Game.Cameras
         public readonly Vector2 BoundsCenter;
         public readonly Vector2 BoundsSize;
 
+        /// <summary>Seconds the view height takes to ease to a new floor height (camera-floor-height).</summary>
+        public readonly float FloorHeightSmoothing;
+
         public CameraFollowSettings(
             Vector2 deadZone,
             float dampingTime,
@@ -27,7 +30,8 @@ namespace Game.Cameras
             float lookAheadSmoothing,
             Vector2 hardLimit,
             Vector2 boundsCenter,
-            Vector2 boundsSize)
+            Vector2 boundsSize,
+            float floorHeightSmoothing)
         {
             DeadZone = deadZone;
             DampingTime = dampingTime;
@@ -37,6 +41,7 @@ namespace Game.Cameras
             HardLimit = hardLimit;
             BoundsCenter = boundsCenter;
             BoundsSize = boundsSize;
+            FloorHeightSmoothing = floorHeightSmoothing;
         }
 
         /// <summary>
@@ -47,6 +52,7 @@ namespace Game.Cameras
         {
             if (!(DampingTime > 0f)) return "Damping time";
             if (!(LookAheadSmoothing > 0f)) return "Look-ahead smoothing";
+            if (!(FloorHeightSmoothing > 0f)) return "Floor height smoothing";
             if (!(LookAheadDistance >= 0f)) return "Look-ahead distance";
             if (!(FullSpeed > 0f)) return "Full speed";
             if (!(DeadZone.x >= 0f) || !(DeadZone.y >= 0f)) return "Dead zone";

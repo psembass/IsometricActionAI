@@ -14,7 +14,8 @@ namespace Game.Tests.EditMode.Cameras
             float fullSpeed = 6f,
             float smoothing = 0.5f,
             Vector2? hardLimit = null,
-            Vector2? boundsSize = null)
+            Vector2? boundsSize = null,
+            float floorSmoothing = 0.2f)
         {
             return new CameraFollowSettings(
                 deadZone ?? new Vector2(0.1f, 0.1f),
@@ -24,7 +25,16 @@ namespace Game.Tests.EditMode.Cameras
                 smoothing,
                 hardLimit ?? new Vector2(0.35f, 0.35f),
                 Vector2.zero,
-                boundsSize ?? new Vector2(14f, 14f));
+                boundsSize ?? new Vector2(14f, 14f),
+                floorSmoothing);
+        }
+
+        [TestCase(0f)]
+        [TestCase(-0.2f)]
+        [TestCase(float.NaN)]
+        public void BadFloorHeightSmoothingIsNamed(float floorSmoothing)
+        {
+            StringAssert.Contains("Floor height smoothing", Make(floorSmoothing: floorSmoothing).FirstInvalidField());
         }
 
         [Test]

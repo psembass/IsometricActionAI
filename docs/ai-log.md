@@ -1482,3 +1482,26 @@
 - Updated `player-death`'s Purpose by hand. It still said "You died" prompt; the follow-up in the change's tasks asked for this.
 - All four specs pass `openspec validate --strict`. No delta headers are left, and no "You died" or "Restart button" text remains.
 - The CLI warned that `run-end-screen` had more than 10 deltas (non-blocking). Next time a change like this could be split: the look of the screen, then victory.
+
+## 2026-12-14 — Dungeon plan, and `camera-floor-height` applied
+- Planned a Diablo-style dungeon level as five OpenSpec changes: `camera-floor-height`, `dungeon-scene`, `enemy-ai-levels`, `room-encounters`, `dungeon-progression`.
+  - The user picked the encounter style (pre-placed packs plus summoned waves), the win rule (clear the sanctum), keeping `FortArena`, and "Kenney kit only" for art until a playtest.
+  - Wrote `dungeon-scene` (proposal, spec, design, tasks). The user then asked for verticality, so I added raised balconies and galleries with staircases and railings.
+  - The balconies exposed two gaps in existing code: the camera kept its start height, and enemy AI ignores height. Each became its own change.
+- Applied `camera-floor-height`:
+  - New `FloorHeightTracker`, in plain C#: the floor height is the player's height when last grounded and holds while airborne. The view height eases to it with `Mathf.SmoothDamp` (critically damped, no overshoot). 9 EditMode tests.
+  - New `floorHeightSmoothing` (0.2 s) on `CameraFollowConfig`, validated in `CameraFollowSettings`. 3 tests.
+  - `CameraFollow` caches the player's `CharacterController` in `Start` (logs an error if it has none), steps the tracker in `LateUpdate`, and places the camera at the view height. The solver is unchanged.
+  - EditMode: 1014/1014 pass. `FortArena` Play mode logs no errors or warnings.
+- What I verified in Play mode:
+  - On a temporary 27° ramp 200 m from the arena, built in Play mode only, the camera rose with the player. The view height lagged under 0.02 m, and the player's vertical screen offset peaked at 0.145.
+  - On the way down my test harness was wrong: it added a sideways-only `CharacterController.Move` after the player's own move, which made the controller read as airborne in `LateUpdate`. That is not what real input does.
+- What I could not verify:
+  - Descent with real input, jumps on a raised floor, and the missing-controller error. Simulated keyboard input is ignored without Game view focus. A virtual gamepad worked, but the wave orcs killed the player before the script could run, and the next scripted Play-mode entry stalled at frame 1. Left as owner checks (tasks 3.2 and 3.3).
+- What the user corrected or decided:
+  - The user saved `FortArena` themselves. Their change is the camera's orthographic size, 5.5 to 6.5.
+  - I briefly turned `EnemySpawns` off in memory for a test, then restored it. I compared a saved copy with the file on disk (identical) before saving to clear the dirty flag.
+- Noticed: the player is saved at y = 1.535 in `FortArena` and lands at 1.08, so the camera now settles 0.45 m lower in the first 0.2 s. The player now sits at the view centre; before, they sat about 0.3 m below it.
+- Unsure:
+  - whether `isGrounded` flickers when running down real stairs (`PlayerMovement` presses down at only 2 m/s, while 27° stairs at 6 m/s need about 3 m/s);
+  - how the 0.2 s lag feels on long staircases.
