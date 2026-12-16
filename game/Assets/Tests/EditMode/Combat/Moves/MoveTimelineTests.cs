@@ -7,15 +7,21 @@ namespace Game.Tests.EditMode.Combat.Moves
     /// <summary>EditMode coverage for the move-timing phase, window and pause requirements.</summary>
     public sealed class MoveTimelineTests
     {
-        private static MoveData Move(int startup, int active, int recovery, params MoveWindow[] windows)
+        // Windows are given as frames and stored as the phase points that resolve to them.
+        private static MoveData Move(int startup, int active, int recovery, params (MoveWindowType type, int start, int end)[] windows)
         {
-            return new MoveData
+            var move = new MoveData
             {
                 startupFrames = startup,
                 activeFrames = active,
                 recoveryFrames = recovery,
-                windows = new List<MoveWindow>(windows),
             };
+            foreach ((MoveWindowType type, int start, int end) in windows)
+            {
+                move.windows.Add(MoveWindow.FromFrames(move, type, start, end));
+            }
+
+            return move;
         }
 
         private static float F(int frame) => FrameTime.ToSeconds(frame);
@@ -86,7 +92,7 @@ namespace Game.Tests.EditMode.Combat.Moves
         [Test]
         public void WindowIsOpenFromStartUntilEndExclusive()
         {
-            MoveData move = Move(14, 3, 61, new MoveWindow(MoveWindowType.Chain, 12, 54));
+            MoveData move = Move(14, 3, 61, (MoveWindowType.Chain, 12, 54));
 
             Assert.IsFalse(MoveTimeline.IsWindowOpen(move, MoveWindowType.Chain, 0.19f));
             Assert.IsTrue(MoveTimeline.IsWindowOpen(move, MoveWindowType.Chain, 0.2f));
@@ -97,7 +103,7 @@ namespace Game.Tests.EditMode.Combat.Moves
         [Test]
         public void WindowIsOnlyOpenForItsOwnType()
         {
-            MoveData move = Move(14, 3, 61, new MoveWindow(MoveWindowType.Chain, 12, 54));
+            MoveData move = Move(14, 3, 61, (MoveWindowType.Chain, 12, 54));
 
             Assert.IsFalse(MoveTimeline.IsWindowOpen(move, MoveWindowType.Cancel, F(20)));
         }
@@ -105,7 +111,7 @@ namespace Game.Tests.EditMode.Combat.Moves
         [Test]
         public void WindowSecondsConvertsBothBounds()
         {
-            var (start, end) = MoveTimeline.WindowSeconds(new MoveWindow(MoveWindowType.Chain, 12, 54));
+            var (start, end) = MoveTimeline.WindowSeconds(new MoveWindowFrames(MoveWindowType.Chain, 12, 54));
 
             Assert.AreEqual(0.2f, start, 1e-6f);
             Assert.AreEqual(0.9f, end, 1e-6f);
@@ -127,10 +133,10 @@ namespace Game.Tests.EditMode.Combat.Moves
         public void FirstWindowIsTheOneThatStartsFirst()
         {
             MoveData move = Move(14, 6, 60,
-                new MoveWindow(MoveWindowType.Hit, 17, 20),
-                new MoveWindow(MoveWindowType.Hit, 14, 16));
+                (MoveWindowType.Hit, 17, 20),
+                (MoveWindowType.Hit, 14, 16));
 
-            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Hit, out MoveWindow first));
+            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Hit, out MoveWindowFrames first));
             Assert.AreEqual(14, first.startFrame);
         }
 

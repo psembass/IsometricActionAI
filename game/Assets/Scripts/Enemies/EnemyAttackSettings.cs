@@ -117,7 +117,7 @@ namespace Game.Enemies
         /// <summary>
         /// Returns a copy in which a negative frame count, damage or tolerance is 0, then a wind-up below
         /// <see cref="MinStartupFrames"/> is raised to it, an active phase below <see cref="MinActiveFrames"/> to it
-        /// and a damage below 1 to 1. Windows after a raised phase move with it. An invalid hitbox or a swing that
+        /// and a damage below 1 to 1. Windows are phase points, so they keep their place in the raised phases. An invalid hitbox or a swing that
         /// breaks the move-timing rules cannot be repaired: it is reported and <see cref="CanSwing"/> is false.
         /// <paramref name="error"/> names the first offending field, or is null when all are valid.
         /// </summary>
@@ -143,14 +143,12 @@ namespace Game.Enemies
             if (swing.startupFrames < MinStartupFrames)
             {
                 error ??= $"Wind-up ({swing.startupFrames} frames) is shorter than the minimum telegraph time ({MinStartupFrames} frames); using {MinStartupFrames}.";
-                InsertFrames(swing, swing.startupFrames, MinStartupFrames - swing.startupFrames, extendEndsAtBoundary: false);
                 swing.startupFrames = MinStartupFrames;
             }
 
             if (swing.activeFrames < MinActiveFrames)
             {
                 error ??= $"Active phase must be at least {MinActiveFrames} frame (was {swing.activeFrames}); using {MinActiveFrames}.";
-                InsertFrames(swing, swing.ActiveEndFrame, MinActiveFrames - swing.activeFrames, extendEndsAtBoundary: true);
                 swing.activeFrames = MinActiveFrames;
             }
 
@@ -194,34 +192,6 @@ namespace Game.Enemies
         {
             error ??= $"Start-facing tolerance must not be negative or NaN (was {value}); using 0.";
             return 0f;
-        }
-
-        // Adds count frames to the move's timeline at the given frame: a window position at or after it moves later.
-        // With extendEndsAtBoundary set (an empty active phase gets its first frame), a Hit window keeps its start
-        // and grows over the new frames instead of moving.
-        private static void InsertFrames(MoveData move, int at, int count, bool extendEndsAtBoundary)
-        {
-            if (move.windows == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < move.windows.Count; i++)
-            {
-                MoveWindow w = move.windows[i];
-                bool keepsStart = extendEndsAtBoundary && w.type == MoveWindowType.Hit;
-                if (w.startFrame >= at && !keepsStart)
-                {
-                    w.startFrame += count;
-                }
-
-                if (w.endFrame > at || (extendEndsAtBoundary && w.type == MoveWindowType.Hit && w.endFrame == at))
-                {
-                    w.endFrame += count;
-                }
-
-                move.windows[i] = w;
-            }
         }
 
         private static bool IsValidSize(Vector3 size) => size.x > 0f && size.y > 0f && size.z > 0f;

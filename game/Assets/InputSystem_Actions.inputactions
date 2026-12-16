@@ -25,7 +25,7 @@
                     "initialStateCheck": true
                 },
                 {
-                    "name": "TestAttack",
+                    "name": "StrongAttack",
                     "type": "Button",
                     "id": "90b192b7-b7df-4678-a4ca-5ee70db64a11",
                     "expectedControlType": "Button",
@@ -299,7 +299,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
-                    "action": "TestAttack",
+                    "action": "StrongAttack",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

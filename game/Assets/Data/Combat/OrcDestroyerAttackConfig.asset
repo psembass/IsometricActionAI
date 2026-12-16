@@ -19,8 +19,12 @@ MonoBehaviour:
     recoveryFrames: 84
     windows:
     - type: 0
-      startFrame: 48
-      endFrame: 59
+      start:
+        phase: 1
+        at: 0
+      end:
+        phase: 1
+        at: 1
     hitstopFrames: 8
     animation:
       segments:

@@ -1643,3 +1643,147 @@
 - Unsure:
   - The Kenney brick foundations under raised areas don't match the new stone walls.
   - Seams in the stone texture show at some cell boundaries.
+
+## 2026-12-16: `branching-combo` spec (no code yet)
+- I wrote the OpenSpec change for the two-button combo tree:
+  - normal attacks N1–N4 on left click;
+  - strong finishers S, NS, NNS and NNNS on middle click;
+  - multi-hit moves;
+  - the NS end-of-move 180° turn.
+- The change is proposal, design, deltas for `player-combat` and `hit-detection`, and tasks. `openspec validate --strict` passes.
+- The owner decided:
+  - keep the old three-hit combo as a fallback asset;
+  - clip mapping S = `Attack_1_STR`, NS = `Attack_2_STR`, NNS = `Attack_3_STR`, NNNS = `Attack_4_STR` (source `Attack LR Sweep.blend`);
+  - NS flips the facing at its end and has two hitboxes, front then back;
+  - ender recoveries always play, with only a buffered restart near the end.
+- Frame data comes from the .blend timeline markers, read headless with Blender 5.3. The Blender MCP did not connect. Clip lengths in Unity match the blends.
+- The first validation failed because three MODIFIED requirements dropped scenarios from the main spec. I kept the old scenario names.
+- Unsure:
+  - `Attack_4_STR.fbx` is not imported in Unity yet;
+  - the NS front/back split at frame 41, every Chain window and all hit values are placeholders;
+  - the NS turn may pop if a cancel lands late in its recovery;
+  - S during a dash movement is ignored and S cuts dash-attack and plunge recoveries. I chose these to keep the rules consistent, and the owner hasn't reviewed them;
+- Follow-up the same day:
+  - The owner confirmed that `Attack_3` and `Attack_4` are different animations, and that `Attack_4_STR` is `Attack LR Sweep` renamed.
+  - I archived `test-combo-set` on the owner's OK. Its three requirements are now in `player-combat`, which `branching-combo` removes.
+  - The change revalidates.
+
+## 2026-12-16: `branching-combo` task groups 1–3 (code, no content yet)
+- I kept the work in one session instead of parallel sessions. The groups depend on each other in order, and all of them compile and test in the same Unity editor.
+- Data model:
+  - `AttackStepConfig` got `extraHits`, `endTurnDegrees` and `endTurnFromFrame`.
+  - `ComboTimings` became a tree: a successor table, normal and strong openers, and move ids 6–10 for N4, S, NS, NNS and NNNS. `StepCount` is gone. The old constructor builds the linear fallback, which keeps the old rule that a press cuts Attack3's recovery.
+  - New `ComboConfigBase`, with `ComboConfig` and the new `ComboTreeConfig` (D9 frame data as defaults) deriving from it.
+  - Validation now covers chain moves, the hit count per Hit window, extra hits and the turn frame.
+- State machine:
+  - `PressAttack(AttackButton)`;
+  - a buffered press keeps its button, and the last button wins;
+  - ender recoveries always play, with only a buffered restart;
+  - every Hit window is a boundary, with `HitIndexThisTick` and `HitWindowIdThisTick`;
+  - `MoveEndTurn` and `EndedWithTurn`;
+  - the combo sets are removed.
+- Adapters:
+  - `PlayerCombat` reads `Player/StrongAttack`, renamed from `TestAttack`; `testConfig` is removed.
+  - `PlayerHitDetector` uses the hit values of the open window and passes the window id to the scanner.
+  - `PlayerMovement` applies the end turn.
+  - `PlayerAnimation` switches with no crossfade after a turn.
+  - `PlayerMobility` lets a strong press cut a dash recovery or a landing.
+- Design changes found while coding:
+  - `SwingId` stays per attack, because the guard's counter bonus is keyed on it. A separate hit-window id gives "once per Hit window".
+  - Two state-machine fixes from the new tests. Boundaries due exactly at a tick's end are crossed in that tick, and a float overshoot can no longer leave the remaining time negative. A buffered chain still fires at the window start when a hit window opens on the same frame. Before these fixes the chain came one tick late.
+- Tests:
+  - New `ComboTreeConfigTests`; `ComboTestSetTests.cs` renamed to `ComboTreeStateMachineTests.cs` with its .meta and rewritten.
+  - Two older tests now skip steps a combo doesn't configure. The timing-rules test now covers every `ComboConfigBase` asset.
+- Verified:
+  - Compiles with no new console errors. The only error is the Timeline package's `OnOpenAsset` signature message, which was already there.
+  - 830 of 830 EditMode `[Test]` methods pass when run through reflection. The official test runner refused to run because `FortArena` has unsaved changes I did not make, so I did not save it.
+  - `Attack_4_STR.fbx` is imported as a 102-frame clip named `Attack_LR_Sweep`.
+- Unsure:
+  - The reflection run skips `[TestCase]` tests and doesn't apply NUnit attributes such as `[OneTimeSetUp]`, so the official runner still has to be green.
+  - The `t:ComboConfigBase` asset search should find derived assets; the timing-rules test passed, which suggests it does.
+  - All the mocap STR clips import cameras and lights.
+
+## 2026-12-16 (night): `branching-combo` content and checks (groups 4–5)
+- The owner saved `FortArena` (the only change was `EnemySpawns` turned off) and left me working overnight on the recommended options.
+- Official EditMode run: 1126 of 1126 passed.
+- Content, all through Unity MCP:
+  - camera and light import turned off on the four `*_STR.fbx` clips;
+  - eight animator states `Combo_N1` … `Combo_NNNS` (no transitions) in `Player.controller`;
+  - `PlayerComboTreeConfig.asset` with one clip segment and markers per move, plus the dash attack, plunge, buffer and crossfades copied from `PlayerComboConfig`;
+  - the asset assigned on `PlayerCombat` in FortArena, Dungeon and SampleScene, each saved, with a clean console after each.
+  - Every move's animation map builds at speed 1 with no marker error.
+- Correction while creating the asset: the code defaults put hitboxes at y +1, but the player's pivot is at mid-body. The tuned config uses y -0.35 and -0.5, so the tree now copies Attack1's values (normal moves) and Attack3's (heavy moves), including hitstop and knockback. Design D9 is updated.
+- Play mode check in SampleScene, driving `PressAttack` on the live state machine from an editor callback:
+  - every combo hit as specified: N N N N four hits of 10; N N N S three of 10 then 20 + 20; N N S two of 10 then 40; N S 10, then 15 on a front dummy and 15 on a back dummy, then a 180° turn; S 25.
+  - Today's run logged no exceptions. The 893 exceptions in the console are from 2026-12-15, the earlier reload incident.
+- Test setup problems along the way:
+  - The training dummy stands past the ground plane's edge, so my first run teleported the player off the world. I moved the dummy next to the player for that Play session only.
+  - With the editor unfocused, Play mode barely advanced. I set `Application.runInBackground` at runtime only; the project setting is unchanged.
+- Unsure: I couldn't check visually whether NS's end-turn switch to idle pops. Task 5.2 stays open for the owner's playtest.
+
+## 2026-12-16 (night): `air-combo` spec and implementation
+- The owner asked for an air combo after `branching-combo`: two air attacks, then the plunge on the third normal press, or the plunge on a strong press. The new `openspec/changes/air-combo` change also writes down the plunge rules, which had no spec before.
+- Clip reading: both new clips are 74 frames at 24 fps with no markers. I rendered contact sheets of the player posed with each clip (`AnimationMode`, so the scene was not dirtied) to find the swings:
+  - A: a horizontal sweep on frames 8–20, ending overhead at about frame 52;
+  - B: a sweep on frames 29–41.
+  - Each clip is trimmed to a sub-clip, and both play at about 2–3× speed to fit the placeholder frame data (design D6).
+- Code:
+  - combo moves 11 and 12, tree only;
+  - "successor = plunge" raises `PlungeRequested`;
+  - air moves never restart a ground combo;
+  - mobility phase `AirAttack`: holds the height, once per jump, ground contact lands;
+  - the press that starts AirAttack1 is consumed for the frame;
+  - no locomotion blend when the combo ends in the air.
+- Tests: 25 new EditMode tests; 1152 of 1152 pass.
+- Play mode check (scripted Space and mouse events in SampleScene):
+  - N N N in the air gave AirAttack1, AirAttack2, the plunge and the slam, with the height held during both air attacks.
+  - S gave the plunge.
+  - N, then N while falling, plunged.
+  - A lone N fell and landed with nothing more.
+  - Console clean.
+- Unsure: how the 2–3× sped-up air clips look, and whether hanging for the whole air combo feels too floaty. `airAttackFallSpeed` in the mobility config and the frame data are the knobs. The source of the two air clips is marked TO CONFIRM in `docs/assets.md`.
+
+## 2026-12-16: `phase-relative-windows` spec and implementation
+- The owner found speed tweaks slow: changing startup, active or recovery left the Hit, Chain and Cancel windows, the lunge and the NS turn on their old absolute frames, so the move failed validation until each number was fixed by hand.
+- My first suggestion was an editor helper that remaps windows when a phase changes. The owner pushed back ("why don't we just recalculate windows from these numbers?"), and that was the better call.
+- The new spec (`openspec/changes/phase-relative-windows`) stores each window edge, the lunge end and the end-turn start as a phase point: a phase plus a 0–1 position inside it, resolved to whole frames. Run time still works in frames.
+- Code:
+  - `MovePoint`, point-based `MoveWindow`, and `MoveWindowFrames`;
+  - the timeline and validator resolve the points;
+  - `AttackStepConfig.lungeEnd` and `endTurnFrom`;
+  - the enemy sanitizer no longer shifts windows by hand (`InsertFrames` removed);
+  - Inspector drawers: a phase popup plus a 0–1 slider, with the resolved frame shown.
+- Migration through MCP, in two steps (legacy fields kept for one compile, then removed):
+  - six assets: tree, fallback, test, both orcs, and the throwaway probe;
+  - every resolved window, lunge and turn frame checked identical before and after;
+  - all five configs validate.
+- Tests: 12 new `MovePointTests`; the existing tests build windows from frames through `MoveWindow.FromFrames`. 1164 of 1164 EditMode tests pass.
+- Not done: a Play mode run. The frames are identical, so the hits should be too, but I did not watch them. The owner's Inspector check (task 4.3) is open.
+- Unsure: the Chain window now closes at a fixed position in the recovery, so a faster recovery also shortens the chain window in time. I chose this to keep it on the same pose. If the owner wants a fixed input leniency in frames instead, that is a small follow-up.
+
+## 2026-12-16 (late): retimed air attack clips with separate recoveries
+- The owner supplied four mesh2motion air clips in `art-source/` (A, B and their `_Rec` recoveries, 75 keys at 24 fps each) and had retimed A by hand to 30 frames at 60 fps (`Attack_Air_A.blend`, `active` marker at 15). They asked for the same on the other three, an export for the player rig, and the clips in the combo tree's air moves.
+- Read the owner's blend: the whole clip squeezed evenly into keys 0–29, linear. New `tools/blender/retime_clip.py` does the same; on A it matches the owner's file within 0.03 of a quaternion component (one forearm key), probably a different bake. New `tools/blender/export_clip.py` exports a plain `Armature` blend over the action's key range (the owner's timeline is 1–30 over keys 0–29, which would have dropped the first pose). Re-import matches the blends at 0.0 cm, with Blender's usual one-frame shift.
+- Sword-hand speed: A swings on frames 12–21, B on 12–16. The owner chose active windows A 15–25 and B 12–22.
+- Unity, through MCP:
+  - the two attack FBX files overwritten in place, clip range 0–29 (was 0–52 and 12–68), clip IDs unchanged;
+  - `AirAttack_A_Rec` and `AirAttack_B_Rec` imported with the same settings, cameras and lights off;
+  - animator states `Combo_Air1_Rec`, `Combo_Air2_Rec`;
+  - `PlayerComboTreeConfig`: two segments per air move; AirAttack1 15/10/33 (markers 0/15/25), AirAttack2 12/10/36 (0/12/22). Both maps build with no error and play at speed 1.
+- EditMode 1164/1164. Console: no new errors. An older `AirAttack1.animation.recovery marker (74)` warning was already there before my change (the asset said 19 then).
+- What the owner corrected: B's active window (12–22, not 15–25 as I'd first assumed from "regular animations have 15–25").
+- Unsure: not seen in Play mode. The `_Rec` clips don't start on their attack clip's last pose, so the switch relies on the recovery crossfade. Total air move length went from 45/52 to 58 frames, which makes the hang longer.
+- Follow-up: the owner saw the switch from attack to recovery pop.
+  - My first pose search said B and B_Rec share no pose (about 90°). The owner doubted it ("maybe you're comparing their feet?"), and they were right that the numbers were wrong. I had compared local bone rotations, but the two FBX files import with different bone rest orientations, so the local values don't compare. I also didn't fold the quaternion sign flip (an angle near 360° is near 0°).
+  - Compared as the visible pose (armature space): B frames 19–25 sit within 13–17° of B_Rec frames 0–7; A frames 24–26 within 12–13° of A_Rec frames 0–1. The pop came from the attack clips' last frames: B swings about 95° a frame on 28–29, and A drifts up to 40° on 27–29.
+  - Fix, no Blender edit: the attack import ranges cut to 0–26 (A) and 0–23 (B), the recovery clips play from frame 0, and the recovery is now 30 frames on both moves (1 frame of attack clip plus 29). Both maps build with no error, speed 1.
+  - Unsure: the remaining 12–17° relies on the 6-frame recovery crossfade; not checked in Play mode.
+  - Tests: `PlayerComboTreeConfig` validates OK. The EditMode run was blocked for a while by another run, then showed 1142 of 1167 passing. The 25 failures are combo state-machine tests (ComboStateMachineTests, AirComboTests and others) that build their timings in code, not from the asset. `ComboStateMachine.cs` and `ComboTreeStateMachineTests.cs` were edited at 23:30–23:31 by someone else (I made no code changes), which also explains the 3 extra tests. I left them alone.
+
+## 2026-12-16 (night): chains never cut the active phase
+- Owner playtest: clicking fast made the combo faster, because a press inside the Chain window chained at once and the window opens at the first active frame. The spec asked for exactly that ("press N 15 frames into N1 → N2 starts in that update").
+- New rule, folded into `branching-combo` (not yet archived): the next move never starts before the running attack's active phase ends. A press inside the window during the active phase is remembered (last button wins) and fires on the first recovery frame; a press in the recovery still chains at once; the buffer before the window is still measured from the window's own start. One `air-combo` scenario text follows (early S plunges at AirAttack1's active end).
+- Code: `ComboStateMachine.PressInChainWindow` remembers instead of chaining during the attack state; `NextBoundary` fires a remembered chain at `max(Chain start, attack end)`. Applies to every chain move: the tree, the fallback and the air moves.
+- Tests: 3 new tree tests (chain at the active end, fast presses chain once, last button wins) and 1 new fallback test (a press in the recovery chains at once). 25 existing tests encoded the mid-swing chain; their timings were moved to the attack end, and two hit tests were rewritten (a press no longer cuts an open Hit window). 1168/1168 EditMode pass.
+- What the owner corrected: the mid-swing chain itself, which I had specified and implemented as intended behaviour.
+- Unsure: not seen in Play mode. The fastest combo is now fixed at startup + active per swing; if it feels sluggish, the Chain window can't help, only shorter startup/active frames.

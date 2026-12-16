@@ -12,8 +12,9 @@ namespace Game.Movement
     /// the invulnerability flag to the player's health. All dash and jump rules live in the machine.
     /// Runs before <see cref="PlayerCombat"/> (-50) and <see cref="PlayerMovement"/> (0), so both see this
     /// frame's decision. It is the attack gate of <see cref="PlayerCombat"/>: attack presses are dropped
-    /// during a dash's movement and while airborne; in the air the press starts a plunge instead, and the
-    /// plunge's landing starts the combo's plunge slam.
+    /// during a dash's movement and while airborne; in the air a normal press starts the jump's air combo
+    /// (once per jump) or a plunge, a strong press starts a plunge, and the plunge's landing starts the combo's
+    /// plunge slam. During an air attack presses go to the combo, which chains to AirAttack2 or requests the plunge.
     /// <para>
     /// Dash magnet: when a dash with move input starts and an enemy stands in a cone around its direction, the
     /// dash turns straight at it, the player faces it, and the dash stops at attack range in front of it. The dash
@@ -65,11 +66,14 @@ namespace Game.Movement
         private InputAction _jumpAction;
         private InputAction _attackAction;
 
-        // The test combo set's attack (PlayerCombat.TestAttackActionPath). Only read while a test set is assigned,
-        // and only to cut a dash recovery or a landing: the dash attack and plunge stay on the main attack.
-        private InputAction _testAttackAction;
+        // The strong attack (PlayerCombat.StrongAttackActionPath). Only read to cut a dash recovery or a landing:
+        // the dash attack and plunge stay on the normal attack.
+        private InputAction _strongAttackAction;
         private InputAction _moveAction;
         private bool _invulnerabilityWritten;
+
+        // The frame whose attack press this adapter used (to start AirAttack1), so PlayerCombat does not read it too.
+        private int _consumedPressFrame = -1;
 
         /// <summary>Raised on every phase change, with the phase left and the phase entered.</summary>
         public event Action<MobilityPhase, MobilityPhase> PhaseChanged;
@@ -90,6 +94,9 @@ namespace Game.Movement
         /// <summary>Vertical velocity the plunge imposes this frame, or null outside a plunge.</summary>
         public float? PlungeVerticalVelocity => _machine?.PlungeVerticalVelocity;
 
+        /// <summary>Vertical velocity the plunge or an air attack imposes this frame, or null when gravity applies.</summary>
+        public float? HeldVerticalVelocity => _machine?.HeldVerticalVelocity;
+
         /// <inheritdoc />
         public bool BlocksAttackPress
         {
@@ -97,7 +104,8 @@ namespace Game.Movement
             {
                 MobilityPhase phase = Phase;
                 return phase == MobilityPhase.Dash || phase == MobilityPhase.Rising || phase == MobilityPhase.Falling
-                    || phase == MobilityPhase.Plunge || (stun != null && stun.IsStunned);
+                    || phase == MobilityPhase.Plunge || (stun != null && stun.IsStunned)
+                    || _consumedPressFrame == Time.frameCount;
             }
         }
 
@@ -160,7 +168,33 @@ namespace Game.Movement
             if (combat != null)
             {
                 combat.SetAttackGate(this);
+                combat.StateChanged += OnComboStateChanged;
+                combat.PlungeRequested += OnPlungeRequested;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (combat != null)
+            {
+                combat.StateChanged -= OnComboStateChanged;
+                combat.PlungeRequested -= OnPlungeRequested;
+            }
+        }
+
+        // The air combo ended without a plunge (its move ended, a stun or a forced end): fall on from here.
+        private void OnComboStateChanged(ComboState from, ComboState to)
+        {
+            if (to.Phase == ComboPhase.Idle && _machine != null)
+            {
+                _machine.EndAirAttack();
+            }
+        }
+
+        // An air move chained into the plunge: the dive starts from the air attack's height.
+        private void OnPlungeRequested()
+        {
+            _machine?.TryPlunge();
         }
 
         private void OnEnable()
@@ -177,6 +211,12 @@ namespace Game.Movement
         private void Update()
         {
             _machine.Tick(Time.deltaTime, _controller.isGrounded, movement.VerticalVelocity);
+
+            // The ground ended an air attack (only with a fall speed above 0): the jump lands, the combo ends.
+            if (_machine.AirAttackLandedThisTick && combat != null)
+            {
+                combat.ForceEnd();
+            }
 
             // The plunge touched the ground: the slam is a combo attack. A stunned player just lands.
             if (_machine.PlungeLandedThisTick && combat != null && !(stun != null && stun.IsStunned))
@@ -205,9 +245,10 @@ namespace Game.Movement
             {
                 ArbitrateAttackPress();
             }
-            else if (WasPressed(_testAttackAction) && !(stun != null && stun.IsStunned))
+            else if (WasPressed(_strongAttackAction) && !(stun != null && stun.IsStunned)
+                && combat != null && combat.HasStrongAttack)
             {
-                ArbitrateTestAttackPress();
+                ArbitrateStrongAttackPress();
             }
 
             WriteInvulnerability(_machine.IsInvulnerable);
@@ -220,13 +261,21 @@ namespace Game.Movement
             ClearInvulnerability();
         }
 
-        /// <summary>A test-set press cuts a dash recovery or a landing like an attack press; anything else drops it.</summary>
-        private void ArbitrateTestAttackPress()
+        /// <summary>
+        /// A strong press cuts a dash recovery or a landing like an attack press (PlayerCombat then starts S from
+        /// idle). In the air it starts a plunge. During a dash's movement it is dropped: no dash attack from it.
+        /// During an air attack it goes to the combo, which may chain it into the plunge.
+        /// </summary>
+        private void ArbitrateStrongAttackPress()
         {
             MobilityPhase phase = _machine.Phase;
             if (phase == MobilityPhase.DashRecovery || phase == MobilityPhase.Landing)
             {
                 _machine.EndForAction();
+            }
+            else if (phase == MobilityPhase.Rising || phase == MobilityPhase.Falling)
+            {
+                _machine.TryPlunge();
             }
         }
 
@@ -246,8 +295,19 @@ namespace Game.Movement
 
                 case MobilityPhase.Rising:
                 case MobilityPhase.Falling:
-                    // In the air the press becomes a plunge: hang, dive, and slam on landing.
-                    _machine.TryPlunge();
+                    // The jump's first press starts the air combo; otherwise (or without air moves) the press
+                    // becomes a plunge: hang, dive, and slam on landing.
+                    if (combat != null && combat.HasAirCombo && _machine.TryAirAttack())
+                    {
+                        // The phase change comes first, so the attack's crossfade is the last one this frame.
+                        combat.StartAirAttack();
+                        _consumedPressFrame = Time.frameCount;
+                    }
+                    else
+                    {
+                        _machine.TryPlunge();
+                    }
+
                     break;
 
                 case MobilityPhase.DashRecovery:
@@ -372,10 +432,7 @@ namespace Game.Movement
             _dashAction = Find(asset, DashActionPath);
             _jumpAction = Find(asset, JumpActionPath);
             _attackAction = Find(asset, AttackActionPath);
-            if (combat != null && combat.TestConfig != null)
-            {
-                _testAttackAction = Find(asset, PlayerCombat.TestAttackActionPath);
-            }
+            _strongAttackAction = Find(asset, PlayerCombat.StrongAttackActionPath);
             _moveAction = Find(asset, MoveActionPath);
         }
 

@@ -15,7 +15,7 @@ namespace Game.Combat.Moves
         [Min(0)] public int activeFrames;
         [Min(0)] public int recoveryFrames;
 
-        [Tooltip("Typed windows, measured from the move's start. The end frame is exclusive.")]
+        [Tooltip("Typed windows. Each edge is a phase plus a 0-1 position inside it, so windows follow the phase lengths. The end is exclusive.")]
         public List<MoveWindow> windows = new List<MoveWindow>();
 
         [Tooltip("Frames both characters freeze when this move removes HP. 0 means no hitstop.")]

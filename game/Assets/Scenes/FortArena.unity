@@ -9039,8 +9039,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3189fdaf744521947a3e34bd6b4c5aa1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerCombat
-  config: {fileID: 11400000, guid: dd9f14c53362b134282772987ce6a1ee, type: 2}
-  testConfig: {fileID: 11400000, guid: fb57cc9c5b9e8f34891a7d46363744ef, type: 2}
+  config: {fileID: 11400000, guid: 6cf8b1c446d72e144bc879831098cd95, type: 2}
   inputActions: {fileID: 0}
   hitstop: {fileID: 0}
   health: {fileID: 0}

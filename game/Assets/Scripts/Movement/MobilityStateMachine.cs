@@ -18,6 +18,12 @@ namespace Game.Movement
         /// it ends with <see cref="MobilityStateMachine.PlungeLandedThisTick"/> (the slam is a combo attack).
         /// </summary>
         Plunge = 6,
+
+        /// <summary>
+        /// An air attack of the combo runs: the player moves down at the air attack fall speed (0 hangs) until the
+        /// combo ends it (back to Falling), a plunge starts, or the ground ends it. Once per jump.
+        /// </summary>
+        AirAttack = 7,
     }
 
     /// <summary>
@@ -38,6 +44,9 @@ namespace Game.Movement
         private MobilityPhase _phase = MobilityPhase.None;
         private float _elapsed;
         private bool _stopped;
+
+        // Set when a jump's air combo starts; the next jump clears it.
+        private bool _airAttackUsed;
 
         // Meters the current dash covers: the dash distance, or less when the magnet stops it in front of an enemy.
         private float _dashDistance;
@@ -89,10 +98,51 @@ namespace Game.Movement
         public float? PlungeVerticalVelocity =>
             _phase == MobilityPhase.Plunge ? (_elapsed < _timings.PlungeHang ? 0f : -_timings.PlungeSpeed) : (float?)null;
 
-        /// <summary>Starts a plunge from a jump (rising or falling). False when not airborne from a jump or stopped.</summary>
+        /// <summary>True only on the tick the ground ended an air attack.</summary>
+        public bool AirAttackLandedThisTick { get; private set; }
+
+        /// <summary>
+        /// The vertical velocity the plunge or an air attack imposes this tick, without gravity, or null when
+        /// neither runs and gravity applies.
+        /// </summary>
+        public float? HeldVerticalVelocity =>
+            _phase == MobilityPhase.AirAttack ? -_timings.AirAttackFallSpeed : PlungeVerticalVelocity;
+
+        /// <summary>True when <see cref="TryAirAttack"/> would start an air attack now.</summary>
+        public bool CanAirAttack => !_stopped && IsAirborne && !_airAttackUsed;
+
+        /// <summary>
+        /// Starts the AirAttack phase from Rising or Falling, once per jump. Returns false, and changes nothing,
+        /// when the jump already used its air combo, the player is not airborne from a jump, or the machine stopped.
+        /// </summary>
+        public bool TryAirAttack()
+        {
+            if (!CanAirAttack)
+            {
+                return false;
+            }
+
+            _airAttackUsed = true;
+            SetPhase(MobilityPhase.AirAttack);
+            return true;
+        }
+
+        /// <summary>Ends the AirAttack phase and falls on from this height. Does nothing in any other phase.</summary>
+        public void EndAirAttack()
+        {
+            if (_phase == MobilityPhase.AirAttack)
+            {
+                SetPhase(MobilityPhase.Falling);
+            }
+        }
+
+        /// <summary>
+        /// Starts a plunge from a jump (rising or falling) or an air attack. False when not airborne from a jump
+        /// or stopped.
+        /// </summary>
         public bool TryPlunge()
         {
-            if (_stopped || !IsAirborne)
+            if (_stopped || !(IsAirborne || _phase == MobilityPhase.AirAttack))
             {
                 return false;
             }
@@ -168,6 +218,7 @@ namespace Game.Movement
             }
 
             LaunchSpeedThisTick = _timings.LaunchSpeed;
+            _airAttackUsed = false;
             SetPhase(MobilityPhase.Rising);
             return true;
         }
@@ -245,8 +296,26 @@ namespace Game.Movement
             DashDisplacementThisTick = Vector3.zero;
             LaunchSpeedThisTick = 0f;
             PlungeLandedThisTick = false;
+            AirAttackLandedThisTick = false;
             if (!(deltaTime > 0f))
             {
+                return;
+            }
+
+            if (_phase == MobilityPhase.AirAttack)
+            {
+                // Only a fall speed above 0 can reach the ground; then the jump lands as usual.
+                if (grounded)
+                {
+                    AirAttackLandedThisTick = true;
+                    SetPhase(_timings.LandingDuration > 0f ? MobilityPhase.Landing : MobilityPhase.None);
+                }
+                else
+                {
+                    _elapsed += deltaTime;
+                }
+
+                DrainCooldown(deltaTime);
                 return;
             }
 

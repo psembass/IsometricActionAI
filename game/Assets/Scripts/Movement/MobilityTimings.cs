@@ -21,6 +21,7 @@ namespace Game.Movement
         public const float DefaultGravity = -25f;
         public const float DefaultPlungeHang = 0.12f;
         public const float DefaultPlungeSpeed = 20f;
+        public const float DefaultAirAttackFallSpeed = 0f;
 
         public MobilityTimings(
             float dashDistance = DefaultDashDistance,
@@ -36,8 +37,10 @@ namespace Game.Movement
             float landCrossfade = DefaultLandCrossfade,
             float gravity = DefaultGravity,
             float plungeHang = DefaultPlungeHang,
-            float plungeSpeed = DefaultPlungeSpeed)
+            float plungeSpeed = DefaultPlungeSpeed,
+            float airAttackFallSpeed = DefaultAirAttackFallSpeed)
         {
+            AirAttackFallSpeed = airAttackFallSpeed;
             PlungeHang = plungeHang;
             PlungeSpeed = plungeSpeed;
             DashDistance = dashDistance;
@@ -82,6 +85,9 @@ namespace Game.Movement
 
         /// <summary>Downward speed of the plunge's dive in m/s (positive).</summary>
         public float PlungeSpeed { get; }
+
+        /// <summary>Downward speed in m/s while an air attack runs; 0 hangs the player in place.</summary>
+        public float AirAttackFallSpeed { get; }
 
         public float LaunchSpeed => UnityEngine.Mathf.Sqrt(2f * UnityEngine.Mathf.Abs(Gravity) * JumpHeight);
 
@@ -159,6 +165,11 @@ namespace Game.Movement
             if (!(PlungeSpeed > 0f))
             {
                 return $"Plunge speed must be greater than zero (was {PlungeSpeed}).";
+            }
+
+            if (!(AirAttackFallSpeed >= 0f))
+            {
+                return $"Air attack fall speed must not be negative (was {AirAttackFallSpeed}).";
             }
 
             if (!(Gravity < 0f))

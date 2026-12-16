@@ -65,7 +65,7 @@ namespace Game.Combat
             }
 
             AttackStepConfig stepConfig = combat.Timings.GetStep(step);
-            AttackHitConfig hit = stepConfig.hit;
+            AttackHitConfig hit = stepConfig.GetHit(combat.HitIndexThisTick);
             var attacker = new AttackerInfo(team, self != null ? self.Health : null);
             _scanner.Scan(
                 transform.TransformPoint(hit.hitboxCenter),
@@ -73,7 +73,7 @@ namespace Game.Combat
                 transform.rotation,
                 hitMask,
                 attacker,
-                combat.HitSwingIdThisTick,
+                combat.HitWindowIdThisTick, // each hit window is its own swing: a target is hit once per window
                 guard != null ? guard.DamageFor(combat.HitSwingIdThisTick, hit.damage) : hit.damage,
                 gameObject,
                 stepConfig.StunSeconds,
@@ -105,14 +105,18 @@ namespace Game.Combat
             Gizmos.matrix = transform.localToWorldMatrix;
             for (int step = 1; step <= ComboTimings.LastStep; step++)
             {
-                AttackHitConfig hit = timings.GetStep(step).hit;
-                if (!timings.GetStep(step).HasHitWindow)
+                if (!timings.HasStep(step) || !timings.GetStep(step).HasHitWindow)
                 {
                     continue;
                 }
 
-                Gizmos.color = AttackColors[step - 1];
-                Gizmos.DrawWireCube(hit.hitboxCenter, hit.hitboxSize);
+                AttackStepConfig config = timings.GetStep(step);
+                Gizmos.color = AttackColors[(step - 1) % AttackColors.Length];
+                for (int i = 0; i < config.HitCount; i++)
+                {
+                    AttackHitConfig hit = config.GetHit(i);
+                    Gizmos.DrawWireCube(hit.hitboxCenter, hit.hitboxSize);
+                }
             }
         }
 
@@ -130,7 +134,7 @@ namespace Game.Combat
                 return;
             }
 
-            AttackHitConfig hit = combat.Timings.GetStep(step).hit;
+            AttackHitConfig hit = combat.Timings.GetStep(step).GetHit(combat.HitIndexThisTick);
             Gizmos.matrix = transform.localToWorldMatrix;
             Gizmos.color = new Color(1f, 0.1f, 0.1f, 0.4f);
             Gizmos.DrawCube(hit.hitboxCenter, hit.hitboxSize);

@@ -120,12 +120,17 @@ namespace Game.Tests.EditMode.Combat
         [Test]
         public void EveryPlayerMovePassesValidation()
         {
-            foreach (ComboConfig config in LoadAll<ComboConfig>())
+            foreach (ComboConfigBase config in LoadAll<ComboConfigBase>())
             {
                 ComboTimings timings = config.ToTimings();
                 for (int step = 1; step <= ComboTimings.LastStep; step++)
                 {
-                    string name = ComboTimings.StepName(step);
+                    if (!timings.HasStep(step))
+                    {
+                        continue;
+                    }
+
+                    string name = timings.MoveName(step);
                     Assert.IsNull(MoveValidator.Validate(name, timings.GetStep(step).move), config.name);
                 }
             }

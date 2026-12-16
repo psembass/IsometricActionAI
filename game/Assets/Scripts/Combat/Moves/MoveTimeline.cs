@@ -62,7 +62,13 @@ namespace Game.Combat.Moves
             for (int i = 0; i < move.windows.Count; i++)
             {
                 MoveWindow window = move.windows[i];
-                if (window.type == type && frame >= window.startFrame && frame < window.endFrame)
+                if (window.type != type)
+                {
+                    continue;
+                }
+
+                MoveWindowFrames frames = WindowFrames(move, window);
+                if (frame >= frames.startFrame && frame < frames.endFrame)
                 {
                     return true;
                 }
@@ -72,7 +78,7 @@ namespace Game.Combat.Moves
         }
 
         /// <summary>Finds the window of <paramref name="type"/> that starts first. Returns false when the move has none.</summary>
-        public static bool TryGetFirstWindow(MoveData move, MoveWindowType type, out MoveWindow first)
+        public static bool TryGetFirstWindow(MoveData move, MoveWindowType type, out MoveWindowFrames first)
         {
             first = default;
             bool found = false;
@@ -83,8 +89,13 @@ namespace Game.Combat.Moves
 
             for (int i = 0; i < move.windows.Count; i++)
             {
-                MoveWindow window = move.windows[i];
-                if (window.type == type && (!found || window.startFrame < first.startFrame))
+                if (move.windows[i].type != type)
+                {
+                    continue;
+                }
+
+                MoveWindowFrames window = WindowFrames(move, move.windows[i]);
+                if (!found || window.startFrame < first.startFrame)
                 {
                     first = window;
                     found = true;
@@ -94,8 +105,14 @@ namespace Game.Combat.Moves
             return found;
         }
 
+        /// <summary>The window's points resolved to frames under the move's current phase lengths.</summary>
+        public static MoveWindowFrames WindowFrames(MoveData move, MoveWindow window)
+        {
+            return new MoveWindowFrames(window.type, window.start.Resolve(move), window.end.Resolve(move));
+        }
+
         /// <summary>Start and end of a window in seconds from the move's start.</summary>
-        public static (float start, float end) WindowSeconds(MoveWindow window)
+        public static (float start, float end) WindowSeconds(MoveWindowFrames window)
         {
             return (FrameTime.ToSeconds(window.startFrame), FrameTime.ToSeconds(window.endFrame));
         }

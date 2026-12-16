@@ -49,9 +49,14 @@ namespace Game.Tests.EditMode.Combat
                 ComboTimings timings = config.ToTimings();
                 for (int step = 1; step <= ComboTimings.LastStep; step++)
                 {
+                    if (!timings.HasStep(step))
+                    {
+                        continue;
+                    }
+
                     MoveData move = timings.GetStep(step).move;
 
-                    Assert.IsTrue(MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Cancel, out MoveWindow cancel), $"step {step}");
+                    Assert.IsTrue(MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Cancel, out MoveWindowFrames cancel), $"step {step}");
                     Assert.AreEqual(0, cancel.startFrame, $"step {step}");
                     Assert.AreEqual(move.TotalFrames, cancel.endFrame, $"step {step}");
                     Assert.AreEqual(0, move.hitstopFrames, $"step {step}");
@@ -110,10 +115,10 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(startup, step.move.startupFrames, "startup");
             Assert.AreEqual(active, step.move.activeFrames, "active");
             Assert.AreEqual(recovery, step.move.recoveryFrames, "recovery");
-            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(step.move, MoveWindowType.Hit, out MoveWindow hit), "Hit window");
+            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(step.move, MoveWindowType.Hit, out MoveWindowFrames hit), "Hit window");
             Assert.AreEqual(hitStart, hit.startFrame, "hit start");
             Assert.AreEqual(hitEnd, hit.endFrame, "hit end");
-            bool hasChain = MoveTimeline.TryGetFirstWindow(step.move, MoveWindowType.Chain, out MoveWindow chain);
+            bool hasChain = MoveTimeline.TryGetFirstWindow(step.move, MoveWindowType.Chain, out MoveWindowFrames chain);
             Assert.AreEqual(chainStart >= 0, hasChain, "has Chain window");
             if (hasChain)
             {
@@ -121,7 +126,7 @@ namespace Game.Tests.EditMode.Combat
                 Assert.AreEqual(chainEnd, chain.endFrame, "chain end");
             }
 
-            Assert.AreEqual(lungeFrames, step.lungeFrames, "lunge frames");
+            Assert.AreEqual(lungeFrames, step.LungeFrames, "lunge frames");
             Assert.AreEqual(stunFrames, step.stunFrames, "stun frames");
         }
     }

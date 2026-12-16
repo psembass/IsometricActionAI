@@ -47,6 +47,10 @@ namespace Game.Movement
         [Tooltip("Downward speed of the dive, m/s. Must be greater than zero.")]
         [SerializeField, Min(0f)] private float plungeSpeed = MobilityTimings.DefaultPlungeSpeed;
 
+        [Header("Air attacks")]
+        [Tooltip("Downward speed, m/s, while an air attack runs. 0 hangs the player in place until the air combo ends.")]
+        [SerializeField, Min(0f)] private float airAttackFallSpeed = MobilityTimings.DefaultAirAttackFallSpeed;
+
         [Header("Dash magnet")]
         [Tooltip("Degrees either side of the dash direction in which an enemy pulls the dash toward it. 0 turns the magnet off. A dash without move input (the back dodge) never pulls.")]
         [SerializeField, Range(0f, 180f)] private float magnetConeDegrees = 35f;
@@ -97,7 +101,8 @@ namespace Game.Movement
                 landCrossfadeSeconds,
                 gravity,
                 plungeHangSeconds,
-                plungeSpeed);
+                plungeSpeed,
+                airAttackFallSpeed);
         }
     }
 }

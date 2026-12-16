@@ -14,13 +14,13 @@ namespace Game.Enemies
         [Tooltip("HP removed from the player by one hit of the swing. At least 1.")]
         [SerializeField, Min(1)] private int damage = 10;
 
-        [Tooltip("The swing as frame data (60 fps). Startup is the wind-up (the telegraph; at least 15 frames), active is the hit window's length and recovery follows it. The Hit window must lie inside the active phase. Keep startup + active + recovery equal to the length of this enemy's Attack clip.")]
+        [Tooltip("The swing as frame data (60 fps). Startup is the wind-up (the telegraph; at least 15 frames), active is the hit window's length and recovery follows it. Windows are phase points, so they follow the phase lengths. The Hit window must lie inside the active phase. Keep startup + active + recovery equal to the length of this enemy's Attack clip.")]
         [SerializeField] private MoveData swing = new MoveData
         {
             startupFrames = 30,
             activeFrames = 6,
             recoveryFrames = 30,
-            windows = new List<MoveWindow> { new MoveWindow(MoveWindowType.Hit, 30, 36) },
+            windows = new List<MoveWindow> { MoveWindow.Phase(MoveWindowType.Hit, MovePointPhase.Active) },
         };
 
         [Tooltip("Frames after the swing ends before the next swing may start. The enemy idles and turns to face the player meanwhile.")]

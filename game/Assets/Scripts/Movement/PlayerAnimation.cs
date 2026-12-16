@@ -110,8 +110,8 @@ namespace Game.Movement
 
         private CharacterController _controller;
 
-        // Attack animation by move data: one map per move, built on first use. Keyed by the move, not the step,
-        // because the main and test combo sets each have their own Attack1-3. Null while no attack is animated.
+        // Attack animation by move data: one map per move, built on first use. Keyed by the move data (stable per
+        // ComboTimings snapshot). Null while no attack is animated.
         private readonly System.Collections.Generic.Dictionary<MoveData, MoveAnimationMap> _attackMaps =
             new System.Collections.Generic.Dictionary<MoveData, MoveAnimationMap>();
         private MoveAnimationMap _attackMap;
@@ -384,7 +384,14 @@ namespace Game.Movement
             {
                 case ComboPhase.Idle:
                     StopAttackAnimation();
-                    CrossFade(LocomotionHash, timings.ExitCrossfadeSeconds);
+                    if (IsInAirPhase())
+                    {
+                        // The air combo ended: the mobility phase change blends to the falling, plunge or landing pose.
+                        break;
+                    }
+
+                    // After an end turn the clip's last pose already faces the new way: switch with no blend.
+                    CrossFade(LocomotionHash, combat.EndedWithTurn ? 0f : timings.ExitCrossfadeSeconds);
                     break;
 
                 case ComboPhase.Attack:
@@ -408,7 +415,7 @@ namespace Game.Movement
                 case ComboPhase.Recovery:
                     // Sword_Regular_C and Sword_Dash_RM include their own recovery, so those recoveries keep them playing.
                     // With move animation data, Update switches segments instead.
-                    if (_attackMap == null && to.Step < ComboTimings.StepCount)
+                    if (_attackMap == null && (to.Step == 1 || to.Step == 2))
                     {
                         CrossFade(RecoveryHash(to.Step), timings.RecoveryCrossfadeSeconds);
                     }
@@ -424,7 +431,7 @@ namespace Game.Movement
             MoveAnimationData data = config.move.animation;
             if (!_attackMaps.TryGetValue(config.move, out MoveAnimationMap map))
             {
-                string moveName = combat.IsTestSetActive ? "Test " + StepName(step) : StepName(step);
+                string moveName = timings.MoveName(step);
                 map = MoveAnimationMap.Create(moveName, config.move, data, data?.ReadClips());
                 _attackMaps.Add(config.move, map);
                 if (map.Error != null)
@@ -443,7 +450,8 @@ namespace Game.Movement
             _segment = 0;
             _animatedSeconds = 0f;
             SetActionSpeed(1f);
-            CrossFade(Animator.StringToHash(data.segments[0].animatorState), timings.AttackCrossfadeSeconds);
+            // A restart right after an end turn starts with no blend, for the same reason as the idle switch.
+            CrossFade(Animator.StringToHash(data.segments[0].animatorState), combat.EndedWithTurn ? 0f : timings.AttackCrossfadeSeconds);
             animator.speed = _attackMap.Sample(0f).Speed * HitstopTimeScale;
             return true;
         }
@@ -496,9 +504,11 @@ namespace Game.Movement
 
         private float HitstopTimeScale => combat != null ? combat.HitstopTimeScale : 1f;
 
-        private static string StepName(int step)
+        private bool IsInAirPhase()
         {
-            return ComboTimings.StepName(step);
+            MobilityPhase phase = mobility != null ? mobility.Phase : MobilityPhase.None;
+            return phase == MobilityPhase.AirAttack || phase == MobilityPhase.Rising || phase == MobilityPhase.Falling
+                || phase == MobilityPhase.Plunge || phase == MobilityPhase.Landing;
         }
 
         private bool IsStunned => stun != null && stun.IsStunned;

@@ -49,7 +49,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             machine.Tick(0.30f);
             machine.PressAttack();
-            machine.Tick(0.10f);
+            machine.Tick(0.20f); // Attack2 started when Attack1's attack state ended at 0.417 s
             Assert.AreEqual(new ComboState(ComboPhase.Attack, 2), machine.State);
 
             machine.StartDashAttack();
@@ -173,6 +173,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack(); // inside Attack1's chain window (0.20 to 0.80 s)
             machine.Tick(0.40f);
             machine.PressAttack(); // inside Attack2's chain window
+            machine.Tick(0.30f); // Attack2's attack state ends at 0.55 s
 
             CollectionAssert.AreEqual(new[] { 4, 1, 2, 3 }, started);
         }
@@ -345,6 +346,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             machine.Tick(0.40f);
             machine.PressAttack();
+            machine.Tick(0.30f); // Attack3 starts when Attack2's attack state ends
             Assert.AreEqual(new ComboState(ComboPhase.Attack, 3), machine.State);
             machine.Tick(0.75f);
             Assert.AreEqual(new ComboState(ComboPhase.Recovery, 3), machine.State);

@@ -5,12 +5,13 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
-    /// Designer-editable combo tuning. Every timing, window, buffer, lunge and crossfade value lives
-    /// here (never in code), authored as moves in 60 fps frames. The player's instance is
+    /// Designer-editable tuning of the linear three-attack combo, kept as the fallback of the two-button tree
+    /// (<see cref="ComboTreeConfig"/>). Every timing, window, buffer, lunge and crossfade value lives here
+    /// (never in code), authored as moves in 60 fps frames. Its instance is
     /// Assets/Data/Combat/PlayerComboConfig.asset. Defaults are placeholders to be tuned in Play mode.
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Combo Config", fileName = "ComboConfig")]
-    public sealed class ComboConfig : ScriptableObject
+    public sealed class ComboConfig : ComboConfigBase
     {
         [Header("Attacks")]
         [Tooltip("Attack1. Needs exactly one Chain window, which may run into the recovery.")]
@@ -41,7 +42,7 @@ namespace Game.Combat
         [SerializeField, Min(0)] private int exitCrossfadeFrames = 9;
 
         /// <summary>Builds the immutable snapshot the state machine runs on.</summary>
-        public ComboTimings ToTimings()
+        public override ComboTimings ToTimings()
         {
             return new ComboTimings(
                 attack1,
@@ -61,23 +62,18 @@ namespace Game.Combat
             int startup, int active, int recovery, int chainStart, int chainEnd,
             float lungeDistance, int lungeFrames, int hitStart, int hitEnd, int damage, int stunFrames)
         {
-            var windows = new List<MoveWindow>
-            {
-                new MoveWindow(MoveWindowType.Hit, hitStart, hitEnd),
-                new MoveWindow(MoveWindowType.Cancel, 0, startup + active + recovery),
-            };
-            if (chainStart >= 0)
-            {
-                windows.Add(new MoveWindow(MoveWindowType.Chain, chainStart, chainEnd));
-            }
-
             var move = new MoveData
             {
                 startupFrames = startup,
                 activeFrames = active,
                 recoveryFrames = recovery,
-                windows = windows,
             };
+            move.windows.Add(MoveWindow.FromFrames(move, MoveWindowType.Hit, hitStart, hitEnd));
+            move.windows.Add(MoveWindow.WholeMove(MoveWindowType.Cancel));
+            if (chainStart >= 0)
+            {
+                move.windows.Add(MoveWindow.FromFrames(move, MoveWindowType.Chain, chainStart, chainEnd));
+            }
             return new AttackStepConfig(
                 move,
                 lungeDistance,
