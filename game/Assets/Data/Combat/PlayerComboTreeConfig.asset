@@ -463,9 +463,9 @@ MonoBehaviour:
       at: 0
   airAttack1:
     move:
-      startupFrames: 15
-      activeFrames: 10
-      recoveryFrames: 30
+      startupFrames: 7
+      activeFrames: 5
+      recoveryFrames: 10
       windows:
       - type: 0
         start:
@@ -524,9 +524,9 @@ MonoBehaviour:
       at: 0
   airAttack2:
     move:
-      startupFrames: 12
-      activeFrames: 10
-      recoveryFrames: 30
+      startupFrames: 7
+      activeFrames: 5
+      recoveryFrames: 10
       windows:
       - type: 0
         start:
@@ -587,7 +587,7 @@ MonoBehaviour:
     move:
       startupFrames: 9
       activeFrames: 9
-      recoveryFrames: 48
+      recoveryFrames: 40
       windows:
       - type: 0
         start:

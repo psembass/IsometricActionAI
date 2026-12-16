@@ -40,3 +40,12 @@ MonoBehaviour:
       spawnPointIds:
       - North
       - South
+  - entries:
+    - prefab: {fileID: 7003305858141305557, guid: 7b0377d670a487a46aa9969359304562, type: 3}
+      count: 6
+      spawnPointIds: []
+    - prefab: {fileID: 439882075706943919, guid: 70cac94666b74aa4989612a98f0cca4b, type: 3}
+      count: 3
+      spawnPointIds:
+      - North
+      - South
