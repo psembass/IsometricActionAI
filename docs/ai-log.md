@@ -1505,3 +1505,141 @@
 - Unsure:
   - whether `isGrounded` flickers when running down real stairs (`PlayerMovement` presses down at only 2 m/s, while 27° stairs at 6 m/s need about 3 m/s);
   - how the 0.2 s lag feels on long staircases.
+
+## 2026-12-14: Apply `dungeon-scene` (blockout, no enemies)
+- Layout rules, in plain C# (`Game.Levels`, `Assets/Scripts/Levels/`):
+  - grid parsing, with errors reported by line and column;
+  - floor heights and stair flights;
+  - gate spans;
+  - the wall-height rule;
+  - railing edges and runs;
+  - merged collider boxes, including one sloped box per flight;
+  - torch faces;
+  - the data-only `GateMarker`.
+
+  53 new EditMode tests, including a check of `Dungeon_Layout.txt`:
+  - room sizes against the spec;
+  - a flood fill from `S`;
+  - the Crypt and Prison reached only through the Great hall, and the Sanctum only through the gallery.
+- Editor: `DungeonBuildConfig` (Inspector shows validation problems) and `Game > Level > Build Dungeon`. The builder replaces `Dungeon/Generated` and never touches `Dungeon/Dressing`. Two runs on a scratch scene gave the same counts, and a `Dressing` child survived.
+- Scene, all through MCP, with a console check after each step:
+  - `Dungeon.unity` copied from `FortArena` through `AssetDatabase.CopyAsset`, then stripped:
+    - deleted the `Arena` root (with its `NavMeshSurface`), `EnemySpawns` and seven of the eight arena torches;
+    - removed `PlayerVictory` from the Player.
+
+    `FortArena.unity` is unchanged in git.
+  - `WallTorch.prefab` made from the kept torch.
+  - Built 543 kit pieces, 76 colliders, 17 torches and 4 gate markers.
+  - Player placed at `PlayerStart`, with the camera moved by the same offset.
+  - `CameraFollow` bounds set to the grid extents: centre (34.5, 36), size 72 × 75.
+  - NavMesh baked to `Assets/Scenes/Dungeon/NavMesh-Dungeon.asset`.
+  - 15 dressing props placed by hand.
+  - Build list set to Dungeon, FortArena, SampleScene.
+- Deviations from `design.md`. Both follow the spec's wording; please confirm:
+  - **Wall heights.** Decision 3 says a column "takes the highest" of its front and back heights. Read literally, that makes every south wall 3 m tall, because of its north-west floor neighbour. I followed the spec instead: a wall with floor directly N, E or NE rises 1.5 m above the lowest such floor; any other wall rises 3 m above the highest floor next to it.
+  - **Stairs in front of a wall.** For the front rule, stairs count at their lowest step, not as raised. "Stairs count as raised" would have put 4.5 m walls in front of the lower steps and hidden them. Behind a wall, stairs still count as raised.
+- Found in apply and fixed:
+  - The first bake left 157 of 315 NavMesh triangles as islands on top of walls, pillars and railings. Those blocker boxes now sit under `Colliders/Blockers` with a `NavMeshModifier` set to Not Walkable.
+  - The modifier is added by type name, so `Game.Editor.asmdef` needs no new reference to the AI Navigation package. The cleaner option is a typed asmdef reference, if the user approves it.
+  - The prison fences first stood edge-on to the camera. I moved them in front of the walkway foundation, where they read as cell bars.
+- Verified:
+  - EditMode 1067/1067; `openspec validate dungeon-scene --strict` passes.
+  - Game-camera screenshots of every room: low camera-side walls, tall back walls, stairs readable, the player visible against the hall's south wall and the gallery railing, no gaps.
+  - Torch light check: at most 3 torch lights on any floor tile, wall or stair piece (the limit is 4).
+  - Raycasts: stair slopes are exact, all 21 railing runs block, the gallery is blocked from below, low walls block a jump.
+  - NavMesh: one connected mesh with every triangle reachable from the Entry; Entry to Sanctum climbs a hall staircase; paths go around pillars; each raised area meets the ground only at its stairs.
+  - Play mode, driven with `EditorApplication.Step` because the editor does not tick in the background:
+    - torches flicker;
+    - the player is grounded at the start and at 3 m on every raised area;
+    - the camera keeps the player on screen in the corners of every area;
+    - death and Play again reload `Dungeon` with full HP;
+    - the console is clean.
+- Not done:
+  - 3.1: the reference image is not in the repo, and its generator is unknown. Waiting on the user.
+  - 3.5: walking the stairs with real input (sliding, the downhill hop, dashes into railings). Left as an owner check.
+  - 4.3: the WebGL build and browser playthrough.
+- Unsure:
+  - pillar occlusion: the 3 m pillars can hide the player behind them;
+  - the flattened stairs look fine in screenshots, but their feel is untested;
+  - the 6 m back walls behind raised areas look heavy at the top of the view;
+  - the moonlight underground;
+  - flat wall tops read like floor from above;
+  - 50 of 220 floor tiles get no torch light (mostly the middle of the Great hall), so they show only moonlight;
+  - the torch on the hall's north-east corner faces south into the `Hall_East` passage, because the torch rule checks south first.
+- What the user corrected: balconies and staircases were added after the first draft (in planning).
+
+## 2026-12-15: `dungeon-scene` feedback round: thinner walls, fences, darker look, VagrantFree
+- The owner's feedback on the first build:
+  - walls too thick;
+  - pillars too big;
+  - battlements make no sense in a dungeon;
+  - the fences show a solid green background;
+  - too light, it should be darker and meaner.
+- Updated the change first: proposal, spec (new requirements "Walls, pillars and railings are slim" and "Torches are the main light"), design decisions 3a, 6, 12a, 13 and 14, and task group 5. `openspec validate --strict` passes.
+- Walls: a new plain C# `WallPieceRule`.
+  - A wall with one floor beside it and nothing solid behind it becomes a kit `wall-half` against that floor. Room corners get a half piece turned away from the camera. Door jambs, walls backed by walls, and walls with no floor near them stay full blocks.
+  - Half walls stack down from their top, so a 1.5 m camera-side wall is one block half below the floor.
+  - Colliders are unchanged (full cells).
+- Pillars: a kit `column` (0.6 m) on an ordinary floor tile, with a 0.9 m collider. Railings: the kit `fence`, alpha clip on in `Kenney_fence.mat` (nothing outside the dungeon uses it), and no shadows, since the bars drew a row of pale ovals on the floor.
+- The owner then added the VagrantFree pack (Sherbakov, free for commercial use) and said to mix it in where it helps, not to replace everything.
+  - Its models imported grey, because the materials had no texture. I made one toon material, `Vagrant_Atlas`, and remapped all 382 models with meshes to it in their import settings.
+  - Floors: 9 full `FloorTile_2x2` variants at scale 1.5, placed by bounds because the pivots sit on a corner.
+  - Props replace the Kenney barrels, crates and bricks, at scale 1: at 1.5 a barrel would stand 2.3 m. Kenney's broken columns and prison fences stay.
+  - Walls stay Kenney: the pack's wall chunks are single-sided panels cut from a set piece.
+- Lighting: the dungeon's own volume profile, a copy of the arena's with post exposure -0.3, contrast 22, no saturation boost and a near-black vignette.
+  - Moonlight 0.55 → 0.7, darker ambient and clear colour, and torch intensity 6 → 9.
+  - The first try (exposure -0.7) made the player hard to see on unlit floor, so I backed it off.
+- Verified:
+  - EditMode 1089/1089, 22 of them new.
+  - Two builds give the same counts (547 pieces, 72 colliders). The NavMesh covers all 228 walkable cells, with no islands on wall tops. Paths go around a pillar, between pillars, and from the ground to the gallery only by the stairs.
+  - At most 3 torch lights on any renderer.
+  - Play mode: the console is clean, and the player is grounded at the start, next to a pillar, and on the gallery and Sanctum.
+  - Game-camera screenshots of every room.
+- What I got wrong:
+  - one test grid's coordinates (fixed);
+  - a prop cluster placed in the Great hall's south passage, and the cabinet facing the wall (both fixed);
+  - a screenshot that put the player inside the hall's south wall.
+- What the owner did: removed the Entry's stone-stairs props, saved the scene, and gave the reference images (`docs/art/Dungeon.webp`, `Dungeon_2.webp`) and the pack's source.
+- Blocked once: saving the scene while it held the owner's unsaved edit was refused by the permission check. The owner saved it themselves.
+- Unsure:
+  - the player is readable but dark on unlit floor, and a brighter rim light would help;
+  - the Great hall's middle has no torch;
+  - Kenney's clean bricks next to the pack's worn flagstones is a style mix worth a second look in the WebGL build.
+
+## 2026-12-15: `dungeon-scene` second feedback round: thin generated walls, one height, wall fade
+- The owner's feedback:
+  - the 1.5 m half walls were still too thick, so try the VagrantFree walls;
+  - the wall heights changed too much, so keep one height except where the floor rises.
+- What I found: the pack has no closed thin wall. Its wall pieces are one-sided panels, and `Wall_Thin_3x2` is an open shell, inside-out.
+- The owner chose:
+  - all walls 3 m, with walls that hide the player fading around them (over 1.5 m walls everywhere);
+  - generated walls textured from the pack (over pack panels back to back, or a squeezed Kenney wall).
+- Updated the change first: the spec requirement "Walls are one height and fade where they hide the player", a new "Walls are generated with the pack's stone", design decisions 3, 3a and 15, and task group 6. Validates.
+- Code:
+  - `WallHeightRule` is now one rule: 3 m above the highest walkable neighbour.
+  - `WallPieceRule` picks a 0.5 m slab, a 0.5 m corner post or a full block, and gives each one's footprint.
+  - New `AtlasBoxMesh` builds closed boxes whose faces are split into tiles, so the atlas stone keeps its scale on 6 m walls.
+  - New `OcclusionFade` (the fade maths) and `OcclusionFadeCenter` (on the main camera, aimed at the player).
+  - `Game/ToonLit` got an optional `_OCCLUSION_FADE`: a 4 x 4 dither in the forward, depth and depth-normals passes, so the ink outline follows the hole. The shadow pass doesn't fade, so shadows stay whole. Only `Vagrant_Wall.mat` turns it on.
+  - The builder writes the meshes into `Assets/Scenes/Dungeon/DungeonWallMeshes.asset`.
+- Tuned by screenshot:
+  - The fade's soft edge was 0.5 m, and the outline drew speckles on every dithered pixel, so I narrowed it to 0.15 m.
+  - The wall-top texture showed rows of dots, so tops use the same stone blocks as the sides.
+  - The fade centre moved from the pivot + 1 m to the pivot + 0.2 m: the player's pivot is already at mid-body.
+- Verified:
+  - EditMode 1111/1111.
+  - Two builds give 483 pieces (80 slabs, 24 posts, 42 full blocks), with wall tops only at 3 m and 6 m.
+  - NavMesh: all 228 cells, same paths. At most 3 torch lights on a renderer.
+  - Play mode: the player is grounded and on screen in five places, the fade follows the player, and the console is clean.
+- What went wrong:
+  - I started a rebuild while the owner was in Play mode. It failed part-way and broke their running session; the saved scene wasn't affected.
+  - My next Play check started while an edit of mine was still compiling. The reload reset the player scripts and they threw every frame. The run after a full compile was clean.
+- Follow-up, on the owner's yes: thinned the last 42 full blocks.
+  - `WallPieceRule.Pieces` now lists a slab for every side that faces floor and a post for every outer corner. East and west slabs are cut short where the same cell has a south or north slab, so slabs never overlap. A wall with no floor next to it draws nothing, so rooms side by side show darkness between their walls.
+  - The rebuild is stable at 142 slabs and 24 posts, and no wall box is more than 0.5 m thick.
+  - NavMesh and torch checks are unchanged, EditMode 1111/1111, and Play mode is clean.
+- Found while checking: from far away, some floor tiles drop out as black squares. The alpha clipping on `Vagrant_Atlas` (from the first VagrantFree round) cuts them when a smaller mip mixes in the atlas's transparent areas. It doesn't show at the game camera's zoom at 1280x720, but a small WebGL window might.
+- Fixed on the owner's yes: a new `Vagrant_Floor.mat` (the atlas material with clipping off), put on every floor tile by the builder through a new `floorMaterial` config field. Props and rubble keep `Vagrant_Atlas`. A far overview and a 320-pixel-wide game-zoom render show no holes. EditMode 1111/1111, Play mode clean.
+- Unsure:
+  - The Kenney brick foundations under raised areas don't match the new stone walls.
+  - Seams in the stone texture show at some cell boundaries.

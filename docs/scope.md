@@ -27,6 +27,18 @@ Project setup and Input System, isometric follow camera, movement, jump, dash, d
 8. **Arena look.** Stylized lighting, materials and props for `FortArena`.
 9. **Release.** WebGL build on itch.io, gameplay clip.
 
+### Dungeon: the main level
+
+Level design is now in scope. A Diablo / Path of Exile style dungeon becomes the main level and the first scene of the build; `FortArena` stays in the build next to it. The dungeon has six rooms built for fights against several enemies at once, on two heights (ground, and balconies and galleries 3 m up reached by staircases). It is not a linear level: the rooms branch off the Great hall, and the Sanctum opens only once the Crypt and Prison are cleared. Art uses the Kenney kit until the blockout is playtested. The OpenSpec changes, in order:
+
+1. `camera-floor-height`: the camera follows the height of the floor the player stands on.
+2. `dungeon-scene`: the walkable level with its two heights, torches, gate markers and NavMesh, and no enemies.
+3. `enemy-ai-levels`: enemies chase over stairs to the player's real height.
+4. `room-encounters`: a pre-placed pack plus optional summoned waves per room; the gates lock until the room is cleared.
+5. `dungeon-progression`: the Sanctum opens after the Crypt and Prison are cleared, and clearing it is the victory.
+
+After the blockout playtest, up to 5 new props (Hunyuan 3D, plus some modelled in Blender) are chosen before `room-encounters`.
+
 ### Later: only if time remains, in this order
 
 1. Block and parry (Royal Guard style), using the guard/parry slot reserved in the hit pipeline
@@ -51,7 +63,7 @@ Project setup and Input System, isometric follow camera, movement, jump, dash, d
 - Loot, upgrades, inventory
 - Co-op
 - Minimap
-- Linear level
+- More than one dungeon, or a long linear level (the dungeon above is one small, branching level)
 
 ## Risk Notes
 

@@ -63,6 +63,7 @@ half4 ToonFragment(Varyings input) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    OcclusionFadeClip(input.positionWS, input.positionCS);
 
     half4 texel = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
     // Calm busy textures: pull each texel toward the texture's average colour (its

@@ -17,6 +17,7 @@ struct DepthVaryings
     float4 positionCS : SV_POSITION;
     float2 uv         : TEXCOORD0;
     half3  normalWS   : TEXCOORD1;
+    float3 positionWS : TEXCOORD2;
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -27,7 +28,8 @@ DepthVaryings ToonDepthVertex(DepthAttributes input)
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-    output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+    output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+    output.positionCS = TransformWorldToHClip(output.positionWS);
     output.normalWS = TransformObjectToWorldNormal(input.normalOS);
     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
     return output;
@@ -44,6 +46,7 @@ half ToonDepthFragment(DepthVaryings input) : SV_TARGET
 {
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     ToonClip(input.uv);
+    OcclusionFadeClip(input.positionWS, input.positionCS);
     return input.positionCS.z;
 }
 
@@ -52,6 +55,7 @@ void ToonDepthNormalsFragment(DepthVaryings input, out half4 outNormalWS : SV_Ta
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
     ToonClip(input.uv);
+    OcclusionFadeClip(input.positionWS, input.positionCS);
 
     float3 normalWS = normalize(input.normalWS);
     #if defined(_GBUFFER_NORMALS_OCT)

@@ -4,7 +4,7 @@ Status: draft v0.1 | Engine: Unity 6, C#, WebGL target | Team: one developer plu
 
 ## 1. Vision
 
-A small, polished, combat-focused arena in the style of Darksiders Genesis, Devil May Cry and Castlevania: Lords of Shadow. The player fights waves of enemies on a single static arena. The slice exists to prove that the combat *feels* good, and to show a development process with AI.
+A small, polished, combat-focused action game in the style of Darksiders Genesis, Devil May Cry and Castlevania: Lords of Shadow. The player fights groups of enemies room by room through a small dungeon; the original arena stays as a second scene. The slice exists to prove that the combat *feels* good, and to show a development process with AI.
 
 ## 2. Pillars
 
@@ -12,11 +12,20 @@ A small, polished, combat-focused arena in the style of Darksiders Genesis, Devi
 2. **Crowd control.** The player is regularly outnumbered, and the moveset gives real choices: crowd-clearing sweeps versus focused single-target strikes, and a dodge to reposition.
 3. **Readable enemy design.** Each enemy type asks something different of the player and telegraphs its attacks.
 
-Level design is explicitly out of the primary scope. A linear level of about 5 minutes is a stretch goal only.
+Level design is in scope, in service of the combat: the main level is one dungeon in the Diablo / Path of Exile style, with rooms built for fights against several enemies at once. It is a branching level, not a linear one.
 
-## 3. Game Mode
+## 3. Game Modes
 
-**Arena mode:** one static arena, enemies arrive in waves, the player wins by clearing the final wave and loses at 0 HP. Win and lose are followed by a restart. There are no menus.
+**Dungeon (main level, the first scene of the build):** six rooms joined by passages, on two heights: the ground, and balconies and galleries 3 m up, reached only by staircases and closed by railings. The Entry leads through the Guard hall (with a rampart) to the Great hall (with a gallery along its north side). The Crypt and the Prison (with a walkway) branch off the Great hall at ground level, and the Sanctum is reached only through the gallery. The layout is a text grid built by an editor command, and it is dark and torch-lit. It is planned as five OpenSpec changes, listed in `docs/scope.md`:
+- the camera follows the floor height;
+- the dungeon scene itself;
+- enemies chase over stairs to the player's real height;
+- room encounters: a pre-placed pack plus optional summoned waves, with gates that lock until the room is cleared;
+- progression: the Sanctum opens once the Crypt and Prison are cleared, and clearing the Sanctum is the victory.
+
+Until encounters exist, the dungeon has no enemies and no victory screen. Losing at 0 HP restarts the dungeon.
+
+**Arena mode (`FortArena`):** one static arena, enemies arrive in waves, the player wins by clearing the final wave and loses at 0 HP. Win and lose are followed by a restart. There are no menus.
 
 Wave outline (to be tuned, values in ScriptableObjects):
 

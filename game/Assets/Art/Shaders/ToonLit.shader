@@ -21,6 +21,7 @@ Shader "Game/ToonLit"
         [HDR] _EmissionColor("Emission", Color) = (0, 0, 0, 0)
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
         _Cutoff("Alpha Cutoff", Range(0, 1)) = 0.5
+        [Toggle(_OCCLUSION_FADE)] _OcclusionFade("Occlusion Fade (walls that hide the player)", Float) = 0
     }
 
     SubShader
@@ -37,6 +38,7 @@ Shader "Game/ToonLit"
             #pragma vertex ToonVertex
             #pragma fragment ToonFragment
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local _OCCLUSION_FADE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
@@ -82,6 +84,7 @@ Shader "Game/ToonLit"
             #pragma vertex ToonDepthVertex
             #pragma fragment ToonDepthFragment
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local _OCCLUSION_FADE
             #pragma multi_compile_instancing
             #include "ToonInput.hlsl"
             #include "ToonDepthPasses.hlsl"
@@ -99,6 +102,7 @@ Shader "Game/ToonLit"
             #pragma vertex ToonDepthVertex
             #pragma fragment ToonDepthNormalsFragment
             #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local _OCCLUSION_FADE
             #pragma multi_compile_instancing
             #include "ToonInput.hlsl"
             #include "ToonDepthPasses.hlsl"

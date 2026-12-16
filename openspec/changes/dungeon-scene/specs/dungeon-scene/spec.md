@@ -82,28 +82,38 @@ When the scene starts, the player SHALL stand on the Entry's floor at full HP.
 ### Requirement: Characters cannot leave the dungeon
 Walls, pillars, railings and the dungeon's edge SHALL stop characters walking, dashing or jumping out of the rooms, passages, staircases and raised areas. That includes walls lower than the player.
 
-#### Scenario: Low wall
-- **WHEN** the player dashes or jumps into a camera-side low wall
+#### Scenario: Wall
+- **WHEN** the player walks, dashes or jumps into a wall
 - **THEN** the player is stopped and stays inside the room
 
-#### Scenario: Back wall
-- **WHEN** the player walks into a full-height wall
+#### Scenario: Faded wall
+- **WHEN** the player dashes into a camera-side wall that is faded out around them
 - **THEN** the player is stopped and stays inside the room
 
-### Requirement: Camera-side walls do not hide the player
-A wall block that has walkable floor directly north, east or north-east of it lies between the camera and that floor. It SHALL rise no more than 1.5 m above that floor, so that a 2 m player standing anywhere on it stays visible. Every other wall block SHALL rise 3 m above the highest walkable floor next to it. Pillars are not covered by this rule. Railings SHALL be no higher than 1.5 m above their floor.
+### Requirement: Walls are one height and fade where they hide the player
+Every wall SHALL rise 3 m above the highest walkable floor next to it, so wall tops step only where the floor itself changes height. Pillars are not covered by this rule.
+- Where a wall stands between the camera and the player, the part of it around the player SHALL fade out, so the player stays visible. Floors, props and railings SHALL NOT fade.
+- Railings SHALL be no higher than 1.5 m above their floor, and SHALL be open bars that the floor and characters behind them show through.
 
 #### Scenario: Against the south wall
 - **WHEN** the player stands against the south wall of the Great hall
-- **THEN** the player's full body is visible in the game view
+- **THEN** the wall fades out around the player, the player's full body is visible in the game view, and the rest of the wall stays solid
 
 #### Scenario: On the gallery
 - **WHEN** the player stands against the gallery's railing
 - **THEN** the player's full body is visible in the game view
 
-#### Scenario: Back walls are tall
+#### Scenario: Through the railing
+- **WHEN** a railing is viewed from the game camera
+- **THEN** the floor, walls and characters behind it show through the gaps between its bars, and no solid colour fills the gaps
+
+#### Scenario: One wall height
 - **WHEN** the scene is viewed from the game camera
-- **THEN** every area's north and east walls stand 3 m above its floor, and its south and west walls and railings 1.5 m or less
+- **THEN** every wall stands 3 m above the floor next to it, on every side of every area, and railings stand 1.5 m or less
+
+#### Scenario: No fade away from the player
+- **WHEN** the player stands in the middle of a room
+- **THEN** no wall shows a faded part
 
 ### Requirement: Enemies can navigate the whole dungeon
 The floor of every room, passage, staircase and raised area SHALL be baked into one connected NavMesh, so that a `NavMeshAgent` placed anywhere on it can reach any other point on it. The only connections between ground and raised NavMesh SHALL be the staircases. Pillars, walls and railings SHALL be cut out of the NavMesh.
@@ -135,7 +145,7 @@ The scene SHALL contain four gate markers. `Hall_South`, `Hall_West` and `Hall_E
 - **THEN** nothing is drawn at the marker and nothing stops the player
 
 ### Requirement: The dungeon is lit by torches in the dark
-Everything outside the dungeon's walls SHALL show the scene's dark clear colour. Every room SHALL have at least two torches with flickering warm light on its full-height walls, and every raised area SHALL be lit by at least one. Torches SHALL be spaced so that no floor tile is lit by more than four torches.
+Everything outside the dungeon's walls SHALL show a near-black clear colour. Every room SHALL have at least two torches with flickering warm light on its full-height walls, and every raised area SHALL be lit by at least one. Torches SHALL be spaced so that no floor tile is lit by more than four torches.
 
 #### Scenario: Torch-lit rooms
 - **WHEN** the camera frames any room or raised area
@@ -145,12 +155,60 @@ Everything outside the dungeon's walls SHALL show the scene's dark clear colour.
 - **WHEN** the WebGL build is played through every room
 - **THEN** no floor tile goes dark or flickers on and off because it is touched by too many lights
 
-### Requirement: The dungeon is built from the Kenney kit and project assets
-All visible dungeon geometry SHALL come from `Assets/Art/Thirdparty/kenney-retro-fantasy-kit`, using the project's toon materials, plus the project's existing torch flame and lights. Pieces SHALL be at a uniform scale of 3, except stair pieces, which are at scale 3 across and along and 1.5 in height. No primitives and no new materials SHALL be visible.
+### Requirement: Torches are the main light
+The moonlight and ambient light SHALL be dim, and the dungeon SHALL use its own darker post-processing profile, so that floor between torches reads as dark and floor near a torch as a warm pool of light. The player SHALL stay readable on unlit floor. The lighting and post-processing of `FortArena` SHALL NOT change.
+
+#### Scenario: Pools of light
+- **WHEN** the camera frames the Great hall
+- **THEN** the floor next to its torches is clearly brighter and warmer than the floor between them, and the player can be told apart from the floor anywhere in the hall
+
+#### Scenario: The arena keeps its look
+- **WHEN** `FortArena` is opened after the dungeon's lighting is set
+- **THEN** its moonlight, ambient light, clear colour and post-processing profile are the same as before
+
+### Requirement: The dungeon is built from the two kits and project assets
+All visible geometry SHALL come from the Kenney Retro Fantasy Kit or the VagrantFree pack (both under `Assets/Art/Thirdparty/`), plus the walls the builder generates with the VagrantFree texture and the project's torch flame and lights.
+- Scale: Kenney pieces 3, except stairs (3, 1.5, 3). VagrantFree floor tiles 1.5, so its 2 m module fills a 3 m cell; its props 1, their own size.
+- No primitives SHALL be visible.
 
 #### Scenario: Only kit pieces
 - **WHEN** the visible renderers in the scene are listed
-- **THEN** every one is a kit piece at scale 3, a stair piece at scale (3, 1.5, 3), or a part of a torch
+- **THEN** every one is a Kenney piece at scale 3, a stair piece at scale (3, 1.5, 3), a VagrantFree floor tile at scale 1.5 or prop at scale 1, a generated wall, or a part of a torch, and every material uses `Game/ToonLit`
+
+#### Scenario: Textured VagrantFree pieces
+- **WHEN** a VagrantFree floor tile or prop is viewed from the game camera
+- **THEN** it shows its stone, wood or metal texture from the atlas, not a flat grey
+
+### Requirement: Every piece uses a toon material
+Every piece SHALL use a `Game/ToonLit` material. The only new materials SHALL be `Vagrant_Atlas`, for the VagrantFree atlas, `Vagrant_Floor`, the same atlas without alpha clipping for floor tiles, and `Vagrant_Wall`, the same atlas with the wall fade on.
+
+#### Scenario: Toon materials only
+- **WHEN** the materials of every renderer under `Dungeon` are listed
+- **THEN** each uses `Game/ToonLit`, and only the walls use `Vagrant_Wall`
+
+#### Scenario: Whole floors from far away
+- **WHEN** the dungeon is viewed from much farther away than the game camera, or in a small window
+- **THEN** every floor tile is drawn, with no holes where the background shows through
+
+### Requirement: Walls, pillars and railings are slim
+- Every side of a wall cell that faces walkable floor SHALL be a 0.5 m thick slab set against that floor, and every corner where floor touches the cell only diagonally SHALL be a 0.5 m post. No wall SHALL fill its whole 3 m cell; between rooms, the space behind the slabs is left dark.
+- Pillars SHALL be the kit's `column` piece, no more than 1 m wide.
+- Railings SHALL be the kit's `fence` piece. The dungeon SHALL have no castle battlements.
+
+#### Scenario: Thin outer walls
+- **WHEN** the Entry is viewed from the game camera
+- **THEN** its outer walls are 0.5 m thick, the floor runs right up to each wall's face, and no gap shows between wall pieces along a wall or at a corner
+
+#### Scenario: Slender pillars
+- **WHEN** the Great hall is viewed from the game camera
+- **THEN** each pillar is a kit column no more than 1 m wide, and characters can walk around it within its 3 m cell
+
+### Requirement: Walls are generated with the pack's stone
+Walls SHALL be closed boxes the builder generates, textured with stone from the VagrantFree atlas at the pack's own texture scale, not stretched, on walls of any height.
+
+#### Scenario: Stone on a tall wall
+- **WHEN** a 6 m wall next to a raised area is viewed from the game camera
+- **THEN** its stone blocks are the same size as on a 3 m wall, and no face shows through to the inside of the box
 
 ### Requirement: The dungeon plays like the arena
 The scene SHALL have the player HUD, the follow camera with level bounds that cover the whole dungeon, and the death end screen.
