@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Game.Combat
@@ -28,6 +29,9 @@ namespace Game.Combat
         [SerializeField, Min(1)] private int maxColliders = 16;
 
         private HitScanner _scanner;
+
+        /// <summary>Raised in LateUpdate with how many targets one hit window of the player's attack removed HP from. Never raised with 0.</summary>
+        public event Action<int> EnemiesDamaged;
 
         private void Awake()
         {
@@ -67,7 +71,7 @@ namespace Game.Combat
             AttackStepConfig stepConfig = combat.Timings.GetStep(step);
             AttackHitConfig hit = stepConfig.GetHit(combat.HitIndexThisTick);
             var attacker = new AttackerInfo(team, self != null ? self.Health : null);
-            _scanner.Scan(
+            int damaged = _scanner.Scan(
                 transform.TransformPoint(hit.hitboxCenter),
                 hit.hitboxSize * 0.5f,
                 transform.rotation,
@@ -82,6 +86,11 @@ namespace Game.Combat
                 stepConfig.knockbackDistance,
                 stepConfig.KnockbackSeconds,
                 stepConfig.Air);
+
+            if (damaged > 0)
+            {
+                EnemiesDamaged?.Invoke(damaged);
+            }
         }
 
 #if UNITY_EDITOR

@@ -1826,3 +1826,26 @@
 - Tests: a new no-hang motion test; the defaults test updated. 1199/1199 EditMode pass; no console errors.
 - Not checked in Play mode by me: whether 14 m/s² feels floaty, and whether a normal-speed jump still reaches the enemy.
 - Owner decision: the Destroyer is a heavy enemy and is never launched. Its launch scale was already 0 in `OrcDestroyerStunConfig` (set by the owner in the editor); I recorded it in the design's defaults table. No code change: launch scale 0 already blocks a launch (covered by the "Launch scale 0" scenario and tests). S still damages and knocks the Destroyer back.
+
+## 2026-12-17: `combo-meter` spec and implementation
+- The owner asked for a simple combo meter ("COMBO 6", top right) that counts successful attacks and breaks on taking damage or after 3 s (tunable) without damaging an enemy. They told me to write the spec and go ahead without waiting for approval.
+- New change `combo-meter` (new capability `combo-meter`). Validates strict.
+- My decisions, not the owner's (easy to change):
+  - each enemy damaged counts 1, so one swing that hits three enemies adds 3;
+  - guarded chip damage breaks the combo (any HP lost does);
+  - the label shows from 2 hits (`minimumShown`), in the end-screen font (GrenzeGotisch, 72 pt, same beige).
+- Code:
+  - `HitstopHit.Apply` returns whether HP was removed; `HitScanner.Scan` returns how many targets lost HP; `PlayerHitDetector.EnemiesDamaged` event.
+  - Plain C# `ComboMeter` (AddHits, Break, Tick with the time as a parameter).
+  - Thin `ComboMeterView` (Inspector: timeout 3 s, minimum shown 2, prefix "COMBO ").
+- Scenes, through MCP: `HUD/ComboMeter` (TMP label anchored top right, with `ComboMeterView` wired to the player) in Dungeon and FortArena. Both diffs are additions only. No new console errors after each.
+- Tests: 12 new (`ComboMeterTests`). 1211/1211 EditMode pass.
+- Play mode, scripted in FortArena (the editor does not tick while unfocused, so I fired the hit event from code and stepped frames): hidden at 1 hit, "COMBO 6" after 6, hidden after the player took damage, "COMBO 2" after two more, still shown 2.9 s after the last hit and hidden at 3.1 s. Leaving Play mode logged Unity Inspector NullReferenceExceptions (`SerializedObject.isEditingMultipleObjects`, editor UI only, not game code).
+- Not checked: real attacks raising the count, and how the label looks in the Game view.
+- Unsure: SampleScene also has a HUD; I left it out as an old test scene.
+
+## 2026-12-17: `combo-meter`: "Combo" instead of "COMBO"
+- Owner asked for "Combo 6" instead of all caps.
+- Spec (proposal, requirement, scenario, tasks) and the `ComboMeterView` prefix default changed to "Combo ". Validates.
+- The Editor was in Play mode (the owner was playtesting: the label read "COMBO 5"), so the serialized prefix in Dungeon and FortArena could not be saved yet; my in-Play edit is lost on exit. After the owner exited Play mode, I set `prefix` to "Combo " and the placeholder text to "Combo 6" on `HUD/ComboMeter` in FortArena and Dungeon through MCP. Both saved, no new console errors, 1211/1211 EditMode pass.
+- Seen in the console, not from this change: an `ArgumentException` in `CameraShake.OnEnable` (CameraShake.cs:46).

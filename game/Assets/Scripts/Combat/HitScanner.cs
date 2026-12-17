@@ -34,7 +34,8 @@ namespace Game.Combat
         /// <summary>
         /// Overlaps the box and damages every valid target not yet hit in <paramref name="swingId"/>.
         /// </summary>
-        public void Scan(
+        /// <returns>How many targets lost HP to this scan.</returns>
+        public int Scan(
             Vector3 center,
             Vector3 halfExtents,
             Quaternion rotation,
@@ -80,14 +81,21 @@ namespace Game.Combat
             _results.Clear();
             HitResolver.Resolve(_candidates, _candidates.Count, attacker, _tracker, _results);
 
+            int damaged = 0;
             for (int i = 0; i < _results.Count; i++)
             {
-                HitstopHit.Apply(
+                bool removedHp = HitstopHit.Apply(
                     _results[i],
                     new DamageInfo(damage, source, attacker.Team, stunSeconds, hitstopFrames, false, knockbackDistance, knockbackSeconds, air),
                     attackerHitstop,
                     HitstopOf(_results[i]));
+                if (removedHp)
+                {
+                    damaged++;
+                }
             }
+
+            return damaged;
         }
 
         private HitstopClock HitstopOf(Health target)
