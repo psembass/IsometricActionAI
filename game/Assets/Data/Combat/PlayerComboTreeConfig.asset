@@ -402,10 +402,10 @@ MonoBehaviour:
         recovery:
           segmentIndex: 0
           sourceFrame: 49
-    lungeDistance: 0.5
+    lungeDistance: 1.2
     lungeEnd:
-      phase: 0
-      at: 0.23076923
+      phase: 2
+      at: 0
     hit:
       damage: 20
       hitboxCenter: {x: 0, y: -0.5, z: 1.3}
@@ -463,10 +463,10 @@ MonoBehaviour:
         recovery:
           segmentIndex: 0
           sourceFrame: 67
-    lungeDistance: 0.3
+    lungeDistance: 2
     lungeEnd:
-      phase: 0
-      at: 0.31578946
+      phase: 2
+      at: 0
     hit:
       damage: 20
       hitboxCenter: {x: 0, y: -0.35, z: 1.1}
@@ -530,9 +530,9 @@ MonoBehaviour:
         recovery:
           segmentIndex: 0
           sourceFrame: 25
-    lungeDistance: 0.2
+    lungeDistance: 1
     lungeEnd:
-      phase: 0
+      phase: 1
       at: 0.6
     hit:
       damage: 10
