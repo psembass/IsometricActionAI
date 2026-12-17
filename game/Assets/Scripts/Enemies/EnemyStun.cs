@@ -59,6 +59,30 @@ namespace Game.Enemies
         /// <summary>True while the enemy is stunned.</summary>
         public bool IsStunned => _timer.IsStunned;
 
+        /// <summary>This type's sanitized stun tuning, or null when unconfigured.</summary>
+        public EnemyStunSettings Settings => _settings;
+
+        /// <summary>
+        /// Keeps the enemy stunned for at least <paramref name="seconds"/> from now, whatever its stun scale (an
+        /// airborne enemy is helpless). Starts a stun when none runs. Does nothing when dead or unconfigured.
+        /// </summary>
+        public void HoldStun(float seconds)
+        {
+            if (_settings == null || health == null || health.IsDead || !(seconds > 0f))
+            {
+                return;
+            }
+
+            if (_timer.IsStunned)
+            {
+                _timer.Apply(seconds);
+            }
+            else
+            {
+                StartStun(seconds);
+            }
+        }
+
         private void Awake()
         {
             enabled = false;

@@ -27,6 +27,9 @@ namespace Game.Combat
         private const int NormalHitstop = 4;
         private const int HeavyHitstop = 8;
 
+        // Frames an air attack holds an airborne enemy where it is (launcher-juggle D6).
+        private const int AirHoldFrames = 24;
+
         [Header("Normal attacks (left click, gamepad West)")]
         [Tooltip("N1. Chains: needs exactly one Chain window. N continues to N2, S to NS.")]
         [SerializeField] private AttackStepConfig n1 = Move(12, 11, 47, new[] { (12, 23) }, (12, 53), 0.3f, 6,
@@ -45,9 +48,9 @@ namespace Game.Combat
             Hits(Hit(10, NormalCenter, NormalSize)), 30, 0.4f, 10, NormalHitstop);
 
         [Header("Strong attacks (middle click). All end the combo.")]
-        [Tooltip("S, from idle: slower and stronger.")]
-        [SerializeField] private AttackStepConfig strong = Move(39, 15, 61, new[] { (39, 54) }, null, 0.5f, 9,
-            Hits(Hit(25, HeavyCenter, HeavySize)), 48, 1.5f, 20, HeavyHitstop);
+        [Tooltip("S, from idle: an uppercut that launches the enemy to about jump height (launcher-juggle), so the player can jump after it and juggle with the air attacks.")]
+        [SerializeField] private AttackStepConfig strong = Launching(Move(39, 15, 61, new[] { (39, 54) }, null, 0.5f, 9,
+            Hits(Hit(25, HeavyCenter, HeavySize)), 48, 0.5f, 20, HeavyHitstop), 2f);
 
         [Tooltip("NS, after N1: hits in front, then behind (second hitbox has a negative z), and turns the facing 180° as it ends.")]
         [SerializeField] private AttackStepConfig ns = Turning(Move(34, 15, 55, new[] { (34, 41), (41, 49) }, null, 0.3f, 6,
@@ -63,20 +66,20 @@ namespace Game.Combat
 
         [Header("Air attacks (normal presses in the air; the third press plunges)")]
         [Tooltip("AirAttack1: the first normal press of a jump. Chains: needs exactly one Chain window. N continues to AirAttack2, S to the plunge. The player hangs while it runs.")]
-        [SerializeField] private AttackStepConfig airAttack1 = Move(10, 9, 26, new[] { (10, 19) }, (10, 45), 0.2f, 6,
-            Hits(Hit(10, AirCenter, AirSize)), 30, 0.3f, 10, NormalHitstop);
+        [SerializeField] private AttackStepConfig airAttack1 = Holding(Move(10, 9, 26, new[] { (10, 19) }, (10, 45), 0.2f, 6,
+            Hits(Hit(10, AirCenter, AirSize)), 30, 0.3f, 10, NormalHitstop), AirHoldFrames);
 
         [Tooltip("AirAttack2. Chains: needs exactly one Chain window. N or S in it starts the plunge.")]
-        [SerializeField] private AttackStepConfig airAttack2 = Move(14, 10, 28, new[] { (14, 24) }, (14, 52), 0.2f, 6,
-            Hits(Hit(12, AirCenter, AirSize)), 30, 0.3f, 10, NormalHitstop);
+        [SerializeField] private AttackStepConfig airAttack2 = Holding(Move(14, 10, 28, new[] { (14, 24) }, (14, 52), 0.2f, 6,
+            Hits(Hit(12, AirCenter, AirSize)), 30, 0.3f, 10, NormalHitstop), AirHoldFrames);
 
         [Header("Dash attack")]
         [Tooltip("Entered from a forward dash. Stands alone: a Chain window on it is not used. After a dash the attack carries on the dash's remaining movement, so the lunge fields here only apply without a dash.")]
         [SerializeField] private AttackStepConfig dashAttack = ComboTimings.DefaultDashAttack;
 
         [Header("Plunge")]
-        [Tooltip("The slam when a downward air attack lands. Stands alone: a Chain window on it is not used.")]
-        [SerializeField] private AttackStepConfig plunge = ComboTimings.DefaultPlunge;
+        [Tooltip("The slam when a downward air attack lands. Stands alone: a Chain window on it is not used. It slams airborne enemies down, and its hitbox reaches up to an enemy at jump height.")]
+        [SerializeField] private AttackStepConfig plunge = SlammingPlunge();
 
         [Header("Input")]
         [Tooltip("Frames before a chain window opens, or before a recovery ends, in which a press is remembered.")]
@@ -129,6 +132,28 @@ namespace Game.Combat
         {
             config.endTurnDegrees = degrees;
             config.endTurnFrom = MovePoint.AtFrame(config.move, fromFrame, false);
+            return config;
+        }
+
+        private static AttackStepConfig Launching(AttackStepConfig config, float height)
+        {
+            config.launchHeight = height;
+            return config;
+        }
+
+        private static AttackStepConfig Holding(AttackStepConfig config, int frames)
+        {
+            config.airHoldFrames = frames;
+            return config;
+        }
+
+        // The shared plunge, slamming, with its hitbox grown upward only: from -1.1 to +3.1 around the player's centre.
+        private static AttackStepConfig SlammingPlunge()
+        {
+            AttackStepConfig config = ComboTimings.DefaultPlunge;
+            config.slamsAirborne = true;
+            config.hit.hitboxCenter = new Vector3(config.hit.hitboxCenter.x, 1f, config.hit.hitboxCenter.z);
+            config.hit.hitboxSize = new Vector3(config.hit.hitboxSize.x, 4.2f, config.hit.hitboxSize.z);
             return config;
         }
 

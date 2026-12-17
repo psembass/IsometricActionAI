@@ -36,10 +36,14 @@ namespace Game.Combat
         /// <summary>Seconds the push takes. Only meaningful with a <see cref="KnockbackDistance"/>.</summary>
         public readonly float KnockbackSeconds;
 
+        /// <summary>What the hit does to the target's height: launch, hold or slam. <see cref="Health"/> ignores it.</summary>
+        public readonly AirHit Air;
+
         public DamageInfo(
             int amount, GameObject source = null, Team sourceTeam = Team.Neutral, float stunSeconds = 0f, int hitstopFrames = 0,
-            bool guarded = false, float knockbackDistance = 0f, float knockbackSeconds = 0f)
+            bool guarded = false, float knockbackDistance = 0f, float knockbackSeconds = 0f, AirHit air = default)
         {
+            Air = air;
             KnockbackDistance = knockbackDistance;
             KnockbackSeconds = knockbackSeconds;
             Guarded = guarded;

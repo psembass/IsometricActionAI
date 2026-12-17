@@ -1787,3 +1787,42 @@
 - Tests: 3 new tree tests (chain at the active end, fast presses chain once, last button wins) and 1 new fallback test (a press in the recovery chains at once). 25 existing tests encoded the mid-swing chain; their timings were moved to the attack end, and two hit tests were rewritten (a press no longer cuts an open Hit window). 1168/1168 EditMode pass.
 - What the owner corrected: the mid-swing chain itself, which I had specified and implemented as intended behaviour.
 - Unsure: not seen in Play mode. The fastest combo is now fixed at startup + active per swing; if it feels sluggish, the Chain window can't help, only shorter startup/active frames.
+
+## 2026-12-17: `launcher-juggle` spec and implementation
+- The owner replaced S's clip with an uppercut and asked for it to launch enemies, so the player can jump after it and juggle them with the air combo.
+- The owner chose (from my options): launch to about jump height (2.0 m), air hits hold the enemy where it is, the plunge slams it down, a per-type launch scale (0 = never launched).
+- New change `launcher-juggle` (new capability `enemy-airborne`, an ADDED requirement in `player-combat`). Validates strict.
+- Code:
+  - `AirHit` (launch height, hold seconds, slam), carried by `DamageInfo` and `HitScanner` from `AttackStepConfig`'s new `launchHeight`, `airHoldFrames` and `slamsAirborne` (validated in `ComboTimings`).
+  - Plain C# `AirborneMotion`: ease-out rise, hang, gravity fall, hold, slam, drop, a `Landed` event.
+  - `EnemyAirborne` lifts the enemy through `NavMeshAgent.baseOffset`, so the agent stays on the navmesh. It freezes during hitstop and keeps the stun held until landing plus the landing stun (`EnemyStun.HoldStun`).
+  - `EnemyDeath` places a body killed in the air from its falling height, and starts the linger and sink once it lands.
+  - Airborne tuning added to `EnemyStunConfig`/`EnemyStunSettings`, with sanitizing.
+- Content through MCP: `PlayerComboTreeConfig` (S launches 2 m and knockback 1.5 → 0.5 m, air moves hold 24 frames, plunge slams with its hitbox grown upward to −1.1…+3.1); both orc stun configs reserialized with the defaults; `EnemyAirborne` added to both orc prefabs.
+- Tests: 28 new (`AirborneMotionTests`, `AirborneSettingsTests`, `LauncherJuggleConfigTests`). 1196/1196 EditMode pass.
+- Play mode, scripted (no player input: the editor runs Play mode only while focused, so I paused and stepped frames, and applied the hits through `HealthComponent.TakeDamage`), on an Assassin spawned beside the player in FortArena: rose to 2.0 m in about 18 frames with the transform following the base offset; a hold froze it at 1.47 m for 24 frames; it landed and stayed stunned 30 frames more; a slam from 2 m landed in about 0.1 s; a kill in the air fell to the ground and stayed there for the linger. No console errors.
+- Not checked: a real jump plus air-combo hitboxes reaching a launched enemy, and how it looks.
+- Unsure: the airborne enemy keeps its idle pose apart from the hit animation. The console warns that S's recovery marker (55) lies outside the new uppercut clip (0–50 frames); that comes from the clip swap, not this change, and I left S's animation markers alone.
+
+## 2026-12-17: `launcher-juggle` playtest fixes: corpse in the air, flat airborne pose
+- Owner feedback: launched enemies kept their idle pose (they should fall flat, as in their death), and a corpse killed in the air stayed in the air.
+- Cause of the hanging corpse: `EnemyAirborne` paused during the enemy's hitstop, and on enemies only `EnemyAttack` counts that clock down. `EnemyAttack` turns off on death, so a killing blow's hitstop never ended. My earlier scripted check used a killing hit with no hitstop, so it missed this. Fix: a dead enemy's motion ignores hitstop (`EnemyAirborne.MotionFrozen`, tested).
+- Pose: the orcs have no get-up clip, so I reused each orc's `death1`:
+  - new animator states `Launched` (speed 2, holds the flat last frame) and `GetUp` (speed -2.17, so it lasts the landing stun) on both controllers, through MCP;
+  - `EnemyAirborne` crossfades into Launched on a launch from the ground and plays GetUp on landing alive, and crossfades to Idle when the stun ends;
+  - `IsDown` (airborne or getting up) makes `EnemyHitFeedback` skip the Hit trigger (flash and shake stay);
+  - `EnemyDeath` skips the Die trigger in the air;
+  - landing stun 30 → 45 frames (code default and both orc configs).
+- Spec updated first: enemy-airborne (the flat pose and get-up, and the corpse falling through hitstop) and a MODIFIED enemy-hit-feedback requirement. Validates.
+- Mistake caught in the Play mode check: with a negative state speed, Unity's normalized time counts in playback order, so entering GetUp at 1 jumped straight to standing. It now enters at 0.
+- Play mode, scripted with stepped frames on a spawned Assassin: the arm bone dropped from 1.2 m to 0.05 m above the body while launched (lying flat), stood back up over about 0.5 s after landing, then Idle. A kill in the air with an active hitstop fell to the ground, stayed flat, and the death clip did not replay. 1198/1198 EditMode pass; no console errors.
+- Unsure: how the reversed death clip looks as a get-up, and whether speed 2 tips the orc over fast enough during the rise. Both are tunable as state speeds on the controllers.
+
+## 2026-12-17: `launcher-juggle` playtest: no hang at the top of a launch
+- Owner feedback: launched enemies paused at the top for a moment even when nobody was hitting them, which looked awkward.
+- Cause: the 30-frame hang at the top of a launch (`launchHangFrames`).
+- Change, approved by the owner: hang 30 → 0 frames and fall gravity 20 → 14 m/s², in both orc stun configs (through MCP) and the code defaults. The ease-out rise already slows to zero at the top, so the enemy turns smoothly into its fall. Lower gravity keeps it in the air about as long as before (about 0.85 s versus 0.8 s), so a jump after S still reaches it. Air hits still hold it.
+- Spec: the "S launches an orc" scenario has no hang now, a new "Hang at the top" scenario keeps the hang covered, and the design's defaults table is updated. Validates.
+- Tests: a new no-hang motion test; the defaults test updated. 1199/1199 EditMode pass; no console errors.
+- Not checked in Play mode by me: whether 14 m/s² feels floaty, and whether a normal-speed jump still reaches the enemy.
+- Owner decision: the Destroyer is a heavy enemy and is never launched. Its launch scale was already 0 in `OrcDestroyerStunConfig` (set by the owner in the editor); I recorded it in the design's defaults table. No code change: launch scale 0 already blocks a launch (covered by the "Launch scale 0" scenario and tests). S still damages and knocks the Destroyer back.

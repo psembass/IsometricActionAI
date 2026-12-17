@@ -499,6 +499,16 @@ namespace Game.Combat
                 return $"{name} knockback frames must be greater than zero when the knockback distance is set (was {config.knockbackFrames}).";
             }
 
+            if (!(config.launchHeight >= 0f) || float.IsInfinity(config.launchHeight))
+            {
+                return $"{name} launch height must be a number of 0 or more (was {config.launchHeight}).";
+            }
+
+            if (config.airHoldFrames < 0)
+            {
+                return $"{name} air hold frames must not be negative (was {config.airHoldFrames}).";
+            }
+
             if (float.IsNaN(config.endTurnDegrees) || float.IsInfinity(config.endTurnDegrees))
             {
                 return $"{name} end turn degrees must be a number (was {config.endTurnDegrees}).";

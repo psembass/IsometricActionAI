@@ -47,7 +47,8 @@ namespace Game.Combat
             int hitstopFrames = 0,
             HitstopClock attackerHitstop = null,
             float knockbackDistance = 0f,
-            float knockbackSeconds = 0f)
+            float knockbackSeconds = 0f,
+            AirHit air = default)
         {
             _tracker.Begin(swingId);
 
@@ -83,7 +84,7 @@ namespace Game.Combat
             {
                 HitstopHit.Apply(
                     _results[i],
-                    new DamageInfo(damage, source, attacker.Team, stunSeconds, hitstopFrames, false, knockbackDistance, knockbackSeconds),
+                    new DamageInfo(damage, source, attacker.Team, stunSeconds, hitstopFrames, false, knockbackDistance, knockbackSeconds, air),
                     attackerHitstop,
                     HitstopOf(_results[i]));
             }

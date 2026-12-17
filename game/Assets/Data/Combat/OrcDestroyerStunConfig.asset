@@ -15,3 +15,9 @@ MonoBehaviour:
   stunScale: 0.5
   postStunDelaySeconds: 0.3
   knockbackScale: 0.5
+  launchScale: 0
+  launchRiseFrames: 18
+  launchHangFrames: 0
+  fallGravity: 14
+  slamSpeed: 20
+  landingStunFrames: 45

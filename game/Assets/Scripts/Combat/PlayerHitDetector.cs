@@ -80,7 +80,8 @@ namespace Game.Combat
                 stepConfig.move.hitstopFrames,
                 combat.Hitstop,
                 stepConfig.knockbackDistance,
-                stepConfig.KnockbackSeconds);
+                stepConfig.KnockbackSeconds,
+                stepConfig.Air);
         }
 
 #if UNITY_EDITOR

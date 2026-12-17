@@ -66,6 +66,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.4
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -124,6 +127,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.4
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -182,6 +188,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.4
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -233,15 +242,18 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.4
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
       at: 0
   strong:
     move:
-      startupFrames: 22
-      activeFrames: 12
-      recoveryFrames: 50
+      startupFrames: 15
+      activeFrames: 10
+      recoveryFrames: 30
       windows:
       - type: 0
         start:
@@ -260,7 +272,7 @@ MonoBehaviour:
       hitstopFrames: 8
       animation:
         segments:
-        - clip: {fileID: 4000299656028450117, guid: 7db9ef04e43a75b46ada72d1fe330cef, type: 3}
+        - clip: {fileID: -7159147207538092535, guid: 77b28c6c6ab43ee42a0a6a685eecdfd3, type: 3}
           animatorState: Combo_S
           stateSpeed: 1
         startup:
@@ -268,10 +280,10 @@ MonoBehaviour:
           sourceFrame: 0
         active:
           segmentIndex: 0
-          sourceFrame: 43
+          sourceFrame: 9
         recovery:
           segmentIndex: 0
-          sourceFrame: 55
+          sourceFrame: 14
     lungeDistance: 0.3
     lungeEnd:
       phase: 1
@@ -282,8 +294,11 @@ MonoBehaviour:
       hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
     extraHits: []
     stunFrames: 48
-    knockbackDistance: 1.5
+    knockbackDistance: 0.5
     knockbackFrames: 20
+    launchHeight: 2
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -345,6 +360,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.4
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 180
     endTurnFrom:
       phase: 2
@@ -396,6 +414,9 @@ MonoBehaviour:
     stunFrames: 60
     knockbackDistance: 2.5
     knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -457,6 +478,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 2
     knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -518,6 +542,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.3
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 24
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -579,6 +606,9 @@ MonoBehaviour:
     stunFrames: 30
     knockbackDistance: 0.3
     knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 24
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -630,6 +660,9 @@ MonoBehaviour:
     stunFrames: 42
     knockbackDistance: 2.5
     knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0
@@ -675,12 +708,15 @@ MonoBehaviour:
       at: 0
     hit:
       damage: 20
-      hitboxCenter: {x: 0, y: -0.4, z: 0.3}
-      hitboxSize: {x: 3.4, y: 1.4, z: 3.4}
+      hitboxCenter: {x: 0, y: 1, z: 0.3}
+      hitboxSize: {x: 3.4, y: 4.2, z: 3.4}
     extraHits: []
     stunFrames: 60
     knockbackDistance: 2.5
     knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 1
     endTurnDegrees: 0
     endTurnFrom:
       phase: 0

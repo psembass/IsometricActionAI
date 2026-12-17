@@ -38,6 +38,15 @@ namespace Game.Combat
         [Tooltip("Frames at 60 fps the push takes. It eases out: fast at first, settling at the end. Must be greater than zero when the knockback distance is set.")]
         public int knockbackFrames;
 
+        [Tooltip("Meters an enemy hit by this attack is lifted into the air, before the enemy's own launch scale. 0 means no launch.")]
+        public float launchHeight;
+
+        [Tooltip("Frames at 60 fps an airborne enemy hit by this attack stops falling. 0 means no hold.")]
+        public int airHoldFrames;
+
+        [Tooltip("When on, an airborne enemy hit by this attack is driven straight down.")]
+        public bool slamsAirborne;
+
         [Tooltip("Degrees the player's facing turns when this move ends (through its recovery, or by a cancel, stun or death from the turn frame on). 0 means no turn.")]
         public float endTurnDegrees;
 
@@ -56,6 +65,9 @@ namespace Game.Combat
             this.stunFrames = stunFrames;
             this.knockbackDistance = knockbackDistance;
             this.knockbackFrames = knockbackFrames;
+            launchHeight = 0f;
+            airHoldFrames = 0;
+            slamsAirborne = false;
             extraHits = null;
             endTurnDegrees = 0f;
             endTurnFrom = MovePoint.MoveStart;
@@ -96,6 +108,9 @@ namespace Game.Combat
 
         /// <summary>Seconds the knockback push takes.</summary>
         public float KnockbackSeconds => FrameTime.ToSeconds(knockbackFrames);
+
+        /// <summary>The air effect this attack's hits carry: launch, hold or slam.</summary>
+        public AirHit Air => new AirHit(launchHeight, FrameTime.ToSeconds(airHoldFrames), slamsAirborne);
 
         /// <summary>True when the move has a Hit window with a length, so the attack can hit.</summary>
         public bool HasHitWindow => MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Hit, out MoveWindowFrames hitWindow)
