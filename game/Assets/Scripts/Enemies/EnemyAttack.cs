@@ -35,6 +35,9 @@ namespace Game.Enemies
         [Tooltip("Animator bool parameter that is true while a swing runs. Belongs to this enemy's animator controller.")]
         [SerializeField] private string attackingParameter = "Attacking";
 
+        [Tooltip("Seconds the animator blends into the swing's first animator state when a swing starts. The state is entered from whatever the animator plays, in the same frame, so the clip starts with the wind-up.")]
+        [SerializeField, Min(0f)] private float swingCrossfadeSeconds = 0.05f;
+
         [Tooltip("Optional. Freezes the swing and the animator while this enemy is in hitstop. Found on this object when empty.")]
         [SerializeField] private HitstopComponent hitstop;
 
@@ -52,6 +55,9 @@ namespace Game.Enemies
         private MoveAnimationMap _animationMap;
         private float _animatedSeconds;
         private float _hitstopTimeScale = 1f;
+        private string _swingStateName;
+        private int _swingStateHash;
+        private bool _swingStateResolved;
 
         /// <summary>True during wind-up, hit window and recovery.</summary>
         public bool IsSwinging => _timeline != null && _timeline.IsSwinging;
@@ -131,6 +137,11 @@ namespace Game.Enemies
             if (_animationMap.Error != null)
             {
                 Debug.LogError($"{nameof(EnemyAttackConfig)} '{config.name}' used by '{name}': {_animationMap.Error} The Attack animation plays at speed 1.", this);
+            }
+
+            if (animation != null && animation.HasSegments)
+            {
+                _swingStateName = animation.segments[0].animatorState;
             }
 
             _timeline = new EnemyAttackTimeline(_settings);
@@ -283,7 +294,47 @@ namespace Game.Enemies
             _animatedSeconds = 0f;
             SyncInvulnerability();
             SetAttacking(true);
-            SetAnimatorSpeed(_animationMap.Sample(0f).Speed);
+            PlaySwingState();
+
+            // The timeline's time runs from the next frame (see Update), so the clip holds its first frame until then.
+            SetAnimatorSpeed(0f);
+        }
+
+        // Enters the swing's state from its first frame now, even mid-blend or in a state with no transition to it,
+        // so the wind-up timer and the clip start together. The Attacking bool still drives the way back to Idle.
+        private void PlaySwingState()
+        {
+            if (animator == null || !ResolveSwingState())
+            {
+                return;
+            }
+
+            animator.CrossFadeInFixedTime(_swingStateHash, swingCrossfadeSeconds, 0, 0f);
+        }
+
+        // Lazy, like the taunt states: the animator may not be ready to answer HasState in Awake.
+        private bool ResolveSwingState()
+        {
+            if (_swingStateResolved)
+            {
+                return _swingStateHash != 0;
+            }
+
+            _swingStateResolved = true;
+            if (string.IsNullOrEmpty(_swingStateName))
+            {
+                return false;
+            }
+
+            int hash = Animator.StringToHash(_swingStateName);
+            if (!animator.HasState(0, hash))
+            {
+                Debug.LogError($"{nameof(EnemyAttack)} on '{name}': the animator has no state '{_swingStateName}' on its base layer; the swing's animation waits for the {attackingParameter} transition.", this);
+                return false;
+            }
+
+            _swingStateHash = hash;
+            return true;
         }
 
         private void SyncInvulnerability()
