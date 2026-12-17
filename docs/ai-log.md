@@ -1885,3 +1885,19 @@
 - Fix (option A, owner approved): `EnemyAttack.OnSwingStarted` now calls `CrossFadeInFixedTime` into the swing's first segment state (`animatorState` from the config, resolved lazily with `HasState`, one error if missing) with new field `swingCrossfadeSeconds` (default 0.05 s, as the old transition). It also holds animator speed at 0 for the start frame, because the timeline only starts ticking the next frame. Controller, prefabs and configs unchanged; OrcDestroyer gets the same fix.
 - Checked: compiles, no console errors. After the owner saved FortArena: 1221/1221 EditMode pass. The owner tested in Play mode and confirmed the swing now looks right; I did not play it myself.
 - Unsure: the one-frame hold at speed 0 is my addition beyond the approved proposal (keeps clip and timer on the same frame).
+
+## 2026-12-17: WebGL build of FortArena for browser testing and itch.io
+- Owner asked for a WebGL build with only FortArena (Dungeon and SampleScene are not ready).
+- Built through MCP with `BuildPipeline.BuildPlayer` and an explicit scene list `[Assets/Scenes/FortArena.unity]`, so Build Settings (all three scenes) and ProjectSettings were left unchanged. Existing WebGL settings kept: Brotli with decompression fallback (works on itch.io, which does not send `Content-Encoding` headers), Default template.
+- Output: `game/Builds/WebGL/` (gitignored), 51.7 MB compressed data; log shows FortArena as the only level, "Build Finished, Result: Success". Zipped to `game/Builds/IsometricAction-FortArena-WebGL.zip` (61 MB, `index.html` at the zip root).
+- The build ran longer than the MCP tool timeout (5 min); I watched `Editor.log` until it finished. The MCP timeout exception in the log afterwards is not a build error.
+- Checked: served locally (`python -m http.server`, added `.claude/launch.json` for the preview server), FortArena loads in the browser with HUD and moves list, no console errors. I did not play through a fight in the browser.
+- The build includes the owner's uncommitted changes to OrcDestroyer configs/prefab and the font asset, as they were in the editor.
+- Unsure: product name is still "game" and company "DefaultCompany" (shown in the page title and footer); the owner may want to set them before publishing.
+
+## 2026-12-17: WebGL build: outlines missing in the small canvas
+- Owner saw no ink outlines in the 960×600 canvas, only in browser fullscreen.
+- Measured in the browser by resizing the canvas (no fullscreen): no outlines at 1050 px backbuffer height or less, outlines at 1110 px and up. WebGL used the "Mobile" quality level (`Mobile_RPAsset`: render scale 0.8, Forward, no SSAO, harder shadows), not "PC" as in the editor.
+- Fix (owner approved): WebGL default quality level Mobile → PC, through MCP (`QualitySettings.asset`; Unity also re-serialized the file: serializedVersion 5, `meshLodThreshold`, line wrapping).
+- Checked after rebuild: outlines visible at the default canvas (1440×900 backbuffer), no console errors.
+- Unsure: I did not prove why 0.8 render scale with the 1.5 px line (the shader's clamp below 1080 rows) made the lines vanish; the fix sidesteps it. PC adds SSAO and soft shadows, so weak machines may run slower; not measured.
