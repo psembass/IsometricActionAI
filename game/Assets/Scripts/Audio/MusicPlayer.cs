@@ -5,8 +5,9 @@ namespace Game.Audio
     /// <summary>
     /// Plays the intro once, then the loop forever, for the whole session. Made once on game load and kept across
     /// scene loads, so Play again never restarts the music. Both clips are scheduled on the DSP clock once the first
-    /// scene has loaded, and the loop is moved to the intro's real end if the intro started late, so there is no gap
-    /// and no overlap.
+    /// scene has loaded (in a browser, once audio is unblocked), and the loop is moved to the intro's real end if the
+    /// intro started late, so there is no gap and no overlap. In a WebGL player the original files play through
+    /// <see cref="WebMusic"/> instead, with these sources as the fallback.
     /// </summary>
     public sealed class MusicPlayer : MonoBehaviour
     {
@@ -21,6 +22,9 @@ namespace Game.Audio
         private bool scheduled;
         private bool loopStartSettled;
         private double loopStartTime;
+
+        // WebGL: the original files are loading through WebMusic; the Unity sources wait as the fallback.
+        private bool webMusicPending;
 
         // Static state survives when domain reload is off, so it is cleared on every Play mode start.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -70,11 +74,27 @@ namespace Game.Audio
                 loopSource = CreateSource(config.Loop, config.Volume, true);
                 config.Loop.LoadAudioData();
             }
+
+            // In a browser, Unity's re-encoded audio adds silence at the seams; play the original files instead (D7).
+            if (WebMusic.IsSupported)
+            {
+                string folder = Application.streamingAssetsPath + "/" + WebMusic.FolderName + "/";
+                WebMusic.Load(
+                    config.Intro != null ? folder + WebMusic.IntroFileName : string.Empty,
+                    config.Loop != null ? folder + WebMusic.LoopFileName : string.Empty);
+                webMusicPending = true;
+            }
         }
 
         // Update first runs after the first scene has loaded, so its load time cannot make the intro miss its start.
         private void Update()
         {
+            if (!scheduled && webMusicPending)
+            {
+                TryStartWebMusic();
+                return;
+            }
+
             if (!scheduled)
             {
                 TrySchedule();
@@ -87,9 +107,46 @@ namespace Game.Audio
             }
         }
 
+        private void TryStartWebMusic()
+        {
+            switch (WebMusic.State)
+            {
+                case WebMusic.LoadState.Ready:
+                    if (!WebAudioState.IsRunning)
+                    {
+                        return;
+                    }
+
+                    int rate = WebMusic.SampleRate;
+                    double introStart = WebMusic.Now + config.ScheduleLeadSeconds;
+                    double loopStart = MusicSchedule.LoopStartTime(introStart, WebMusic.IntroSamples, rate);
+                    WebMusic.Start(introStart, loopStart, config.Volume);
+                    webMusicPending = false;
+                    scheduled = true;
+                    loopStartSettled = true;
+                    return;
+
+                case WebMusic.LoadState.Failed:
+                    Debug.LogWarning($"MusicPlayer: cannot play the original music files ({WebMusic.Error}); using Unity audio.");
+                    webMusicPending = false;
+                    return;
+
+                default:
+                    // Still loading.
+                    return;
+            }
+        }
+
         private void TrySchedule()
         {
             if (!IsReady(config.Intro) || !IsReady(config.Loop))
+            {
+                return;
+            }
+
+            // In a browser, audio stays suspended until the first input while Unity's DSP clock keeps running;
+            // music scheduled before then would start part-way through. Wait until audio really plays.
+            if (!WebAudioState.IsRunning)
             {
                 return;
             }

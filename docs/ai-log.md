@@ -1901,3 +1901,34 @@
 - Fix (owner approved): WebGL default quality level Mobile → PC, through MCP (`QualitySettings.asset`; Unity also re-serialized the file: serializedVersion 5, `meshLodThreshold`, line wrapping).
 - Checked after rebuild: outlines visible at the default canvas (1440×900 backbuffer), no console errors.
 - Unsure: I did not prove why 0.8 render scale with the 1.5 px line (the shader's clamp below 1080 rows) made the lines vanish; the fix sidesteps it. PC adds SSAO and soft shadows, so weak machines may run slower; not measured.
+
+## 2026-12-17: `background-music`: loop overlapped the intro in the browser
+- Owner heard the loop come in early in the WebGL build, like the earlier editor bug.
+- Measured by hooking Web Audio `start()` in the page, with audio held suspended until a click: Unity's DSP clock keeps running while the browser's audio is suspended; on resume Unity started the intro 9.5 s in (after a 10 s wait), and the D2b correction then moved the loop 4 s early. With audio allowed from the start the schedule was right (loop 3 ms after the decoded intro end). Design D6 had assumed the clock stops; it does not.
+- Fix (owner approved): new `Assets/Plugins/WebGL/WebAudioState.jslib` reads `WEBAudio.audioContext.state`; new `Game.Audio.WebAudioState` (always running outside a WebGL player); `MusicPlayer` does not schedule until it reports running. Spec: new scenario "Browser holds audio until the first input"; design D6 rewritten.
+- Checked: compiles, 1221/1221 EditMode pass, rebuild OK. In the browser with audio blocked until a click: nothing scheduled before the click; after it the intro starts at offset 0 and the loop 2 ms after the intro's decoded end; no later reschedule.
+- Unsure: I did not re-test the case where the browser allows audio from the start with the new build (gate then passes at once; code path otherwise unchanged). Not tested: switching tabs during the intro. The browser pane must be visible for the game to run frames, which cost me one false alarm.
+
+## 2026-12-18: `background-music`: intro-to-loop seam still abrupt in the browser (investigation only)
+- Owner: intro now starts from the beginning in WebGL, but the switch to the loop is sometimes abrupt; fine in the editor.
+- Measured: exported the original clip edges from Unity (temporary `Builds/WebGL/_probe.json`, deleted after) and compared them in the page with the buffers the browser decoded (hooked `AudioBufferSourceNode.start`). WebGL import is AAC (no override).
+  - Content is aligned with the original (cross-correlation lag 0 at head and tail, corr ≥ 0.99).
+  - Each decoded clip starts with 448 samples (~10 ms) of exact silence where the original has sound (loop: RMS 0.30), and ends with extra near-silent padding: intro +638 samples, loop +432.
+  - The loop was scheduled ~1425451 samples after the intro started: the decoded length (1425407), not the original 1424769. So between the intro's last note and the loop's first, there are ~1130 samples (~25 ms) of near-silence. The loop's own wrap (every ~148 s) should have a similar ~20 ms hole (432 + 448 samples).
+- Not changed: proposed options to the owner instead.
+- Unsure: "sometimes" not explained; the hole is always there, but how much it is heard likely depends on the browser's output rate (my pane ran at 44.1 kHz; 48 kHz devices resample) and on the correction step, which I did not see fire in this run.
+
+## 2026-12-18: `background-music`: spec for exact seams in the browser
+- Owner chose option 1 (play the original clip files through Web Audio in WebGL) and asked for the spec.
+- Updated the `background-music` change: new requirement "Exact seams in a browser build" (3 scenarios: intro to loop, loop repeat, fallback when the files cannot be played); design D7 (post-build copy to `StreamingAssets/Music/`, `WebMusic.jslib` on Unity's own audio context, Web Audio `loop`/`loopEnd`, polled state, fallback to the Unity path); proposal and tasks (section 5 records the earlier wait-for-audio fix as done, section 6 is the new work). `openspec validate background-music --strict` passes.
+- My decisions, left open for the owner in D7: file names `intro.ogg`/`loop.ogg`, and keeping the Unity fallback (keeps the AAC copies in the build).
+- Unsure: that Chrome and Firefox decode Ogg Vorbis to the exact original sample count; task 6.5 measures it.
+
+## 2026-12-18: `background-music` section 6: original files through Web Audio in the browser
+- Owner approved starting section 6 (D7), keeping the Unity fallback and the file names `intro.ogg`/`loop.ogg`.
+- New: `Assets/Plugins/WebGL/WebMusic.jslib` (fetch + `decodeAudioData` on Unity's `WEBAudio.audioContext`, state loading/ready/failed, intro + looping loop with `loopEnd` = duration through one gain node), `Game.Audio.WebMusic` (no-op outside a WebGL player), `Game.Editor.MusicBuildCopy` (post-build, WebGL only: copies the config's `.ogg` clips to `StreamingAssets/Music/` in the output; deletes a stale copy when a clip is missing). `MusicPlayer`: on WebGL loads the files, starts once ready and audio is running, times the loop with `MusicSchedule` from the decoded sample count; on failure one warning, then the Unity path.
+- The editor was in Play Mode (the owner's session) when my scripts recompiled; NullReferenceExceptions from `DashAfterimages`, `CameraFollow`, `BladeTrail` LateUpdate followed, most likely from that mid-play reload, not from this code. I asked the owner to exit Play Mode before tests and build.
+- Checked: compiles, 1221/1221 EditMode pass, build OK, files copied (same sizes as the sources). In the browser: decoded intro 1424769 and loop 6513231 samples, equal to the originals; loop scheduled exactly 1424769 samples after the intro; no leading silence (first 10 ms RMS matches the originals); the Unity AAC copies did not play; Play again did not start the music again. Fallback: with `loop.ogg` moved out (and cache bypassed), one warning "HTTP 404" and the Unity path played; file put back.
+- Not done: 6.6, the owner listening to both seams. Not tested: Safari, a 48 kHz device (decodeAudioData resamples both clips to the context rate; the sample count then differs from the original but both clips are resampled alike), the loop's own repeat after ~148 s.
+- Note: the browser cached `loop.ogg` between reloads; a re-uploaded build with changed music may need a hard refresh.
+- 2026-12-18 follow-up: owner listened in the browser; both seams (intro to loop, loop repeat) sound fine. Task 6.6 done.
