@@ -1860,3 +1860,21 @@
 - Tests: 6 new (`MoveListInputTests`). 1217/1217 EditMode pass.
 - Not checked: the bindings with real clicks, and the look in the Game view (no Game-view screenshot tool here).
 - Unsure: icon height 32 and font size 26 at 1080p are my guesses. SampleScene left out, like the combo meter. Dungeon became dirty after my save (some editor script); re-saving changed nothing on disk.
+
+## 2026-12-17: `background-music` spec and implementation
+- The owner asked for their music (`TWE_Intro`, `TWE_Loop`) to play intro once, then loop forever, start only on game load, and not restart on Play again; built-in Unity audio, no FMOD.
+- Correction: I proposed moving the clips to `Assets/Audio/Music/`. The owner refused: the clips are in `Art/Thirdparty/` because it is ignored by Git on purpose, and the music is theirs and not for anyone else's use. Clips left in place; spec requires the game to run silently without them.
+- New change `background-music` (new capability `background-music`). Validates strict.
+- Code (`Game.Audio`): plain C# `MusicSchedule`; ScriptableObject `MusicConfig`; `MusicPlayer` created by `RuntimeInitializeOnLoadMethod(BeforeSceneLoad)` from `Resources/Music/MusicConfig`, `DontDestroyOnLoad`, two `AudioSource`s chained with `PlayScheduled` on the DSP clock. No scene changes.
+- Through MCP: clip import settings (Decompress On Load, preload), `Assets/Resources/Music/MusicConfig.asset`. No new console errors (only Unity AI "NoSubscription" notices).
+- Tests: 4 new (`MusicScheduleTests`). 1221/1221 EditMode pass.
+- Play mode in FortArena, scripted: one `MusicPlayer` with both clips; after `SceneManager.LoadScene` of the active scene it is the same single instance. The DSP clock did not advance while the editor was unfocused, so I could not observe playback, the intro-to-loop seam, or the loop.
+- My decisions: volume 0.5 (owner did not answer), schedule lead 0.1 s.
+- Unsure: WebGL starts audio at the first user input (browser rule), and AAC re-encoding may leave a few ms gap at the loop point. The clips ship inside any build, so they are as public as the build.
+
+## 2026-12-17: `background-music`: loop started before the intro ended
+- Owner heard the loop come in slightly before the intro ended, and maybe a volume difference.
+- Measured the clips in Unity: no silence at either end, loudness at the seam matches (intro last 2 s −11.6 dB RMS, loop first 2 s −11.0 dB). So the volume difference is most likely the overlap.
+- Cause (my bug, inferred, not measured: the DSP clock does not run while the editor is unfocused): both clips were scheduled before the first scene loaded with a 0.1 s lead; the scene load took longer, the intro started late, and the loop, scheduled from the planned time, came in early.
+- Fix (owner approved): schedule in the first `Update` after the scene load, once both clips are loaded; once the intro is heard, measure its real start and move the loop with `SetScheduledStartTime` if off by more than 50 ms. Lead 0.1 → 0.2 s (code default and asset, through MCP). Design D1, D2b updated.
+- The editor was in Play mode (paused, the owner's session), so I left it alone at first. After the fix the owner listened and confirmed it sounds right; then 1221/1221 EditMode pass.
