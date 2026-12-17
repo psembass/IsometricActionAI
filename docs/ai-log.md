@@ -1849,3 +1849,14 @@
 - Spec (proposal, requirement, scenario, tasks) and the `ComboMeterView` prefix default changed to "Combo ". Validates.
 - The Editor was in Play mode (the owner was playtesting: the label read "COMBO 5"), so the serialized prefix in Dungeon and FortArena could not be saved yet; my in-Play edit is lost on exit. After the owner exited Play mode, I set `prefix` to "Combo " and the placeholder text to "Combo 6" on `HUD/ComboMeter` in FortArena and Dungeon through MCP. Both saved, no new console errors, 1211/1211 EditMode pass.
 - Seen in the console, not from this change: an `ArgumentException` in `CameraShake.OnEnable` (CameraShake.cs:46).
+
+## 2026-12-17: `mouse-controls-move-list` spec and implementation
+- The owner asked for middle click to block/parry and right click to strong attack, plus a moves list in the bottom-right with their mouse icons (LLLL Swordplay, LLLR Vortex, LLR Severance, LR Backslash, R Rising Strike, M Block/Parry). They approved the file list; their answers: always shown, static, middle mouse only for guard (Q removed). Icons made in Gemini.
+- Correction of my own mistake: I first told the owner that right mouse was Dash and asked where Dash should go. It was Guard (I misread a grep with context lines). Dash was never on the mouse and is unchanged; I fixed the spec before editing the asset and told the owner.
+- New change `mouse-controls-move-list` (new capability `move-list`, modified `player-combat` input requirement on top of the open `branching-combo` delta). Validates strict.
+- Input asset: the two mouse binding entries swap actions in place (ids kept), the Q Guard binding removed. The UI map's RightClick/MiddleClick untouched.
+- Code: plain C# `MoveButton`, `MoveListInput.TryParse`; ScriptableObject `MoveListConfig`; thin `MoveListView` that builds the rows with layout groups in `Start`.
+- Through MCP: icons imported as sprites, `Assets/Data/UI/MoveListConfig.asset`, `HUD/MoveList` (bottom-right, 40/30 px margin) in FortArena and Dungeon, styled with the combo meter's font and colour. Both scene diffs are additions only. No new console errors; Play mode in both built 6 rows, names aligned at the same x.
+- Tests: 6 new (`MoveListInputTests`). 1217/1217 EditMode pass.
+- Not checked: the bindings with real clicks, and the look in the Game view (no Game-view screenshot tool here).
+- Unsure: icon height 32 and font size 26 at 1080p are my guesses. SampleScene left out, like the combo meter. Dungeon became dirty after my save (some editor script); re-saving changed nothing on disk.
