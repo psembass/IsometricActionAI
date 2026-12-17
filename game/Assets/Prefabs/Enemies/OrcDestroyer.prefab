@@ -43,7 +43,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.05, y: 1.05, z: 1.05}
   m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 8758096203043183356}
@@ -146,6 +146,7 @@ MonoBehaviour:
   tint: {fileID: 5560247856548000445}
   hitTrigger: Hit
   config: {fileID: 11400000, guid: 384dc13e4b3b9a04a8c18abf847902c5, type: 2}
+  airborne: {fileID: 0}
 --- !u!195 &4636077891482128034
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -211,6 +212,7 @@ MonoBehaviour:
   health: {fileID: 0}
   animator: {fileID: 8758096203050185984}
   attackingParameter: Attacking
+  swingCrossfadeSeconds: 0.05
   hitstop: {fileID: 0}
   hitMask:
     serializedVersion: 2
@@ -391,6 +393,13 @@ MonoBehaviour:
   attack: {fileID: 0}
   agent: {fileID: 0}
   hitstop: {fileID: 0}
+  animator: {fileID: 0}
+  launchedState: Launched
+  getUpState: GetUp
+  idleState: Idle
+  hitTrigger: Hit
+  launchCrossfadeSeconds: 0.1
+  idleCrossfadeSeconds: 0.15
 --- !u!1001 &8758096203042783328
 PrefabInstance:
   m_ObjectHideFlags: 0

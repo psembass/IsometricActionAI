@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAttackConfig
   damage: 25
   swing:
-    startupFrames: 48
-    activeFrames: 11
+    startupFrames: 40
+    activeFrames: 10
     recoveryFrames: 84
     windows:
     - type: 0
