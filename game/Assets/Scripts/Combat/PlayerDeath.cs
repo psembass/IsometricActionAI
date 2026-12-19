@@ -43,7 +43,7 @@ namespace Game.Combat
         [Tooltip("Plays the death animation. Found on this object when empty.")]
         [SerializeField] private PlayerAnimation playerAnimation;
 
-        [Tooltip("The \"You died\" prompt. Required to restart.")]
+        [Tooltip("The end screen, shown as \"Game Over\". Required to restart.")]
         [SerializeField] private DeathPromptView prompt;
 
         [Tooltip("Prompt delay and death crossfade. Without it the prompt appears in the next frame and an error is logged.")]
@@ -67,11 +67,7 @@ namespace Game.Combat
             _sequence.PromptShown += OnPromptShown;
             _sequence.RestartRequested += ReloadScene;
 
-            if (prompt != null)
-            {
-                prompt.SetRestartHandler(RequestRestart);
-            }
-            else
+            if (prompt == null)
             {
                 Debug.LogError($"{nameof(PlayerDeath)} on '{name}' has no {nameof(DeathPromptView)}, so the run cannot be restarted.", this);
             }
@@ -141,7 +137,7 @@ namespace Game.Combat
         {
             if (prompt != null)
             {
-                prompt.Show();
+                prompt.Show(EndScreenOutcome.GameOver, RequestRestart);
             }
         }
 

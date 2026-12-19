@@ -6,7 +6,7 @@ For the game itself see [design-doc.md](design-doc.md) (vision, pillars, control
 
 ## 1. Overview
 
-An isometric action game vertical slice: one arena, a sword-wielding player, waves of enemies. It is built with **Unity 6, C# and the new Input System**, targeting **WebGL**. It is a portfolio project built by one developer working with an AI coding assistant, so the process (specs, tests, a decision log) is part of the deliverable as much as the game.
+An isometric action game vertical slice: a sword-wielding player against waves of orcs in the `FortArena` scene, plus a dungeon level (`Dungeon`) in progress. It is built with **Unity 6, C# and the new Input System**, targeting **WebGL**. It is a portfolio project built by one developer working with an AI coding assistant, so the process (specs, tests, a decision log) is part of the deliverable as much as the game.
 
 Two rules shape almost every file:
 
@@ -19,10 +19,11 @@ Everything tunable (speeds, timings, hit points) lives in `ScriptableObject`s or
 
 ```mermaid
 flowchart TD
-    Input["Input System actions<br/>Player/Move, Attack, Dash, Jump"]
+    Input["Input System actions<br/>Player/Move, Attack, StrongAttack, Guard, Dash, Jump"]
 
     subgraph Adapters["Thin MonoBehaviour adapters (scene layer)"]
         PMob["PlayerMobility"]
+        PG["PlayerGuard"]
         PC["PlayerCombat"]
         PM["PlayerMovement"]
         PA["PlayerAnimation"]
@@ -31,6 +32,7 @@ flowchart TD
 
     subgraph Logic["Plain C# logic (no Unity objects, unit tested)"]
         MSM["MobilityStateMachine"]
+        GSM["GuardStateMachine"]
         CSM["ComboStateMachine"]
         MS["MovementSolver"]
         H["Health"]
@@ -38,13 +40,17 @@ flowchart TD
 
     subgraph Config["Tuning data (ScriptableObjects)"]
         MCfg["MobilityConfig → MobilityTimings"]
-        CC["ComboConfig → ComboTimings"]
+        GCfg["GuardConfig → GuardSettings"]
+        CC["ComboTreeConfig → ComboTimings"]
         HCfg["HealthConfig"]
         MSet["MovementSettings"]
     end
 
     Input --> PMob --> MSM
+    Input --> PG --> GSM
     Input --> PC --> CSM
+    GCfg --> PG
+    PG -- "Health.Interceptor (block, parry)" --> HC
     Input --> PM --> MS
     MCfg --> PMob
     CC --> PC
@@ -62,7 +68,7 @@ flowchart TD
     PM --> CharCtrl["CharacterController"]
 ```
 
-Read it top to bottom: input arrives at an adapter, the adapter feeds a plain C# object, and the result is applied back to the engine (move the character, play an animation). The tuning data flows in from the side.
+Read it top to bottom: input arrives at an adapter, the adapter feeds a plain C# object, and the result is applied back to the engine (move the character, play an animation). The tuning data flows in from the side. The diagram shows the player only; enemies, camera, HUD, visuals and audio follow the same shape (sections 4.5 to 4.17).
 
 ## 3. The core pattern: logic, adapter, config
 
@@ -83,7 +89,20 @@ Why this split:
 
 ## 4. Module tour
 
-All gameplay code is in `game/Assets/Scripts/`, in one assembly (`Game.Runtime`), split by area into namespaces `Game.Movement` and `Game.Combat`.
+All gameplay code is in `game/Assets/Scripts/`, in one assembly (`Game.Runtime`), split by folder into namespaces:
+
+| Folder / namespace | What it holds | Sections |
+|---|---|---|
+| `Movement` (`Game.Movement`) | Player movement, dash, jump, animation driver | 4.1, 4.9 |
+| `Combat` (`Game.Combat`, `Game.Combat.Moves`; `Guard/` is a folder in `Game.Combat`) | Combo tree, move frame data, health, hits, hitstop, player stun and death, guard and parry, victory | 4.2–4.4, 4.8, 4.11, 4.12 |
+| `Enemies` (`Game.Enemies`, `Game.Enemies.Waves`; `Crowd/` is a folder in `Game.Enemies`) | Orc AI, attack, stun, knockback, airborne juggle, death, crowd behaviour, waves | 4.5–4.7, 4.10, 4.13 |
+| `Cameras` (`Game.Cameras`) | Follow camera and floor-height tracking | 4.14 |
+| `Levels` (`Game.Levels`) | Dungeon layout rules (the builder is in `Assets/Editor/`) | 4.15 |
+| `Visuals` (`Game.Visuals`) | Combat feedback, telegraphs, trails, shake, wall fade, torches | 4.16 |
+| `UI` (`Game.UI`) | HUD: lifebar, combo meter, moves list, end screens | 4.8, 4.17 |
+| `Audio` (`Game.Audio`) | Background music, with a Web Audio path for WebGL | 4.18 |
+
+Editor-only tools (`Game.Editor`, `Assets/Editor/`): the dungeon builder, the Kenney material remap, the `MovePoint` Inspector drawer, the post-build music copy and the hero mesh builder. `Assets/Scripts/Throwaway/` (`Game.Throwaway`) holds a probe asset kept from the move-timing migration.
 
 ### 4.1 Movement (`Game.Movement`)
 
@@ -94,21 +113,25 @@ Purpose: camera-relative ground movement that feels responsive and cannot be exp
 | `MovementSolver` | **Logic.** Turns a move input plus the camera yaw into a horizontal velocity and a facing angle. Clamps the input vector (not each axis) so diagonals never exceed max speed, scales speed with partial stick deflection, and turns at a configurable rate. `SnapFacing` sets the facing instantly at the start of an attack. |
 | `MovementState` | Small immutable result of one solver step: velocity and yaw. |
 | `MovementSettings` | Tunables (max speed, turn rate) and their defaults, shared by the component and the tests. |
-| `PlayerMovement` | **Adapter.** Reads `Player/Move`, resolves the camera yaw (with a serialized fallback so it works before a camera exists), calls the solver and applies the result through a `CharacterController` so walls stop the player. Applies gravity through `VerticalMotion`. While a combo is active it ignores move input and applies the attack lunge instead. With `PlayerMobility` present, a dash moves it by the dash displacement (no turning), a dash recovery or landing holds it still, and the jump's launch speed is applied on takeoff (section 4.9). `EnterDeadMode()` locks input and horizontal motion but keeps gravity. |
+| `PlayerMovement` | **Adapter.** Reads `Player/Move`, resolves the camera yaw (with a serialized fallback so it works before a camera exists), calls the solver and applies the result through a `CharacterController` so walls stop the player. Applies gravity through `VerticalMotion`. While a combo is active it ignores move input and applies the attack lunge instead. With `PlayerMobility` present, a dash moves it by the dash displacement (no turning), a dash recovery or landing holds it still, and the jump's launch speed is applied on takeoff (section 4.9). A plunge or air attack holds the vertical speed. While stunned it neither moves nor turns; while guarding it stands still but turns toward the input to aim the block. `PlayerCombat`, `PlayerMobility`, `PlayerStun` and `PlayerGuard` are optional serialized references, filled with `GetComponent` in `Awake` when left empty (so they show None in the Inspector outside Play mode). `EnterDeadMode()` and `Freeze()` (victory) lock input and horizontal motion but keep gravity. |
 | `PlayerAnimation` | **Adapter.** Drives the Animator. Locomotion is a blend tree fed by the real horizontal speed of the `CharacterController`, so pushing into a wall plays idle, not run. It also crossfades into the attack animations when the combo state changes, and into the dash, dodge and jump animations when the mobility phase changes (section 4.9). It contains no gameplay rules. |
 
-### 4.2 Combat (`Game.Combat`): the attack combo
+### 4.2 Combat (`Game.Combat`): the combo tree
 
-Purpose: a Devil May Cry style three-hit sword combo with chain windows, input buffering, recovery and a forward lunge.
+Purpose: a Devil May Cry style two-button sword combo. Left click (Normal) chains N1 → N2 → N3 → N4; right click (Strong) starts S from idle or branches off the chain into a finisher (NS, NNS, NNNS). The moves list names them: LLLL Swordplay, LLLR Vortex, LLR Severance, LR Backslash, R Rising Strike. Specs: `player-combat`, plus the open changes `branching-combo`, `air-combo`, `phase-relative-windows`, `launcher-juggle`.
+
+The combo is a tree of moves identified by a step number: N1–N3 are steps 1–3, the dash attack 4 (4.9), the plunge 5, N4 6, S 7, NS 8, NNS 9, NNNS 10, and the air attacks 11 and 12 (4.12).
 
 | Script | Role |
 |---|---|
-| `ComboStateMachine` | **Logic.** The whole attack timeline: phases (Idle, Attack, Recovery) and step (1 to 3, plus the dash attack as step 4, section 4.9), the windows in which a press chains to the next attack (a chain can cut the recovery), a one-press input buffer, restart after the last recovery, `TryCancel()` for dash and jump (allowed only inside a Cancel window), `ForceEnd()` for stun and death, and an exact per-tick lunge distance. Raises `StateChanged` and `AttackStarted` events. Timing is driven by state-machine time, not animation events, so it is deterministic and testable. |
-| `ComboTimings` | Immutable snapshot of every timing. Validates itself (for example, a chain window must fit inside the attack plus its recovery) and returns an error naming the bad field. `StepCount` stays 3; `DashAttackStep = 4` and `GetStep(4)` return the dash attack, which is validated without the chain-window rules. |
-| `AttackStepConfig` | Plain data for one attack: its `MoveData` (4.11), lunge, stun, damage and hitbox. |
-| `ComboConfig` | **Config.** The `ScriptableObject` edited in the Inspector. Converts to `ComboTimings`. The asset is `Assets/Data/Combat/PlayerComboConfig.asset`. |
+| `ComboStateMachine` | **Logic.** The whole attack timeline: phases (Idle, Attack, Recovery) and the current step; `PressAttack(AttackButton)` follows the successor table inside a Chain window; a one-press buffer that keeps its button (the last press wins); finishers' recoveries always play, with only a buffered restart near the end; `TryCancel()` for dash, jump and guard (only inside a Cancel window); `ForceEnd()` for stun and death; an exact per-tick lunge distance; every Hit window as its own boundary (`HitIndexThisTick`, `HitWindowIdThisTick`, so multi-hit moves hit once per window). A move with an end turn (NS) raises `MoveEndTurn` and flips the facing. Raises `StateChanged` and `AttackStarted`. Timing is state-machine time, not animation events, so it is deterministic and testable. |
+| `ComboTimings` | Immutable snapshot of the tree: the moves, a successor table, the normal and strong openers, the dash attack, plunge and air moves. Validates itself and returns an error naming the move and field. The old constructor still builds the linear three-hit combo. |
+| `AttackStepConfig` | Plain data for one move: its `MoveData` (4.11), lunge, damage per hit, extra hits, hitbox(es), stun, knockback (4.13), air effect (`launchHeight`, `airHoldFrames`, `slamsAirborne`) and end turn. |
+| `ComboConfigBase`, `ComboTreeConfig`, `ComboConfig` | **Config.** `ComboTreeConfig` is the shipped tree (`Assets/Data/Combat/PlayerComboTreeConfig.asset`); `ComboConfig` is the old three-hit combo kept as a fallback (`PlayerComboConfig.asset`). Both derive from `ComboConfigBase` and convert to `ComboTimings`. |
 | `IAttackGate` | One-member interface (`BlocksAttackPress`) that lets another component veto attack presses, so Combat never depends on Movement. |
-| `PlayerCombat` | **Adapter.** Ticks the state machine with game time, forwards one attack press per button press (holding does not repeat) unless the registered `IAttackGate` blocks it, validates the config and disables itself with a clear error if it is invalid. `StartDashAttack(distance, seconds)` enters step 4. Runs early in the frame (execution order -50). |
+| `PlayerCombat` | **Adapter.** Ticks the state machine with game time, reads `Player/Attack` and `Player/StrongAttack` (one press per button press) unless the registered `IAttackGate` blocks it, validates the config and disables itself with a clear error if it is invalid. `StartDashAttack(distance, seconds)` enters step 4, `StartPlunge()` step 5. Runs early in the frame (execution order -50). |
+
+The plunge (step 5) is an air-to-ground slam started by an attack press in the air or as the third air move; `MobilityPhase.Plunge` owns the hang and dive (4.9) and `PlungeImpactFeedback` sells the landing.
 
 ### 4.3 Health and damage (`Game.Combat`)
 
@@ -116,8 +139,8 @@ Purpose: one hit-point model shared by the player, enemies and training dummies.
 
 | Script | Role |
 |---|---|
-| `Health` | **Logic.** Integer HP, damage, healing, invulnerability counted per source (the dash and a move's Invulnerability windows do not end each other; no timers of its own), and `Damaged` and `Died` events. State is updated before events are raised and death is latched, so a listener that deals more damage cannot make `Died` fire twice. |
-| `DamageInfo` | Immutable description of one hit: amount, source object and source team. New fields (knockback, direction) can be added as optional constructor parameters without breaking callers. |
+| `Health` | **Logic.** Integer HP, damage, healing, invulnerability counted per source (the dash and a move's Invulnerability windows do not end each other; no timers of its own), an optional `Interceptor` (`IDamageInterceptor`) that may change a hit before it applies (the guard, 4.12), and `Damaged` and `Died` events. State is updated before events are raised and death is latched, so a listener that deals more damage cannot make `Died` fire twice. |
+| `DamageInfo` | Immutable description of one hit: amount, source object and source team, plus optional stun seconds, hitstop, knockback, `AirHit` (launch, hold, slam) and a `Guarded` flag. New fields are added as optional constructor parameters without breaking callers. |
 | `DamageResult` | What actually happened: damage removed and HP left, raised with `Damaged`. |
 | `Team` | `Neutral`, `Player`, `Enemy`. `Neutral` is the default so an unset value is never mistaken for a real side. |
 | `HealthConfig` | **Config.** Max HP as a `ScriptableObject`. |
@@ -129,7 +152,7 @@ Status: the health model is built and tested. The player's attacks now deal dama
 
 Purpose: connect an attack's swing to the health of whatever it hits.
 
-The hit window is part of the combo timeline: each attack in `ComboConfig` has a Hit window (in frames, 4.11), a damage value and a hitbox (center and size in the attacker's local space). `ComboStateMachine` opens and closes the window as extra boundaries, so it is exact at any frame rate, follows pause, and is cut at once by a chain or a cancel. It exposes `HitStepThisTick`, `HitSwingIdThisTick`, `IsHitWindowOpen`, `SwingId` and `HitWindowOpened`/`HitWindowClosed`.
+The hit window is part of the combo timeline: each move in the combo config has one or more Hit windows (4.11), each with its own damage and hitbox (center and size in the attacker's local space). `ComboStateMachine` opens and closes the window as extra boundaries, so it is exact at any frame rate, follows pause, and is cut at once by a chain or a cancel. It exposes `HitStepThisTick`, `HitSwingIdThisTick`, `IsHitWindowOpen`, `SwingId` and `HitWindowOpened`/`HitWindowClosed`.
 
 | Script | Role |
 |---|---|
@@ -172,7 +195,7 @@ Each orc prefab root holds a capsule, `HealthComponent` (its own HP asset: `OrcA
 | `EnemyHitFeedbackConfig` | **Config.** `ScriptableObject` (`Assets/Data/Combat/EnemyHitFeedbackConfig.asset`), shared by both orcs. |
 | `EnemyHitFeedback` | **Adapter.** Disabled while idle. On `HealthComponent.Damaged` it sets the `Hit` trigger (only if HP is left), then triggers the flash and the shake. On `Died` it resets the `Hit` trigger. `Update` moves only the `Model` child and sets the emission through `CharacterTint` (4.11), clearing both when done. The root and the collider never move. |
 
-**Known problem: the flash is not visible.** URP Lit only applies `_EmissionColor` when the `_EMISSION` keyword is on, and a property block cannot turn a keyword on. The orc materials in `Art/Materials/Enemies/` had it off (URP clears it for a black emission colour). They now carry a near-black emission colour (0.002) and the keyword, but the editor still reads the keyword as off after an asset refresh, so the flash is parked (see `docs/ai-log.md`). The idea if it is resumed: enable the keyword on per-renderer material instances in `EnemyHitFeedback.Awake`. The shake works (tuned to amplitude 0.07, push 0.11). While an orc swings (4.7), `EnemyHitFeedback` skips the `Hit` trigger so a hit never cuts the Attack clip; flash and shake still play. The controllers use explicit transitions Idle, Move, Attack and Hit to Hit (trigger `Hit`) and Hit to Idle at the end of the clip, and there is no Any State to Hit, so a hit can never pull a dying orc out of Death. Hit is visual only until the AI change decides what a hit interrupts.
+**Flash.** Under URP Lit the flash was invisible (URP Lit needs the `_EMISSION` keyword, which a property block cannot set). Since the move to the cel shader `Game/ToonLit`, which reads `_EmissionColor` directly, the flash shows (see `docs/art-direction.md`). The shake works (tuned to amplitude 0.07, push 0.11). Since the hit-stun change (4.8) every non-lethal hit sets the `Hit` trigger, including during a swing, except while the orc is down after a launch (4.13). The controllers use explicit transitions Idle, Move, Attack and Hit to Hit (trigger `Hit`) and Hit to Idle at the end of the clip, and there is no Any State to Hit, so a hit can never pull a dying orc out of Death.
 
 **Rule for future enemy AI and movement: stop on `HealthComponent.IsDead`.** `EnemyDeath` sets the root position every frame while the body sinks, so an AI mover that keeps running would fight it. Hits on a dying orc do nothing because `Health` already latches death and the hurtbox is off.
 
@@ -210,9 +233,9 @@ The gap between aggro and lose-aggro is the hysteresis for noticing; the exit ma
 
 **Death hand-off.** On `HealthComponent.Died`, `EnemyAi` kills the state machine, clears `Moving`, stops and clears the agent path, disables the agent and disables itself, in the same frame. A disabled agent no longer writes the transform, so `EnemyDeath`'s sink owns the root from then on (`Died` arrives in `LateUpdate`, after this frame's agent movement, so the body sinks from where it stood). `EnemyDeath` and `EnemyHitFeedback` are unchanged.
 
-**Animation.** Each orc controller has the bool `Moving` with Idle to Move (true) and Move to Idle (false), no exit time, 0.15 s blend. Attack stays idle for now. Death has no outgoing transition, so `Moving` cannot pull it out, and after a Hit the animator returns through Idle into Move if `Moving` is set.
+**Animation.** Each orc controller has the bool `Moving` with Idle to Move (true) and Move to Idle (false), no exit time, 0.15 s blend. Move is now a 2D locomotion blend tree on `MoveX`/`MoveZ` for circling (4.13). Death has no outgoing transition, so `Moving` cannot pull it out, and after a Hit the animator returns through Idle into Move if `Moving` is set.
 
-**NavMesh setup.** A `NavMeshSurface` on the `Plane` (agent type Humanoid, collect Current Object Hierarchy, Physics Colliders). Collecting only the plane keeps the Player and the orcs from cutting holes in the mesh. The baked data is `Assets/Scenes/SampleScene/NavMesh-Plane.asset`. **Re-bake whenever the arena's static geometry changes**: a stale bake lets orcs walk through new walls. Future static obstacles go under the object the surface collects. Agents use Low Quality avoidance, which is cheaper on WebGL.
+**NavMesh setup.** Each scene bakes its own `NavMeshSurface` (agent type Humanoid, Physics Colliders) over its static level geometry only, so the Player and the orcs never cut holes in the mesh: `Assets/Scenes/FortArena/NavMesh-Arena.asset`, `Dungeon/NavMesh-Dungeon.asset` and `SampleScene/NavMesh-Plane.asset`. **Re-bake whenever the arena's static geometry changes**: a stale bake lets orcs walk through new walls. Future static obstacles go under the object the surface collects. Agents use Low Quality avoidance, which is cheaper on WebGL.
 
 **Movement option comparison (short).** Direct steering with capsule casts would behave the same on today's flat, empty floor and is fully unit-testable, but it gets stuck behind concave obstacles and makes enemies queue instead of spreading around the player. The NavMesh walks around any baked obstacle and spreads enemies, at the cost of engine-owned movement that EditMode cannot test, a bake step and one baked asset. The user chose NavMesh; the values handed to the agent are tested and the movement is checked in Play mode.
 
@@ -235,7 +258,7 @@ Purpose: an orc in Attack range swings at the player with a timed wind-up, hit w
 
 **Shared hit path.** `AttackerInfo` gained an optional `OnlyTarget` team. `HitResolver.Resolve` drops any target whose team differs from it, so orcs scan with `OnlyTarget = Player` and ignore each other, Neutral dummies and themselves. With `OnlyTarget` null the results are the old ones for every team pair. `SwingHitTracker` still limits each swing to one hit per target.
 
-**The player is hittable.** The Player in `SampleScene` has a `HealthComponent` (`PlayerHealthConfig`, 100 HP), a `Hurtbox` (team Player) and a `HealthLogger`. The player's own attacks do not hurt the player (the player's team is not in its own target list). Nothing handles the player's death yet beyond the orcs going idle.
+**The player is hittable.** The Player in each scene has a `HealthComponent` (`PlayerHealthConfig`, 100 HP), a `Hurtbox` (team Player) and a `HealthLogger`. The player's own attacks do not hurt the player (the player's team is not in its own target list). The player's death is handled in 4.8.
 
 **AI integration.** `AiTarget` takes the optional `HealthComponent` and `AiTargetRegistry.CurrentHealth` exposes it; both are cleared on unregister and on every Play start. `EnemyAi` treats a dead target as no target, passes `IsSwinging` to `EnemyAiStateMachine.Evaluate(hasTarget, distance, swinging)` (a running swing keeps the Attack state, so the distance rules cannot pull the orc out of it), skips turning while swinging, requests a swing after turning, and cancels the attack on Idle and on death.
 
@@ -275,21 +298,26 @@ A stun grants no invulnerability. EditMode tests: `PlayerStunStateTests`, `Playe
 
 **Frame order of same-frame hits (unchanged, documented only).** `PlayerCombat.Update` (-50) → `PlayerMovement`/`EnemyAi.Update` (0) → `EnemyAttack.Update` (100) → `PlayerHitDetector.LateUpdate` (0) → `EnemyAttack.LateUpdate` (100, enemy damage lands). The player's own hit for a frame therefore resolves before the lethal enemy hit and stands; from the next frame the detector is off. `Health` ignores damage after `IsDead`, so a second enemy hit in the same pass raises no event.
 
-**HUD.** `HealthBarModel` (plain C#, `Game.UI`) turns a damage result into fill and "current / max" label and never reads `Health`. `HealthBarView` (uGUI) builds it in `Start`, subscribes to `Damaged`, and sets `fill.anchorMax.x` plus a TMP label; no `Update`. `DeathPromptView` shows the panel, selects the Restart button and polls the `UI/Restart` action (R, gamepad Start) only while shown. The Restart action lives in the `UI` map because the `Player` map is disabled on death. The scene has a `HUD` Canvas and an `EventSystem` with `InputSystemUIInputModule`.
+**HUD.** `HealthBarModel` (plain C#, `Game.UI`) turns a damage result into a fill amount and never reads `Health`. `HealthBarView` (uGUI) builds it in `Start`, subscribes to `Damaged` and sets the fill of the designed lifebar art (no numbers since `player-hud-styled-bar`); no `Update`. `DeathPromptView` is the end screen in the gothic GrenzeGotisch font: "Game Over" on death, "Thank you for playing" on victory (`PlayerVictory`, below). It selects the Restart button and polls the `UI/Restart` action (R, gamepad Start) only while shown. The Restart action lives in the `UI` map because the `Player` map is disabled on death. The scene has a `HUD` Canvas and an `EventSystem` with `InputSystemUIInputModule`.
 
 **Death with dash and jump (change `player-dash-and-jump`).** `PlayerDeath` no longer disables `PlayerMovement`. It first calls `PlayerMobility.Stop()` and disables it (ending any dash or jump and clearing invulnerability in that frame), then force-ends the combo and switches off combat and hit detection as before, and calls `PlayerMovement.EnterDeadMode()`: the `Player` input map is disabled as before, horizontal motion and turning stop, and only the vertical step still runs. A ground death behaves exactly as before; an air death falls straight down and rests. This replaces the earlier known limit (a mid-air death floating).
 
-### 4.9 Dash and jump (`Game.Movement`, `Game.Combat`)
+**Victory (spec `run-victory`).** `PlayerVictory` (adapter) feeds the plain C# `RunVictorySequence` the wave spawner's `AllCleared` and the player's death (death wins a tie), ticks it, and when the screen is due calls `PlayerMovement.Freeze()` and shows the end screen. Tuning: `RunVictoryConfig`. A restart reloads the scene.
 
-Purpose: a dodge with an invulnerability window, a forward dash that can become a dash attack, and a jump with air control. Spec: `player-dash`, `player-jump`, and the modified `player-combat`, `player-movement`, `player-visual`, `player-death`.
+**Post-hit invulnerability.** Any non-lethal hit makes the player invulnerable for a short time (`PlayerStunConfig.postHitInvulnerabilitySeconds`, 0.5 s) through the plain C# `PostHitInvulnerability`, so two enemies cannot land hits in the same moment (4.13).
+
+### 4.9 Dash, jump and air moves (`Game.Movement`, `Game.Combat`)
+
+Purpose: a dodge with an invulnerability window, a forward dash that can become a dash attack and pulls toward a nearby enemy, a jump with air control, the air combo and the plunge. Spec: `player-dash`, `player-jump`, and the modified `player-combat`, `player-movement`, `player-visual`, `player-death`; the air combo is in the open change `air-combo`.
 
 | Script | Role |
 |---|---|
 | `DashDirection`, `DashKind` | **Logic.** `Resolve` turns the held move input and the camera yaw into the unit dash direction (straight back from the facing when there is no input). `Classify` picks Forward (under 45°), Back (over 135°) or Left/Right (45° to 135° inclusive) from the angle to the facing. |
 | `MobilityTimings`, `MobilityConfig` | **Config.** Distance, duration, recovery, invulnerability window, cooldown, crossfades, jump height and landing time. `MobilityTimings.Validate()` returns an error naming the field. The player's asset is `Assets/Data/Movement/PlayerMobilityConfig.asset`. Gravity is passed in from `PlayerMovement`, so the launch speed (`sqrt(2·g·h)`) has one source. |
-| `MobilityStateMachine` | **Logic.** Phases None, Dash, DashRecovery, Rising, Falling, Landing in one machine, so the mutual-exclusion rules (no jump mid-dash, no dash in the air) are local. The dash displacement is `distance × (min(t1,dur) − min(t0,dur)) / dur` per tick, which sums exactly to the distance at any frame rate. The cooldown starts when the dash's movement ends. `EndForDashAttack()` ends a Forward dash and reports the remaining distance and time; `EndForAction()` cuts a recovery or landing; `Stop()` is for death. |
+| `MobilityStateMachine` | **Logic.** Phases None, Dash, DashRecovery, Rising, Falling, Landing, Plunge (hang, then a dive at constant speed until grounded) and AirAttack (holds the height, once per jump) in one machine, so the mutual-exclusion rules (no jump mid-dash, no dash in the air) are local. The dash displacement is `distance × (min(t1,dur) − min(t0,dur)) / dur` per tick, which sums exactly to the distance at any frame rate. The cooldown starts when the dash's movement ends. `EndForDashAttack()` ends a Forward dash and reports the remaining distance and time; `EndForAction()` cuts a recovery or landing; `Stop()` is for death. |
 | `VerticalMotion` | **Logic.** Midpoint vertical integration (exact under constant gravity), plus the grounded clamp. The old "add gravity, then move by the new velocity" lost about 6 cm of a 1.2 m jump at 60 fps. |
-| `PlayerMobility` | **Adapter**, execution order -60. Ticks the machine with last frame's grounded flag and vertical velocity, then arbitrates presses. A Dash or Jump press that the machine allows first calls `PlayerCombat.TryCancel()` and, if that succeeds, starts (so the new action's crossfade is the last of the frame). An Attack press during a Forward dash ends the dash and calls `StartDashAttack`; during a recovery or landing it ends that phase so `PlayerCombat` sees a normal Attack1; during other dashes and in the air it is dropped (it is the `IAttackGate`). It writes the dash's invulnerability through `HealthComponent.IsInvulnerable` only on change and clears it in `OnDisable`; move windows use their own sources. A missing or invalid config logs one error and disables it, and move and attack keep working. |
+| `PlayerMobility` | **Adapter**, execution order -60. Ticks the machine with last frame's grounded flag and vertical velocity, then arbitrates presses. A Dash or Jump press that the machine allows first calls `PlayerCombat.TryCancel()` and, if that succeeds, starts (so the new action's crossfade is the last of the frame). An Attack press during a Forward dash ends the dash and calls `StartDashAttack`; during a recovery or landing it ends that phase so `PlayerCombat` sees a normal Attack1; in the air a Normal press starts the air combo (two air attacks, then the plunge) and a Strong press the plunge; during other dashes it is dropped (it is the `IAttackGate`). It writes the dash's invulnerability through `HealthComponent.IsInvulnerable` only on change and clears it in `OnDisable`; move windows use their own sources. A missing or invalid config logs one error and disables it, and move and attack keep working. |
+| `DashMagnet` | **Logic.** When a dash with move input starts, picks the enemy inside a cone around the dash direction (35° half-angle, 5 m) closest to the aim line; the player turns to it and the dash stops 1.4 m from it (`TryDash(direction, distance, facing)`). The dash attack has its own, wider magnet. Tuned in the "Dash magnet" sections of `PlayerMobilityConfig`. |
 
 **The dash attack is combat step 4.** It reuses the combo's hit window, swing id, facing snap, cancel and death path. When a Forward dash becomes the dash attack it *continues the dash*: `StartDashAttack(distance, seconds)` replaces the configured lunge with the dash's remaining movement, so the player covers the full dash distance whenever the press comes. The carried movement only runs during the attack phase, so the dash attack's duration (0.3 s) must be at least the dash duration. The attack does not chain to Attack2 or 3. Its recovery (0.8 s) can be cut by an attack press, which starts Attack1 and then the normal combo; a press during the attack phase is dropped, not remembered.
 
@@ -297,7 +325,7 @@ Purpose: a dodge with an invulnerability window, a forward dash that can become 
 
 **Root drift.** Root motion is off and the Animator has no avatar (Generic rig), so a root bone that travels in a clip would slide the model away from the player object and snap it back. `Sword_Dash_RM` and `Shield_Dash_RM` moved the `root` bone about 3.8 m and 1 m. Both clips now use the avatar mask `Assets/Art/Animations/Sword_Dash_RM_NoRoot.mask` in their import settings, which leaves every bone active except `root`; the player object's own lunge and dash movement supply the travel. Other clips in `retargeted_animations.fbx` were checked and do not move the root. Re-check any new clip with a root travel curve before use.
 
-**Input.** `Player/Dash` is on Left Shift and gamepad East; `Jump` is on Space and gamepad South. East was removed from `Crouch`. `Sprint` also uses Left Shift but has no reader; two actions on one key do not conflict.
+**Input** (`Assets/InputSystem_Actions.inputactions`, `Player` map): `Attack` left mouse and gamepad West; `StrongAttack` right mouse; `Guard` middle mouse and gamepad right shoulder; `Dash` Left Shift and gamepad East; `Jump` Space and gamepad South. `Sprint` also uses Left Shift but has no reader; two actions on one key do not conflict. `UI/Restart` is R and gamepad Start.
 
 ### 4.10 Enemy waves (`Game.Enemies.Waves`)
 
@@ -312,6 +340,7 @@ Purpose: authored waves of orcs that appear at named spawn points, a delay befor
 | `SpawnPoint` | **Adapter.** `id` and `spreadRadius`; draws a disc and the ID label in the Scene view only. |
 | `WaveSpawner` | **Adapter.** Builds the plan in `Awake`, ticks in `Update` with `Time.deltaTime`, samples each slot onto the NavMesh, instantiates the prefab and adds a `SpawnedEnemyTracker`. Re-exposes the events as C# events and `UnityEvent`s, logs each report, and exposes `CurrentWave` and `TotalWaves`. A missing wave set, an empty wave set or no spawn points logs one error and leaves the sequence disabled. |
 | `SpawnedEnemyTracker`, `GoneOnce` | **Adapter / logic.** Reports an enemy gone on `HealthComponent.Died`, or on destroy if it never died, exactly once. A wave clears on the kill, not when the body is removed. |
+| `SummonQueue`, `SummonTimings`, `SummonConfig` | **Logic / config.** Summon before spawning (spec `enemy-summon`). `SummonConfig` (`Assets/Data/Waves/SummonConfig.asset`) holds summon time, fade time, circle radius and the circle prefab; `SummonTimings.Sanitize` clamps negative times and turns summoning off for a missing prefab or a radius not above 0. On a wave start the spawner samples the NavMesh, puts a `SummonCircle` (`Game.Visuals`, shader `Game/SummonCircle`) on each spot and queues the spawns as one batch; `SummonQueue` releases the batch when the summon time has passed and the enemies are instantiated in that frame. The wave's enemy count is known when the circles go down, so `WaveSequence` is unchanged. No config = immediate spawning plus one error. |
 
 Spawn points are scene objects and the wave set is an asset, so entries name points by string ID and the spawner resolves them once at start. The spawned orcs need no wiring: `EnemyAi` finds the player through `AiTargetRegistry`.
 
@@ -319,103 +348,180 @@ Spawn points are scene objects and the wave set is an asset, so entries name poi
 
 Purpose: player attacks and enemy swings share one data model, so timing is authored, checked and shown the same way for both. Specs: `move-timing`, `move-animation`, `hitstop`, `combat-timing-rules`, `combat-debug-view`. Dash, jump, stun and AI timers stay in seconds.
 
-**Data.** `MoveData` holds startup, active and recovery lengths in 60 fps frames, a list of typed windows (Hit, Chain, Cancel, Invulnerability, Armor; end frame exclusive), hitstop frames and animation data. Frames are only the authoring unit: timelines still advance by delta time. `MoveTimeline` answers phase and window questions, and `MoveValidator` rejects bad data by move and field. Enemy swings take their damage window from the Active phase, so a narrower Hit window does not narrow it.
+**Data.** `MoveData` holds startup, active and recovery lengths in 60 fps frames, a list of typed windows (Hit, Chain, Cancel, Invulnerability, Armor), hitstop frames and animation data. Each window edge (and the lunge end and end-turn start) is a `MovePoint`: a phase plus a 0–1 position inside it, resolved to whole frames, so retiming a phase moves its windows with it (change `phase-relative-windows`; the Inspector shows a phase popup, a slider and the resolved frame). A resolved window's end frame is exclusive. Frames are only the authoring unit: timelines still advance by delta time. `MoveTimeline` answers phase and window questions, and `MoveValidator` rejects bad data by move and field. Enemy swings take their damage window from the Active phase, so a narrower Hit window does not narrow it.
 
 **Data drives animation.** Each move lists clip segments and a marker for each phase start. `MoveAnimationMap` turns them into an `animator.speed` per phase, so a clip can be replaced without changing balance. A segment's `stateSpeed` must match the controller state's Speed (the Assassin's is 1.3).
 
-**Hitstop.** A hit that removes HP freezes both attacker and target for the move's hitstop frames. `HitstopClock` (on a `HitstopComponent`) filters the delta time of the move timer, and the animator slows to match. The longer of two hitstops wins. Stun timers, AI and the dash keep running. Every shipped move has 0.
+**Hitstop.** A hit that removes HP freezes both attacker and target for the move's hitstop frames. `HitstopClock` (on a `HitstopComponent`) filters the delta time of the move timer, and the animator slows to match. The longer of two hitstops wins. Stun timers, AI and the dash keep running. Shipped values: light hits 4 frames, finishers 8, dash attack 5, plunge 10; Assassin hits 6, Destroyer 8 (see `docs/art-direction.md`). A parry adds its own hitstop (4.12).
 
-**Windows on a running move.** `IMoveStateSource` (on `PlayerCombat` and `EnemyAttack`) reports the phase, armor and hitstop. An Armor window blocks the stun; an Invulnerability window makes the mover ignore damage until it closes or the move ends. No shipped move has either.
+**Windows on a running move.** `IMoveStateSource` (on `PlayerCombat` and `EnemyAttack`) reports the phase, armor and hitstop. An Armor window blocks the stun; an Invulnerability window makes the mover ignore damage until it closes or the move ends. Which moves use them is set in the config assets.
 
 **Debug view.** F3 (`PhaseDebugToggle`, on the Player) tints characters yellow, red or blue by phase and white in hitstop (`MovePhaseDebugView`, colours in `PhaseDebugColors`). It works only in the editor and development builds. `CharacterTint` is the only writer of a character's renderer property block, so the debug tint and the hit flash do not erase each other.
 
 **Timing rules.** `CombatTimingRules` (reaction 18, margin 4 frames) and `CombatTimingRulesTests` check the real assets: every enemy startup covers reaction + dodge startup + margin and at least 15 frames, and every move validates.
 
+### 4.12 Guard and parry (`Game.Combat`, folder `Combat/Guard/`)
+
+Purpose: Royal Guard style defence. Hold middle mouse to block hits from the front; tap it just before a hit lands to parry. Built on the ai-lead branch without an OpenSpec change; the decisions are in `docs/ai-log.md` (ai-lead 15–17).
+
+| Script | Role |
+|---|---|
+| `GuardStateMachine` | **Logic.** Block: hits within a 150° front arc lose all but 20 % of their damage (at least 1 HP) and do not stun; hits from behind land in full. Parry: a hit within 9 frames of a fresh press deals no damage; mashing (a press within 30 frames of the last) opens no parry window. A parry opens a 45-frame counter window (the next attack deals 1.5×) and a 30-frame grace in which every other hit is deflected. |
+| `GuardSettings`, `GuardConfig` | **Config.** Frames at 60 fps, in `Assets/Data/Combat/PlayerGuardConfig.asset`, including the "Crowd" section (grace, hold-off radius and time). |
+| `IDamageInterceptor` | Set as `Health.Interceptor`; the guard changes or cancels each hit before `Health` applies it. |
+| `IParryable`, `IHoldOff` | Implemented by `EnemyStun` (stagger) and `EnemyAttack` (drop the wind-up, then a cooldown), so Combat never references Enemies. On a parry every enemy within 8 m still in its wind-up drops it and no enemy starts a swing for 60 frames. |
+| `PlayerGuard` | **Adapter**, execution order -55. A fresh press cuts a combo through its Cancel windows, a dash recovery or a landing; holding raises the guard once the player is free. Release, an attack, dash, jump, stun or death drops it. |
+
+Feedback: `GuardFeedback` (sparks, camera shake, blue glow), `EnemyParryReaction` on the orcs (stagger clip, push back with `KnockbackSlide`, blue flash) and `ParrySlowMotion` with the plain C# `SlowMotionPulse` (after the parry's hitstop, time drops to 0.25 for 0.3 s and eases back; the only writer of `Time.timeScale`).
+
+### 4.13 Crowd pressure, knockback and the juggle (`Game.Enemies`)
+
+Purpose: fights against several orcs that stay fair (one committed attacker at a time) but still feel crowded, and attacks that move enemies around. Mostly built on the ai-lead branch (`docs/ai-log.md` ai-lead 9, 18, 20, 21); the juggle is the open change `launcher-juggle` (capability `enemy-airborne`).
+
+| Script | Role |
+|---|---|
+| `AttackTokenPool`, `EnemyAttackTokens` | **Logic / config.** Shared attack slots (`Assets/Data/Combat/EnemyAttackTokens.asset`): at most 2 holders, a minimum gap between grants, booked hit moments at least 0.7 s apart (`TryScheduleHit`), a 0.9 s breather after the player is hit, and an expiry safety net. An enemy asks for a slot when its attack is ready and frees it when recovery starts, or on stun, death or leaving Attack. The pool is rebuilt each Play session. |
+| `CrowdCircler`, `CrowdSteering`, `CrowdEngageRules`, `CrowdMode` | **Logic** (folder `Enemies/Crowd/`). A ready enemy without a slot holds a ring just outside its attack range and strafes, pauses, feints, steps back or taunts; neighbours push apart. Outside the player's 150° front arc an enemy must wait 3 s before taking a slot, and strafes toward the front meanwhile. |
+| `EnemyCrowdSettings`, `EnemyCrowdRegistry` | **Config / registry.** The "Crowd" section of each `Orc*AiConfig`; the list of living enemies, so spacing needs no scene search. `EnemyAi` moves a circling enemy with `NavMeshAgent.Move` and writes `MoveX`/`MoveZ` for the 2D locomotion blend tree. |
+| `KnockbackRules`, `KnockbackSlide` | **Logic.** Each player move has a knockback distance and frames; `EnemyStun` pushes the enemy away from the attacker along the NavMesh once the hitstop ends, scaled by the enemy's `knockbackScale` (Assassin 1, Destroyer 0.5), and stretches the stun to cover the slide. No push on a lethal hit or through Armor. |
+| `AirHit`, `AirborneMotion`, `EnemyAirborne` | **Logic / adapter.** Rising Strike (S) launches an orc to about 2 m; air hits hold it, the plunge slams it down. `AirborneMotion` is the ease-out rise, gravity fall, hold, slam and `Landed` event; `EnemyAirborne` lifts the orc through `NavMeshAgent.baseOffset` (the agent stays on the mesh), plays `Launched` and `GetUp`, and holds the stun until it lands. `launchScale` 0 means never launched (the Destroyer). A body killed in the air falls before it sinks. |
+
+### 4.14 Camera (`Game.Cameras`)
+
+Purpose: an orthographic dimetric follow camera that keeps the player readable and never moves on a jump. Specs: `camera-follow`, plus the open change `camera-floor-height`.
+
+| Script | Role |
+|---|---|
+| `CameraFollowSolver`, `ScreenPlane` | **Logic.** Look-ahead, dead zone, damped catch-up, hard limit and level bounds, in that order, on the ground plane; `ScreenPlane` converts ground offsets to screen offsets for the tilted camera. |
+| `FloorHeightTracker` | **Logic.** The view height follows the height where the player last stood on the ground (held while airborne), eased with a critically damped `SmoothDamp`, so balconies and stairs lift the view but jumps do not. |
+| `CameraFollowSettings`, `CameraFollowConfig` | **Config.** `Assets/Data/Camera/CameraFollowConfig.asset`; level bounds are per scene on the component. |
+| `CameraFollow` | **Adapter.** In `LateUpdate` reads the player's position and grounded state and moves the camera. Never rotates it or changes its size. |
+
+Camera shake is separate (`CameraShake`, 4.16) and is applied only while URP renders the camera, so gameplay never reads a shaken transform.
+
+### 4.15 Levels and the dungeon (`Game.Levels`, `Game.Editor`)
+
+Purpose: the `Dungeon` scene is built from a text grid, so the layout can be edited and checked as data. Spec: the open change `dungeon-scene` (the follow-up changes `enemy-ai-levels`, `room-encounters` and `dungeon-progression` are planned in `docs/scope.md`).
+
+- **Rules, plain C#:** `LevelGrid` parses the grid (errors by line and column), `LevelCell` and `LevelMetrics` hold cell kinds and sizes, `WallHeightRule` and `WallPieceRule` pick wall heights and pieces, `RailingRule` finds railing edges, `LevelColliders` merges collider boxes (one sloped box per stair flight), `TorchRules` places torches, `AtlasBoxMesh` builds atlas-textured boxes. `GateMarker` is a data-only marker for future gates.
+- **Builder, editor only:** `DungeonBuildConfig` (shows validation problems in the Inspector) and **Game > Level > Build Dungeon** (`DungeonBuilder`), which replaces `Dungeon/Generated` and never touches `Dungeon/Dressing`.
+- **Wall fade:** `OcclusionFade` and `OcclusionFadeCenter` (`Game.Visuals`) fade walls between the camera and the player; the `_OCCLUSION_FADE` feature of `Game/ToonLit` computes the same per pixel.
+- Tests check the real `Dungeon_Layout.txt`: room sizes, a flood fill from the start, and which rooms are reached only through which.
+
+The dungeon has no enemies yet; `FortArena` is the shipped scene.
+
+### 4.16 Visual feedback (`Game.Visuals`)
+
+All cosmetic: no gameplay reads these. Rules that can be tested are plain C# (the second column); the art rules are in `docs/art-direction.md`.
+
+| Adapter | Logic | What it does |
+|---|---|---|
+| `HitImpactFeedback` | — | Pooled hit spark at the contact point (red variant on the hero) and a camera shake. |
+| `CameraShake`, `CameraShakeChannel` | `TraumaShake` | Trauma model (offset grows with trauma squared), raised through an event-channel asset. |
+| `BladeTrail` | `BladeTrailBuffer` | Catmull-Rom slash ribbon recorded during a move's active phase. |
+| `DashAfterimages` | `AfterimageTrail` | Baked ghost copies of the hero during a dash and the plunge dive. |
+| `WindUpGlow` | `WindUpGlowCurve` | The enemies' release-build attack tell: the rim light builds through the wind-up and flashes just before the hit window. |
+| `AttackTelegraph` | — | Ground marker of an enemy swing's real hitbox (behind the F3 debug view). |
+| `GuardFeedback`, `ParrySlowMotion` | `SlowMotionPulse` | Guard and parry feedback (4.12). |
+| `PlungeImpactFeedback` | — | Shake and burst when the plunge lands. |
+| `SummonCircle` | — | Floor circle before a wave enemy appears (4.10). |
+| `LightFlicker` | — | Torch and brazier light noise. |
+| `OcclusionFadeCenter` | `OcclusionFade` | Wall fade (4.15). |
+
+`CharacterTint` (`Game.Combat`) is the only writer of a character's renderer property block, with independent overrides for the debug tint, the hit flash and the rim glow.
+
+### 4.17 HUD extras (`Game.UI`)
+
+| Script | Role |
+|---|---|
+| `ComboMeter` (`Game.Combat`), `ComboMeterView` | **Logic / adapter.** "Combo N" top right: each enemy damaged adds one (`PlayerHitDetector.EnemiesDamaged`), taking damage or 3 s without a hit breaks it, shown from 2. Spec change `combo-meter`. |
+| `MoveButton`, `MoveListInput`, `MoveListConfig`, `MoveListView` | **Logic / config / adapter.** The static moves list bottom right: each row is mouse icons plus a name, parsed from strings like `LLLR` (`Assets/Data/UI/MoveListConfig.asset`). Spec change `mouse-controls-move-list`. |
+
+### 4.18 Music (`Game.Audio`)
+
+Purpose: the intro plays once, then the loop forever, for the whole session; Play again never restarts it. Spec change `background-music`.
+
+- `MusicSchedule` (plain C#) computes when the loop starts after the intro on the DSP clock.
+- `MusicPlayer` is created before the first scene loads (`RuntimeInitializeOnLoadMethod`) from `Assets/Resources/Music/MusicConfig.asset`, kept with `DontDestroyOnLoad`, and chains two `AudioSource`s with `PlayScheduled`.
+- In a WebGL player, Unity's re-encoded audio adds silence at the seams, so `WebMusic` (with `Assets/Plugins/WebGL/WebMusic.jslib`) plays the original `.ogg` files through the browser's Web Audio for sample-exact seams, waiting for the browser to allow audio (`WebAudioState`). The editor script `MusicBuildCopy` copies the files into the build's `StreamingAssets/Music/`. On failure it logs one warning and falls back to the Unity path.
+- The music files belong to the developer and are not in Git; without them the game runs silently.
+
 ## 5. How the pieces talk to each other
 
-**Frame order.** `PlayerMobility` has execution order -60 and `PlayerCombat` -50, so they tick before everything else. In one frame:
+**Frame order.** The player's components carry explicit execution orders so each reads this frame's state from the one before it: `PlayerStun` -70, `PlayerMobility` -60, `PlayerGuard` -55, `PlayerCombat` -50, then the default 0 (`PlayerMovement`, `EnemyAi`, `PlayerHitDetector`); on enemies `EnemyStun` -10 and `EnemyAttack` 100; `MovePhaseDebugView` 200. In one frame:
 
-1. `PlayerMobility.Update` ticks the mobility machine, then handles the Dash, Jump and Attack presses (cancelling or starting combat as needed) and writes the dash invulnerability.
-2. `PlayerCombat.Update` ticks the state machine and forwards the attack press, unless the attack gate blocks it.
-3. `PlayerMovement.Update` reads the mobility phase and `PlayerCombat.IsBusy`. A dash moves the player by the dash displacement; a dash recovery or landing holds it still; an active attack skips the solver and moves it only by the lunge distance; otherwise it runs `MovementSolver`. Either way a single `CharacterController.Move` call applies movement and the vertical step (the jump's launch speed is applied here on the takeoff frame).
-4. `PlayerAnimation.LateUpdate` reads the velocity that move produced and sets the animator `Speed` value.
+1. `PlayerStun.Update` ticks the stun and its immunity.
+2. `PlayerMobility.Update` ticks the mobility machine, then handles the Dash, Jump and Attack presses (cancelling or starting combat as needed) and writes the dash invulnerability.
+3. `PlayerGuard.Update` raises, holds or drops the guard.
+4. `PlayerCombat.Update` ticks the state machine and forwards the attack presses, unless the attack gate blocks them.
+5. `PlayerMovement.Update` reads the mobility phase and `PlayerCombat.IsBusy`. A dash moves the player by the dash displacement; a dash recovery or landing holds it still; an active attack skips the solver and moves it only by the lunge distance; otherwise it runs `MovementSolver`. Either way a single `CharacterController.Move` call applies movement and the vertical step (the jump's launch speed is applied here on the takeoff frame).
+6. In `LateUpdate`: `PlayerAnimation` reads the velocity that move produced and sets the animator `Speed` value; `PlayerHitDetector` and then `EnemyAttack` scan their open hit windows (4.8 has the same-frame hit order); `CameraFollow` moves the camera.
 
 Because `PlayerMobility` reads the grounded flag and vertical velocity from the previous frame, the start of a landing can lag by one frame.
 
 **Events instead of polling.** `PlayerCombat` exposes `AttackStarted` and `StateChanged`. `PlayerMovement` listens to `AttackStarted` to snap the facing to the held direction. `PlayerAnimation` listens to `StateChanged` to crossfade animations. The animator states for attacks have no transitions; the code is the single place that decides what plays.
 
-**Dependency direction.** Movement and animation depend on `PlayerCombat`. `PlayerCombat` knows nothing about them: dash and jump call `PlayerCombat.TryCancel()` and `StartDashAttack`, and veto attack presses through the `IAttackGate` interface that Combat owns.
+**Dependency direction.** Movement and animation depend on `PlayerCombat`. `PlayerCombat` knows nothing about them: dash and jump call `PlayerCombat.TryCancel()` and `StartDashAttack`, and veto attack presses through the `IAttackGate` interface that Combat owns. In the same way Combat never references Enemies: the guard reaches enemies through `IParryable` and `IHoldOff`, and hits carry their effects (`DamageInfo` stun, knockback, `AirHit`) for the target's own components to apply.
+
+**Registries instead of scene searches.** `HurtboxRegistry` (collider → hurtbox), `AiTargetRegistry` (the player) and `EnemyCrowdRegistry` (living enemies) are static lists filled in `OnEnable`/`OnDisable` and cleared on every Play start, so spawned enemies need no wiring and nothing calls `Find*`. Shared assets (`EnemyAttackTokens`, `CameraShakeChannel`) connect prefabs to each other without scene references.
 
 **Performance and WebGL rules** (from AGENTS.md, followed throughout): no `Find*` or `GetComponent` in `Update` (references are cached in `Awake`), the new Input System only, no threads or blocking waits.
 
 ## 6. Testing
 
-Two assembly definitions keep tests separate from shipped code:
+Three assembly definitions keep tests and editor tools separate from shipped code:
 
 - `Game.Runtime` (`Assets/Scripts/`): all gameplay code, references the Input System.
-- `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): Editor-only, references `Game.Runtime` and the Unity test runners.
+- `Game.Editor` (`Assets/Editor/`): editor-only tools (dungeon builder, Inspector drawers, build steps).
+- `Game.Tests.EditMode` (`Assets/Tests/EditMode/`): editor-only, references `Game.Runtime` and the Unity test runners.
 
-The suite has **723 EditMode tests** at the last recorded run (see `docs/ai-log.md`):
+The suite had **1221 EditMode tests**, all passing, at the last recorded run (2026-12-18, see `docs/ai-log.md`). The test folders mirror the script folders:
 
-| Test file | Covers |
+| Folder | Covers |
 |---|---|
-| `MovementSolverTests` | Speed cap, diagonals, stop on release, turn rate, facing snap |
-| `ComboStateMachineTests` | Chaining, windows, input buffer, recovery cuts, cancel, lunge |
-| `ComboStateMachineHitTests` | Hit window timing, long ticks, pause, cancel, chain cuts, swing ids |
-| `HitRulesTests` | Team rules, once-per-swing tracking, hit resolving |
-| `ComboTimingsTests` | Every invalid-configuration rule, including the hit rules |
-| `ComboConfigTests` | The default `ScriptableObject` values convert to valid timings and carry the hit defaults |
-| `HealthTests` | One test per scenario in the health spec |
-| `DeathSequenceTests` | Death timeline: default timing, sinking off, zero timings, long ticks, repeated `Begin`, `Finished` once |
-| `DeathTimingsTests` | Negative and NaN values become 0 and are named |
-| `HitFlashTests`, `HitShakeTests`, `HitFeedbackTimingsTests` | Flash and shake envelopes, caps and restarts, and validation of the feedback timings |
-| `EnemyHealthConfigTests` | Both orc HP assets exist and the Destroyer has more HP |
-| `EnemyAiStateMachineTests` | Every AI transition at the spec's boundary distances, `Kill()` from each state, Dead is final, `StateChanged` once per real change; Stunned from Idle, Chase and Attack, held by `Evaluate`, `EndStun` by distance and with a lost target |
-| `EnemyStunTimerTests`, `EnemyStunSettingsTests` | Stun timer (single stun, extension, no shortening, pause, long frame, `Stop`) and the stun scale validation (negative and NaN) |
-| `EnemyAiSettingsTests` | AI tuning validation: negative and NaN fields, lose radius raised, attack range lowered |
-| `FacingSolverTests` | Turn-rate cap, 180° in 0.6 s at 30 and 144 fps, short way round, zero and vertical directions |
-| `DestinationTrackerTests`, `AgentParametersTests` | Re-path threshold and reset; values handed to the agent |
-| `AiTargetRegistryTests` | Register, unregister (current and other) and clear |
-| `EnemyAiConfigTests` | Both orc AI assets load and sanitize cleanly; Assassin faster and quicker to turn, Destroyer longer reach |
-| `EnemyAttackSettingsTests` | Attack tuning validation: negative and NaN values, wind-up below the minimum, empty hit window, damage below 1, bad hitbox size, the error names the field |
-| `EnemyAttackTimelineTests` | Exact phase lengths at 30, 60 and 144 fps, one long frame, cooldown, `TryBegin` refused outside Ready, pause, cancel from each phase, new swing id per swing |
-| `EnemyAttackConfigTests` | Both attack assets load; Assassin lighter and faster than Destroyer; each hitbox reaches its AI attack range and no more than 0.5 m beyond |
-| `HitRulesTests` (extended) | `OnlyTarget`: Enemy attacker skips Enemy and itself, hits Player once per swing, null `OnlyTarget` keeps the old results |
-| `EnemyAiStateMachineTests` (extended), `AiTargetRegistryTests` (extended) | A running swing blocks Attack to Chase and Attack to Idle by distance; the registry's current health follows, clears on unregister and on clear |
+| `Movement/` | Movement solver (speed cap, diagonals, turn rate, facing snap), dash direction and magnet, the mobility machine (exact dash distance at any frame rate, cooldown, jump phases, plunge, air attack), vertical motion |
+| `Combat/` | The combo tree (chains, buffer, cancels, hit windows, end turn, dash attack, plunge, air combo, launcher), timing validation and the real config assets, health, hit rules, hitstop, guard and parry, player stun and death, post-hit invulnerability, victory, combo meter |
+| `Combat/Moves/` | Frame conversion, phase-relative points, move timelines, validation, per-phase animation speed |
+| `Enemies/` | AI state machine, facing, re-path rule, attack timeline and settings, attack slots and crowd pressure, circling and steering, knockback, airborne motion, stun timer, hit feedback, death sequence, the real enemy assets |
+| `Enemies/Waves/` | Wave plan, spawn planning, the wave sequence, summon queue |
+| `Cameras/` | Follow solver, screen plane, floor-height tracking, settings validation |
+| `Levels/` | Grid parsing, wall heights and pieces, railings, atlas boxes, and the real dungeon layout |
+| `Visuals/` | Trauma shake, blade trail buffer, afterimage timing, wind-up glow, slow-motion pulse, wall fade |
+| `UI/`, `Audio/` | Lifebar model, moves-list parsing, music schedule |
 
-| `FrameTimeTests`, `MoveTimelineTests`, `MoveValidatorTests`, `MoveAnimationMapTests` | Frame conversion, phases and windows, rejected move data, per-phase animation speed |
-| `HitstopClockTests`, `HitstopHitPathTests`, `MoveWindowStateTests`, `PhaseDebugViewTests` | Hitstop, which hits start it, armor and invulnerability windows, debug tint |
-| `CombatTimingRulesTests` | The timing rules against the real assets |
-| `DashDirectionTests` | Forward, back, left, right; the 45° and 135° boundaries count as sides; no input gives back; camera yaw |
-| `MobilityTimingsTests` | Defaults valid; each rejection rule names its field; the launch speed reaches the jump height |
-| `MobilityStateMachineTests` | Exact 4 m over uneven ticks and any frame rate, fixed direction, recovery, the invulnerability window, cooldown, no dash in the air, no jump mid-dash, launch speed, Rising → Falling → Landing → None, zero landing, `EndForAction`, remaining dash for the dash attack, pause, `Stop` |
-| `VerticalMotionTests` | The apex is within 0.05 m of the jump height at 30, 60 and 144 fps; the grounded clamp matches the old code |
-| `ComboStateMachineDashAttackTests` | Entry from idle, mid-attack and recovery; no chaining; presses dropped during the attack and cutting the recovery into Attack1 (then a 1-2-3 combo); the carried dash movement replaces the configured lunge; hit window and cancel |
-| `ComboTimingsTests` (extended) | Dash attack validation by name, unused chain window accepted, step 4 and its defaults |
+Two kinds of test matter most: **frame-rate tests** run a timeline at 30, 60 and 144 fps (and one long frame) and expect the same result, and **asset tests** load the shipped `ScriptableObject`s and check them against the rules (for example `CombatTimingRulesTests`: every enemy wind-up leaves the player time to react and dodge).
 
-The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked by hand in Play mode, with steps recorded for each change.
+The `MonoBehaviour` adapters are deliberately not unit tested. They hold no rules, so they are checked in Play mode, scripted through Unity MCP where possible, with the steps and what could not be checked recorded in `docs/ai-log.md`.
 
 ## 7. Process: how the project is built
 
-- **Spec-first with OpenSpec.** Every feature starts as a change in `openspec/changes/` (proposal, requirements with scenarios, design with decisions, tasks). When a change is done it is archived to `openspec/changes/archive/` and its requirements are merged into the living specs in `openspec/specs/`: `player-movement`, `player-visual`, `player-combat`, `health`.
+- **Spec-first with OpenSpec.** Every feature starts as a change in `openspec/changes/` (proposal, requirements with scenarios, design with decisions, tasks). When a change is done it is archived to `openspec/changes/archive/` and its requirements are merged into the living specs in `openspec/specs/` (27 capabilities, from `player-movement` to `run-victory`). Changes still open: `air-combo`, `background-music`, `branching-combo`, `camera-floor-height`, `combo-meter`, `dungeon-scene`, `launcher-juggle`, `mouse-controls-move-list`, `phase-relative-windows`.
+- **The ai-lead branch.** Part of the work (cel shading, combat effects, guard and parry, attack slots and crowd behaviour, knockback, the dash magnet, the plunge) was done in an autonomous mode where the AI led and OpenSpec was not required. Those decisions are recorded only in `docs/ai-log.md` (entries "ai-lead 1" to "ai-lead 28").
 - **Small, reviewable changes.** One feature or fix per change; the AI proposes the list of files before editing and waits for approval.
 - **Decision log.** `docs/ai-log.md` records what the AI did, what had to be corrected and what is still uncertain, for every task.
 - **Asset provenance.** Every third-party or AI-generated asset is listed in `docs/assets.md` with source, licence and tool.
 - **Scene edits** go through Unity MCP tools rather than hand-edited scene files, each followed by a console check.
 
-## 8. Repository map and what is not built yet
+## 8. Repository map and status
 
 ```
-docs/              design doc, scope, this file, AI log, asset list
-openspec/          specs (current behaviour) and changes (history, archived)
+docs/              design doc, scope, this file, balance, art direction, AI log, asset list
+openspec/          specs (current behaviour) and changes (active and archived)
+tools/             Blender and Unity helper scripts (pose lab, mocap retargeting)
 game/Assets/
-  Scripts/           Game.Runtime: Movement/, Combat/, Enemies/
-  Tests/EditMode/    Game.Tests.EditMode: Movement/, Combat/, Enemies/
-  Data/              ScriptableObject tuning assets (Combat/PlayerComboConfig, enemy HP and death configs)
-  Art/               models, animations, animators, materials, textures
-  Prefabs/ Audio/ UI/ Scenes/ Settings/
+  Scripts/           Game.Runtime: Movement/, Combat/, Enemies/, Cameras/, Levels/, Visuals/, UI/, Audio/
+  Editor/            Game.Editor: dungeon builder, Kenney remap, MovePoint drawer, music build copy
+  Tests/EditMode/    Game.Tests.EditMode, same folders as Scripts/
+  Data/              ScriptableObject tuning: Camera/, Combat/, Levels/, Movement/, UI/, Visuals/, Waves/
+  Resources/Music/   MusicConfig (the clips themselves are not in Git)
+  Plugins/WebGL/     Web Audio .jslib files
+  Art/               models, animations, animators, materials, shaders, textures, UI art
+                     (Art/Thirdparty/ is git-ignored: Asset Store orcs, Kenney kit, VagrantFree)
+  Audio/ Prefabs/ Scenes/ Settings/
 ```
 
-Built so far: camera-relative movement, the textured sword character with animation, the three-hit combo with lunge and buffering, a dash and dodge with an invulnerability window, a dash attack and a jump, the health model, hit detection, and two orc enemies that can be hit, die and be removed, and that notice, chase over a baked NavMesh, stop in range, face the player and swing at them for damage (the player has 100 HP; its death is not handled yet).
+Scenes: `FortArena` (the wave arena, the shipped WebGL build), `Dungeon` (blockout, no enemies yet), `SampleScene` (old test scene with a training dummy).
 
-Planned in the scope (not implemented): knockback, a heavy attack, Grunt and Ranged enemies with AI state machines, an Elite enemy, waves and win/lose flow, the HUD, hit VFX and SFX, and the WebGL build. Enemy AI and wave logic are expected to follow the same logic / adapter / config pattern described above.
+**Built:** camera-relative movement, dash and dodges with the magnet, jump, the two-button combo tree with finishers, the dash attack, air combo, plunge, launcher and juggle, block and parry, frame-data move timing with hitstop and phase-scaled animation, health, hit detection, knockback, player stun, death and victory, two orc types with AI, telegraphed attacks, stun, crowd circling and attack slots, enemy waves with summon circles, the lifebar HUD, combo meter, moves list and end screens, cel shading with ink outlines and combat VFX, the follow camera with floor height, the dungeon blockout, background music, and a WebGL build on itch.io.
+
+**Not built yet** (see `docs/scope.md`): enemies that chase over stairs (`enemy-ai-levels`), room encounters with gates (`room-encounters`) and dungeon progression (`dungeon-progression`); a ranged enemy; knockdown and get-up as a reaction tier; character and arena art passes; sound effects.

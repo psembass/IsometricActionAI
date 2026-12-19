@@ -1,0 +1,727 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 924e08b6b153f7e4290173041dcb619f, type: 3}
+  m_Name: PlayerComboTreeConfig
+  m_EditorClassIdentifier: Game.Runtime::Game.Combat.ComboTreeConfig
+  n1:
+    move:
+      startupFrames: 7
+      activeFrames: 6
+      recoveryFrames: 30
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      - type: 1
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 2
+          at: 0.63829786
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: 8992522252433359312, guid: 3bdef2ea0d7ccee44ab1968353e4ad8a, type: 3}
+          animatorState: Combo_N1
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 12
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 23
+    lungeDistance: 0.3
+    lungeEnd:
+      phase: 0
+      at: 0.5
+    hit:
+      damage: 10
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
+    extraHits: []
+    stunFrames: 30
+    knockbackDistance: 0.4
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  n2:
+    move:
+      startupFrames: 7
+      activeFrames: 6
+      recoveryFrames: 30
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      - type: 1
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 2
+          at: 0.75
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: 8457827382905983551, guid: 7e050275b8ccaf24fb3c6797a60fbc6a, type: 3}
+          animatorState: Combo_N2
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 13
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 24
+    lungeDistance: 0.3
+    lungeEnd:
+      phase: 0
+      at: 0.46153846
+    hit:
+      damage: 10
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
+    extraHits: []
+    stunFrames: 30
+    knockbackDistance: 0.4
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  n3:
+    move:
+      startupFrames: 7
+      activeFrames: 6
+      recoveryFrames: 40
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      - type: 1
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 2
+          at: 0.8333333
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: -7159147207538092535, guid: 77b28c6c6ab43ee42a0a6a685eecdfd3, type: 3}
+          animatorState: Combo_N3
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 9
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 14
+    lungeDistance: 0.3
+    lungeEnd:
+      phase: 0
+      at: 0.6666667
+    hit:
+      damage: 10
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
+    extraHits: []
+    stunFrames: 30
+    knockbackDistance: 0.4
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  n4:
+    move:
+      startupFrames: 7
+      activeFrames: 6
+      recoveryFrames: 30
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: -4399273342987864829, guid: 43c349fdef97310458e035fe34311a78, type: 3}
+          animatorState: Combo_N4
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 9
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 14
+    lungeDistance: 0.3
+    lungeEnd:
+      phase: 0
+      at: 0.6666667
+    hit:
+      damage: 15
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
+    extraHits: []
+    stunFrames: 30
+    knockbackDistance: 0.4
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  strong:
+    move:
+      startupFrames: 15
+      activeFrames: 10
+      recoveryFrames: 30
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 8
+      animation:
+        segments:
+        - clip: {fileID: -7159147207538092535, guid: 77b28c6c6ab43ee42a0a6a685eecdfd3, type: 3}
+          animatorState: Combo_S
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 9
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 14
+    lungeDistance: 0.3
+    lungeEnd:
+      phase: 1
+      at: 0.23076923
+    hit:
+      damage: 25
+      hitboxCenter: {x: 0, y: -0.5, z: 1.3}
+      hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
+    extraHits: []
+    stunFrames: 48
+    knockbackDistance: 0.5
+    knockbackFrames: 20
+    launchHeight: 2
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  ns:
+    move:
+      startupFrames: 15
+      activeFrames: 10
+      recoveryFrames: 40
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 0.46666667
+      - type: 0
+        start:
+          phase: 1
+          at: 0.46666667
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: -6801244318278507125, guid: 83fc6f49dda8d824db2e493ed1989e51, type: 3}
+          animatorState: Combo_NS
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 34
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 49
+    lungeDistance: 0.3
+    lungeEnd:
+      phase: 0
+      at: 0.1764706
+    hit:
+      damage: 15
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 2.4, y: 1.5, z: 1.6}
+    extraHits:
+    - damage: 15
+      hitboxCenter: {x: 0, y: -0.35, z: -1.1}
+      hitboxSize: {x: 2.4, y: 1.5, z: 1.6}
+    stunFrames: 30
+    knockbackDistance: 0.4
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 180
+    endTurnFrom:
+      phase: 2
+      at: 0
+  nns:
+    move:
+      startupFrames: 22
+      activeFrames: 10
+      recoveryFrames: 40
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 8
+      animation:
+        segments:
+        - clip: {fileID: 9211402040674424044, guid: 5ef18acd5851fc64e9ad8a8b15b832d9, type: 3}
+          animatorState: Combo_NNS
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 39
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 49
+    lungeDistance: 1.2
+    lungeEnd:
+      phase: 2
+      at: 0
+    hit:
+      damage: 20
+      hitboxCenter: {x: 0, y: -0.5, z: 1.3}
+      hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
+    extraHits: []
+    stunFrames: 60
+    knockbackDistance: 2.5
+    knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  nnns:
+    move:
+      startupFrames: 19
+      activeFrames: 45
+      recoveryFrames: 40
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 0.20833333
+      - type: 0
+        start:
+          phase: 1
+          at: 0.8125
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: 1368166316458160051, guid: 7ca0a8189d0056e42bbfae01346c1b19, type: 3}
+          animatorState: Combo_NNNS
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 19
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 67
+    lungeDistance: 2
+    lungeEnd:
+      phase: 2
+      at: 0
+    hit:
+      damage: 20
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 2.4, y: 1.5, z: 1.6}
+    extraHits:
+    - damage: 20
+      hitboxCenter: {x: 0, y: -0.35, z: 1.1}
+      hitboxSize: {x: 2.4, y: 1.5, z: 1.6}
+    stunFrames: 30
+    knockbackDistance: 2
+    knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  airAttack1:
+    move:
+      startupFrames: 7
+      activeFrames: 5
+      recoveryFrames: 10
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      - type: 1
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: 7338786698382963493, guid: 0bbc007228a8beb41be7696ddf8c0033, type: 3}
+          animatorState: Combo_Air1
+          stateSpeed: 1
+        - clip: {fileID: 7338786698382963493, guid: 62fc62c0e3065f24cb61ed82026d2de2, type: 3}
+          animatorState: Combo_Air1_Rec
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 15
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 25
+    lungeDistance: 1
+    lungeEnd:
+      phase: 1
+      at: 0.6
+    hit:
+      damage: 10
+      hitboxCenter: {x: 0, y: -0.7, z: 1.1}
+      hitboxSize: {x: 2.2, y: 2.4, z: 1.6}
+    extraHits: []
+    stunFrames: 30
+    knockbackDistance: 0.3
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 24
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  airAttack2:
+    move:
+      startupFrames: 7
+      activeFrames: 5
+      recoveryFrames: 10
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      - type: 1
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 4
+      animation:
+        segments:
+        - clip: {fileID: -1491342765335961412, guid: 2dede42786673fe41b086f2d0b93f05f, type: 3}
+          animatorState: Combo_Air2
+          stateSpeed: 1
+        - clip: {fileID: -1491342765335961412, guid: 9b016c7fbbe92bd41bb8677be72899e8, type: 3}
+          animatorState: Combo_Air2_Rec
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 12
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 22
+    lungeDistance: 0.2
+    lungeEnd:
+      phase: 0
+      at: 0.42857143
+    hit:
+      damage: 12
+      hitboxCenter: {x: 0, y: -0.7, z: 1.1}
+      hitboxSize: {x: 2.2, y: 2.4, z: 1.6}
+    extraHits: []
+    stunFrames: 30
+    knockbackDistance: 0.3
+    knockbackFrames: 10
+    launchHeight: 0
+    airHoldFrames: 24
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  dashAttack:
+    move:
+      startupFrames: 9
+      activeFrames: 9
+      recoveryFrames: 40
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 5
+      animation:
+        segments:
+        - clip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+          animatorState: DashAttack
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 5.17
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 10.34
+    lungeDistance: 1.5
+    lungeEnd:
+      phase: 1
+      at: 0.33333334
+    hit:
+      damage: 20
+      hitboxCenter: {x: 0.45, y: 0, z: 0.65}
+      hitboxSize: {x: 2.5, y: 1.2, z: 2.3}
+    extraHits: []
+    stunFrames: 42
+    knockbackDistance: 2.5
+    knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 0
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  plunge:
+    move:
+      startupFrames: 3
+      activeFrames: 6
+      recoveryFrames: 36
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 10
+      animation:
+        segments:
+        - clip: {fileID: 7400000, guid: 15c7476fdc371824aa87f6dc86ee0c85, type: 2}
+          animatorState: Plunge_Slam
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 1
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 4
+    lungeDistance: 0
+    lungeEnd:
+      phase: 0
+      at: 0
+    hit:
+      damage: 20
+      hitboxCenter: {x: 0, y: 1, z: 0.3}
+      hitboxSize: {x: 3.4, y: 4.2, z: 3.4}
+    extraHits: []
+    stunFrames: 60
+    knockbackDistance: 2.5
+    knockbackFrames: 20
+    launchHeight: 0
+    airHoldFrames: 0
+    slamsAirborne: 1
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  inputBufferFrames: 15
+  attackCrossfadeFrames: 3
+  recoveryCrossfadeFrames: 6
+  exitCrossfadeFrames: 9

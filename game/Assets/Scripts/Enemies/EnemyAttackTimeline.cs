@@ -59,6 +59,27 @@ namespace Game.Enemies
             }
         }
 
+        /// <summary>
+        /// How far the wind-up has run, 0..1: 0 outside a swing, rising through the wind-up, 1 from the
+        /// first active frame to the end of recovery. Drives telegraph visuals.
+        /// </summary>
+        public float WindUpProgress
+        {
+            get
+            {
+                switch (Phase)
+                {
+                    case EnemyAttackPhase.WindUp:
+                        return _settings.WindUp > 0f ? Math.Min(1f, Math.Max(0f, ElapsedInPhase / _settings.WindUp)) : 1f;
+                    case EnemyAttackPhase.Active:
+                    case EnemyAttackPhase.Recovery:
+                        return 1f;
+                    default:
+                        return 0f;
+                }
+            }
+        }
+
         /// <summary>Phase of the running swing as a move phase, or <see cref="MovePhase.None"/> between swings.</summary>
         public MovePhase CurrentPhase
         {

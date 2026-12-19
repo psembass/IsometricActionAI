@@ -7,15 +7,21 @@ namespace Game.Tests.EditMode.Combat.Moves
     /// <summary>EditMode coverage for the "Invalid move data is rejected" requirement.</summary>
     public sealed class MoveValidatorTests
     {
-        private static MoveData Valid(params MoveWindow[] windows)
+        // Windows are given as frames and stored as the phase points that resolve to them.
+        private static MoveData Valid(params (MoveWindowType type, int start, int end)[] windows)
         {
-            return new MoveData
+            var move = new MoveData
             {
                 startupFrames = 14,
                 activeFrames = 3,
                 recoveryFrames = 61,
-                windows = new List<MoveWindow>(windows),
             };
+            foreach ((MoveWindowType type, int start, int end) in windows)
+            {
+                move.windows.Add(MoveWindow.FromFrames(move, type, start, end));
+            }
+
+            return move;
         }
 
         private static void AssertRejected(MoveData move, string field)
@@ -31,9 +37,9 @@ namespace Game.Tests.EditMode.Combat.Moves
         public void ValidMoveWithWindowsIsAccepted()
         {
             MoveData move = Valid(
-                new MoveWindow(MoveWindowType.Hit, 14, 17),
-                new MoveWindow(MoveWindowType.Chain, 12, 54),
-                new MoveWindow(MoveWindowType.Cancel, 0, 78));
+                (MoveWindowType.Hit, 14, 17),
+                (MoveWindowType.Chain, 12, 54),
+                (MoveWindowType.Cancel, 0, 78));
 
             Assert.IsNull(MoveValidator.Validate("Attack1", move));
         }
@@ -89,7 +95,7 @@ namespace Game.Tests.EditMode.Combat.Moves
         [Test]
         public void ZeroActiveWithHitWindowIsRejected()
         {
-            MoveData move = Valid(new MoveWindow(MoveWindowType.Hit, 14, 14));
+            MoveData move = Valid((MoveWindowType.Hit, 14, 14));
             move.activeFrames = 0;
             AssertRejected(move, "activeFrames");
         }
@@ -97,7 +103,7 @@ namespace Game.Tests.EditMode.Combat.Moves
         [Test]
         public void ZeroActiveWithoutHitWindowIsAccepted()
         {
-            MoveData move = Valid(new MoveWindow(MoveWindowType.Chain, 12, 54));
+            MoveData move = Valid((MoveWindowType.Chain, 12, 54));
             move.activeFrames = 0;
 
             Assert.IsNull(MoveValidator.Validate("Attack1", move));
@@ -106,45 +112,45 @@ namespace Game.Tests.EditMode.Combat.Moves
         [Test]
         public void WindowStartingAfterItsEndIsRejected()
         {
-            AssertRejected(Valid(new MoveWindow(MoveWindowType.Chain, 30, 20)), "Chain window startFrame");
+            AssertRejected(Valid((MoveWindowType.Chain, 30, 20)), "Chain window start");
         }
 
         [Test]
         public void WindowWithNegativeStartIsRejected()
         {
-            AssertRejected(Valid(new MoveWindow(MoveWindowType.Cancel, -1, 20)), "Cancel window startFrame");
+            AssertRejected(Valid((MoveWindowType.Cancel, -1, 20)), "Cancel window start position");
         }
 
         [Test]
         public void WindowEndingPastTheLastFrameIsRejected()
         {
             // 14 + 3 + 61 = 78 frames, so an end of 80 is past the move.
-            AssertRejected(Valid(new MoveWindow(MoveWindowType.Chain, 12, 80)), "Chain window endFrame");
+            AssertRejected(Valid((MoveWindowType.Chain, 12, 80)), "Chain window end position");
         }
 
         [Test]
         public void WindowEndingExactlyAtTheLastFrameIsAccepted()
         {
-            Assert.IsNull(MoveValidator.Validate("Attack1", Valid(new MoveWindow(MoveWindowType.Cancel, 0, 78))));
+            Assert.IsNull(MoveValidator.Validate("Attack1", Valid((MoveWindowType.Cancel, 0, 78))));
         }
 
         [Test]
         public void HitWindowStartingBeforeActiveIsRejected()
         {
             // Active is frames 14-17; the window runs 12-17.
-            AssertRejected(Valid(new MoveWindow(MoveWindowType.Hit, 12, 17)), "Hit window startFrame");
+            AssertRejected(Valid((MoveWindowType.Hit, 12, 17)), "Hit window start (frame 12)");
         }
 
         [Test]
         public void HitWindowEndingAfterActiveIsRejected()
         {
-            AssertRejected(Valid(new MoveWindow(MoveWindowType.Hit, 14, 18)), "Hit window endFrame");
+            AssertRejected(Valid((MoveWindowType.Hit, 14, 18)), "Hit window end (frame 18)");
         }
 
         [Test]
         public void FirstHitWindowNotOnFirstActiveFrameIsRejected()
         {
-            AssertRejected(Valid(new MoveWindow(MoveWindowType.Hit, 15, 17)), "startFrame");
+            AssertRejected(Valid((MoveWindowType.Hit, 15, 17)), "start (frame 15)");
         }
 
         [Test]

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Game.Combat
@@ -21,10 +22,16 @@ namespace Game.Combat
 
         [SerializeField] private LayerMask hitMask = ~0;
 
+        [Tooltip("Optional. Raises the damage of the counter attack after a parry. Found on this object when empty.")]
+        [SerializeField] private PlayerGuard guard;
+
         [Tooltip("Most colliders one overlap query can return. Extra colliders are ignored with a one-time warning.")]
         [SerializeField, Min(1)] private int maxColliders = 16;
 
         private HitScanner _scanner;
+
+        /// <summary>Raised in LateUpdate with how many targets one hit window of the player's attack removed HP from. Never raised with 0.</summary>
+        public event Action<int> EnemiesDamaged;
 
         private void Awake()
         {
@@ -45,6 +52,11 @@ namespace Game.Combat
                 self = GetComponent<HealthComponent>();
             }
 
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
+            }
+
             _scanner = new HitScanner(maxColliders, name, this);
         }
 
@@ -57,20 +69,28 @@ namespace Game.Combat
             }
 
             AttackStepConfig stepConfig = combat.Timings.GetStep(step);
-            AttackHitConfig hit = stepConfig.hit;
+            AttackHitConfig hit = stepConfig.GetHit(combat.HitIndexThisTick);
             var attacker = new AttackerInfo(team, self != null ? self.Health : null);
-            _scanner.Scan(
+            int damaged = _scanner.Scan(
                 transform.TransformPoint(hit.hitboxCenter),
                 hit.hitboxSize * 0.5f,
                 transform.rotation,
                 hitMask,
                 attacker,
-                combat.HitSwingIdThisTick,
-                hit.damage,
+                combat.HitWindowIdThisTick, // each hit window is its own swing: a target is hit once per window
+                guard != null ? guard.DamageFor(combat.HitSwingIdThisTick, hit.damage) : hit.damage,
                 gameObject,
                 stepConfig.StunSeconds,
                 stepConfig.move.hitstopFrames,
-                combat.Hitstop);
+                combat.Hitstop,
+                stepConfig.knockbackDistance,
+                stepConfig.KnockbackSeconds,
+                stepConfig.Air);
+
+            if (damaged > 0)
+            {
+                EnemiesDamaged?.Invoke(damaged);
+            }
         }
 
 #if UNITY_EDITOR
@@ -80,6 +100,7 @@ namespace Game.Combat
             new Color(1f, 0.55f, 0.1f),
             new Color(1f, 0.2f, 0.8f),
             new Color(0.2f, 0.8f, 1f),
+            new Color(1f, 0.25f, 0.2f),
         };
 
         // Selected, outside or inside Play mode: the outline of each attack's hitbox.
@@ -92,16 +113,20 @@ namespace Game.Combat
             }
 
             Gizmos.matrix = transform.localToWorldMatrix;
-            for (int step = 1; step <= ComboTimings.DashAttackStep; step++)
+            for (int step = 1; step <= ComboTimings.LastStep; step++)
             {
-                AttackHitConfig hit = timings.GetStep(step).hit;
-                if (!timings.GetStep(step).HasHitWindow)
+                if (!timings.HasStep(step) || !timings.GetStep(step).HasHitWindow)
                 {
                     continue;
                 }
 
-                Gizmos.color = AttackColors[step - 1];
-                Gizmos.DrawWireCube(hit.hitboxCenter, hit.hitboxSize);
+                AttackStepConfig config = timings.GetStep(step);
+                Gizmos.color = AttackColors[(step - 1) % AttackColors.Length];
+                for (int i = 0; i < config.HitCount; i++)
+                {
+                    AttackHitConfig hit = config.GetHit(i);
+                    Gizmos.DrawWireCube(hit.hitboxCenter, hit.hitboxSize);
+                }
             }
         }
 
@@ -119,7 +144,7 @@ namespace Game.Combat
                 return;
             }
 
-            AttackHitConfig hit = combat.Timings.GetStep(step).hit;
+            AttackHitConfig hit = combat.Timings.GetStep(step).GetHit(combat.HitIndexThisTick);
             Gizmos.matrix = transform.localToWorldMatrix;
             Gizmos.color = new Color(1f, 0.1f, 0.1f, 0.4f);
             Gizmos.DrawCube(hit.hitboxCenter, hit.hitboxSize);

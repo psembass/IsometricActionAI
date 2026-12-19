@@ -14,14 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAttackConfig
   damage: 25
   swing:
-    startupFrames: 48
-    activeFrames: 11
+    startupFrames: 40
+    activeFrames: 10
     recoveryFrames: 84
     windows:
     - type: 0
-      startFrame: 48
-      endFrame: 59
-    hitstopFrames: 0
+      start:
+        phase: 1
+        at: 0
+      end:
+        phase: 1
+        at: 1
+    hitstopFrames: 8
     animation:
       segments:
       - clip: {fileID: 7400000, guid: abd937aa8ef3ee04dada1c73833a7855, type: 3}

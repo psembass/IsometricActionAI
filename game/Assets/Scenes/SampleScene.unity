@@ -664,7 +664,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Runtime::Game.UI.HealthBarView
   target: {fileID: 2000043789}
   fill: {fileID: 1732790989}
-  label: {fileID: 792590503}
+  slotStart: 0.135
+  slotEnd: 0.854
 --- !u!114 &637853826
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2308,8 +2309,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Game.Runtime::Game.UI.DeathPromptView
   panel: {fileID: 1956029297}
+  title: {fileID: 0}
   restartButton: {fileID: 647777994}
   inputActions: {fileID: 0}
+  gameOverTitle: Game Over
+  victoryTitle: Thank you for playing
 --- !u!1 &1955094932
 GameObject:
   m_ObjectHideFlags: 0
@@ -2574,6 +2578,7 @@ MonoBehaviour:
   combat: {fileID: 0}
   mobility: {fileID: 0}
   stun: {fileID: 2000043793}
+  guard: {fileID: 0}
 --- !u!143 &2000043779
 CharacterController:
   m_ObjectHideFlags: 0
@@ -2630,6 +2635,12 @@ MonoBehaviour:
   animator: {fileID: 0}
   maxSpeed: 6
   dashAttackClip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
+  plungeAirCrossfade: 0.06
+  plungeDiveCrossfade: 0.05
+  guard: {fileID: 0}
+  guardHoldSeconds: 0.3
+  parryReplaySeconds: 0.08
+  parryReplaySpeed: 2
   hitClip: {fileID: -8329453844697678848, guid: e586d8163e59cd44984f2ef44968a113, type: 3}
   stun: {fileID: 2000043793}
   combat: {fileID: 0}
@@ -2652,8 +2663,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3189fdaf744521947a3e34bd6b4c5aa1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Runtime::Game.Combat.PlayerCombat
-  config: {fileID: 11400000, guid: dd9f14c53362b134282772987ce6a1ee, type: 2}
+  config: {fileID: 11400000, guid: 6cf8b1c446d72e144bc879831098cd95, type: 2}
   inputActions: {fileID: 0}
+  hitstop: {fileID: 0}
+  health: {fileID: 0}
 --- !u!114 &2000043786
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2672,6 +2685,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  guard: {fileID: 0}
   maxColliders: 16
 --- !u!114 &2000043787
 MonoBehaviour:
@@ -2772,6 +2786,10 @@ MonoBehaviour:
   combat: {fileID: 0}
   health: {fileID: 0}
   stun: {fileID: 2000043793}
+  magnetMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  maxMagnetColliders: 32
 --- !u!114 &2000043793
 MonoBehaviour:
   m_ObjectHideFlags: 0

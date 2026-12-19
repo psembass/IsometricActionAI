@@ -19,15 +19,27 @@ MonoBehaviour:
       recoveryFrames: 55
       windows:
       - type: 0
-        startFrame: 14
-        endFrame: 17
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 0.33333334
       - type: 2
-        startFrame: 0
-        endFrame: 78
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
       - type: 1
-        startFrame: 12
-        endFrame: 54
-      hitstopFrames: 0
+        start:
+          phase: 2
+          at: 0
+        end:
+          phase: 2
+          at: 0.56363636
+      hitstopFrames: 4
       animation:
         segments:
         - clip: {fileID: -6525847965483623856, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -46,12 +58,21 @@ MonoBehaviour:
           segmentIndex: 1
           sourceFrame: 0
     lungeDistance: 0.3
-    lungeFrames: 6
+    lungeEnd:
+      phase: 0
+      at: 0.42857143
     hit:
       damage: 10
       hitboxCenter: {x: 0, y: -0.35, z: 1.1}
       hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
+    extraHits: []
     stunFrames: 30
+    knockbackDistance: 0.4
+    knockbackFrames: 10
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
   attack2:
     move:
       startupFrames: 14
@@ -59,15 +80,27 @@ MonoBehaviour:
       recoveryFrames: 58
       windows:
       - type: 0
-        startFrame: 14
-        endFrame: 17
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 0.23076923
       - type: 2
-        startFrame: 0
-        endFrame: 85
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
       - type: 1
-        startFrame: 15
-        endFrame: 60
-      hitstopFrames: 0
+        start:
+          phase: 2
+          at: 0
+        end:
+          phase: 2
+          at: 0.5689655
+      hitstopFrames: 4
       animation:
         segments:
         - clip: {fileID: -8608144336197457821, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -86,12 +119,21 @@ MonoBehaviour:
           segmentIndex: 1
           sourceFrame: 0
     lungeDistance: 0.3
-    lungeFrames: 6
+    lungeEnd:
+      phase: 0
+      at: 0.42857143
     hit:
       damage: 10
       hitboxCenter: {x: 0, y: -0.35, z: 1.1}
       hitboxSize: {x: 1.8, y: 1.5, z: 1.4}
+    extraHits: []
     stunFrames: 30
+    knockbackDistance: 0.5
+    knockbackFrames: 10
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
   attack3:
     move:
       startupFrames: 39
@@ -99,12 +141,20 @@ MonoBehaviour:
       recoveryFrames: 55
       windows:
       - type: 0
-        startFrame: 39
-        endFrame: 44
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 0.8333333
       - type: 2
-        startFrame: 0
-        endFrame: 100
-      hitstopFrames: 0
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 8
       animation:
         segments:
         - clip: {fileID: 6926879671862455652, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -120,12 +170,21 @@ MonoBehaviour:
           segmentIndex: 0
           sourceFrame: 18
     lungeDistance: 0.5
-    lungeFrames: 9
+    lungeEnd:
+      phase: 0
+      at: 0.23076923
     hit:
       damage: 25
       hitboxCenter: {x: 0, y: -0.5, z: 1.3}
       hitboxSize: {x: 2.4, y: 1.2, z: 1.8}
+    extraHits: []
     stunFrames: 48
+    knockbackDistance: 2.2
+    knockbackFrames: 20
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
   dashAttack:
     move:
       startupFrames: 9
@@ -133,12 +192,20 @@ MonoBehaviour:
       recoveryFrames: 48
       windows:
       - type: 0
-        startFrame: 9
-        endFrame: 18
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
       - type: 2
-        startFrame: 0
-        endFrame: 66
-      hitstopFrames: 0
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 5
       animation:
         segments:
         - clip: {fileID: 1302547661553217724, guid: 5883e2ac61bd85b48bc6e3e36bfa36c3, type: 3}
@@ -154,12 +221,72 @@ MonoBehaviour:
           segmentIndex: 0
           sourceFrame: 10.34
     lungeDistance: 1.5
-    lungeFrames: 12
+    lungeEnd:
+      phase: 1
+      at: 0.33333334
     hit:
       damage: 20
       hitboxCenter: {x: 0.45, y: 0, z: 0.65}
       hitboxSize: {x: 2.5, y: 1.2, z: 2.3}
+    extraHits: []
     stunFrames: 42
+    knockbackDistance: 2.5
+    knockbackFrames: 20
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
+  plunge:
+    move:
+      startupFrames: 3
+      activeFrames: 6
+      recoveryFrames: 36
+      windows:
+      - type: 0
+        start:
+          phase: 1
+          at: 0
+        end:
+          phase: 1
+          at: 1
+      - type: 2
+        start:
+          phase: 0
+          at: 0
+        end:
+          phase: 2
+          at: 1
+      hitstopFrames: 10
+      animation:
+        segments:
+        - clip: {fileID: 7400000, guid: 15c7476fdc371824aa87f6dc86ee0c85, type: 2}
+          animatorState: Plunge_Slam
+          stateSpeed: 1
+        startup:
+          segmentIndex: 0
+          sourceFrame: 0
+        active:
+          segmentIndex: 0
+          sourceFrame: 1
+        recovery:
+          segmentIndex: 0
+          sourceFrame: 4
+    lungeDistance: 0
+    lungeEnd:
+      phase: 0
+      at: 0
+    hit:
+      damage: 35
+      hitboxCenter: {x: 0, y: -0.4, z: 0.3}
+      hitboxSize: {x: 3.4, y: 1.4, z: 3.4}
+    extraHits: []
+    stunFrames: 60
+    knockbackDistance: 2.5
+    knockbackFrames: 20
+    endTurnDegrees: 0
+    endTurnFrom:
+      phase: 0
+      at: 0
   inputBufferFrames: 15
   attackCrossfadeFrames: 3
   recoveryCrossfadeFrames: 6

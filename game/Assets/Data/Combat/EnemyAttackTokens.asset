@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faf6fa2308af9694bbf97c925231d95e, type: 3}
+  m_Name: EnemyAttackTokens
+  m_EditorClassIdentifier: Game.Runtime::Game.Enemies.EnemyAttackTokens
+  maxAttackers: 2
+  minStartSpacing: 0.45
+  maxHoldSeconds: 3.5
+  unusedSlotSeconds: 0.6
+  minHitGap: 0.7
+  breathSeconds: 0.9
+  frontArcDegrees: 150
+  behindEngageDelay: 3

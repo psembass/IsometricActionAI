@@ -105,11 +105,31 @@ namespace Game.Tests.EditMode.Combat
         // ---- 2.2 Chain windows and the buffer ----
 
         [Test]
-        public void PressInWindowChainsImmediately()
+        public void PressInWindowDuringTheAttackChainsWhenTheAttackEnds()
         {
             var (machine, log) = Create();
             machine.PressAttack();
             machine.Tick(0.30f);
+
+            machine.PressAttack(); // inside the 0.20-0.80 s window, but Attack1's attack state runs to 0.417 s
+            Assert.AreEqual(Attack1, machine.State);
+            Assert.IsTrue(machine.HasBufferedPress);
+
+            machine.Tick(25f / 60f - 0.30f);
+
+            Assert.AreEqual(Attack2, machine.State);
+            Assert.AreEqual(0f, machine.Elapsed, Tolerance);
+            CollectionAssert.AreEqual(new[] { 1, 2 }, log.AttackSteps);
+            CollectionAssert.DoesNotContain(log.To, Recovery1);
+        }
+
+        [Test]
+        public void PressInWindowDuringTheRecoveryChainsImmediately()
+        {
+            var (machine, log) = Create();
+            machine.PressAttack();
+            machine.Tick(0.50f);
+            Assert.AreEqual(Recovery1, machine.State);
 
             machine.PressAttack();
 
@@ -125,7 +145,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             machine.Tick(0.30f);
             machine.PressAttack();
-            machine.Tick(0.6f);
+            machine.Tick(0.7f); // Attack2 runs from 0.417 s to 0.967 s
 
             CollectionAssert.DoesNotContain(log.To, Recovery1);
             Assert.AreEqual(Recovery2, machine.State);
@@ -135,11 +155,7 @@ namespace Game.Tests.EditMode.Combat
         public void FullChainOnlyPlaysAttack3Recovery()
         {
             var (machine, log) = Create();
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
+            ChainToAttack3(machine);
             Assert.AreEqual(Attack3, machine.State);
 
             machine.Tick(0.76f);
@@ -151,21 +167,21 @@ namespace Game.Tests.EditMode.Combat
         }
 
         [Test]
-        public void EarlyPressInBufferChainsAtWindowStart()
+        public void EarlyPressInBufferChainsWhenTheAttackEnds()
         {
             var (machine, _) = Create();
             machine.PressAttack();
             machine.Tick(0.05f);
-            machine.PressAttack();
+            machine.PressAttack(); // 0.15 s before the window opens at 0.20 s: within the buffer
             Assert.AreEqual(Attack1, machine.State, "a buffered press does not chain yet");
             Assert.IsTrue(machine.HasBufferedPress);
 
-            machine.Tick(0.14f);
-            Assert.AreEqual(Attack1, machine.State, "0.19 s is still before the window");
+            machine.Tick(0.36f);
+            Assert.AreEqual(Attack1, machine.State, "0.41 s: the window is open, but the attack state runs to 0.417 s");
 
             machine.Tick(0.03f);
             Assert.AreEqual(Attack2, machine.State);
-            Assert.AreEqual(0.02f, machine.Elapsed, Tolerance, "Attack2 started at exactly 0.20 s and carried the overshoot");
+            Assert.AreEqual(0.44f - 25f / 60f, machine.Elapsed, Tolerance, "Attack2 started at the attack end and carried the overshoot");
             Assert.IsFalse(machine.HasBufferedPress);
         }
 
@@ -177,7 +193,7 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.05f);
             machine.PressAttack();
 
-            machine.Tick(0.15f);
+            machine.Tick(25f / 60f - 0.05f);
 
             Assert.AreEqual(Attack2, machine.State);
         }
@@ -194,8 +210,8 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.05f);
             machine.PressAttack();
 
-            machine.Tick(0.05f);
-            machine.Tick(0.05f);
+            machine.Tick(0.20f);
+            machine.Tick(0.20f); // past Attack1's attack end at 0.417 s
 
             Assert.AreEqual(Attack2, machine.State);
             CollectionAssert.AreEqual(new[] { 1, 2 }, log.AttackSteps);
@@ -249,11 +265,7 @@ namespace Game.Tests.EditMode.Combat
         public void Attack3IgnoresPresses()
         {
             var (machine, log) = Create();
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
+            ChainToAttack3(machine);
 
             // 10 x 0.07 s = 0.70 s, so every press lands inside the 0.75 s Attack3.
             for (int i = 0; i < 10; i++)
@@ -274,11 +286,7 @@ namespace Game.Tests.EditMode.Combat
         public void PressDuringAttack3RecoveryStartsAttack1()
         {
             var (machine, log) = Create();
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
+            ChainToAttack3(machine);
             machine.Tick(1.05f);
             Assert.AreEqual(Recovery3, machine.State);
 
@@ -296,7 +304,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             machine.Tick(0.30f);
             machine.PressAttack();
-            machine.Tick(0.60f);
+            machine.Tick(0.70f); // Attack2 runs from 0.417 s to 0.967 s
             Assert.AreEqual(Recovery2, machine.State);
             machine.Tick(1.0f);
             Assert.AreEqual(Idle, machine.State);
@@ -416,7 +424,7 @@ namespace Game.Tests.EditMode.Combat
             machine.PressAttack();
             machine.Tick(0.30f);
             machine.PressAttack();
-            machine.Tick(0.1f);
+            machine.Tick(0.2f); // Attack2 started at 0.417 s
             Assert.AreEqual(Attack2, machine.State);
 
             Assert.IsTrue(machine.TryCancel());
@@ -483,11 +491,7 @@ namespace Game.Tests.EditMode.Combat
             // Attack3's only Cancel window is its recovery (frames 45-100).
             var attack3 = TestTimings.Attack3.WithCancel((45, 100));
             var (machine, log) = Create(TestTimings.With(attack3: attack3));
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
+            ChainToAttack3(machine);
             machine.Tick(0.1f); // frame 6 of Attack3: startup
             Assert.AreEqual(Attack3, machine.State);
 
@@ -503,11 +507,7 @@ namespace Game.Tests.EditMode.Combat
         {
             var attack3 = TestTimings.Attack3.WithCancel((45, 100));
             var (machine, _) = Create(TestTimings.With(attack3: attack3));
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
+            ChainToAttack3(machine);
             machine.Tick(0.76f); // 0.76 s = frame 45.6, so the recovery has begun
             Assert.AreEqual(Recovery3, machine.State);
 
@@ -563,11 +563,7 @@ namespace Game.Tests.EditMode.Combat
             // The design table's Attack3: 39 startup, 6 active, 55 recovery. Frame 50 is in the recovery (it starts at 45).
             var attack3 = TestTimings.Step(39, 6, 55, -1, -1, 0.5f, 9);
             var (machine, log) = Create(TestTimings.With(attack3: attack3));
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
-            machine.Tick(0.30f);
-            machine.PressAttack();
+            ChainToAttack3(machine);
             machine.Tick(50f / 60f);
             Assert.AreEqual(Recovery3, machine.State);
 
@@ -635,13 +631,27 @@ namespace Game.Tests.EditMode.Combat
             machine.Tick(0.30f);
             machine.PressAttack();
 
-            // One large tick spans the rest of Attack2's lunge, so the total is exact.
-            machine.Tick(0.2f);
+            // One large tick reaches Attack2's start at 0.417 s and spans its whole lunge, so the total is exact.
+            machine.Tick(0.25f);
 
             Assert.AreEqual(0.3f, machine.LungeDistanceThisTick, 1e-5f);
         }
 
         // ---- helpers ----
+
+        /// <summary>
+        /// Presses through Attack1 and Attack2 the quickest way, each press inside the chain window during the
+        /// attack state, and returns as Attack3 starts: at Attack1's attack end (0.417 s) plus Attack2's (0.55 s).
+        /// </summary>
+        private static void ChainToAttack3(ComboStateMachine machine)
+        {
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick(0.30f);
+            machine.PressAttack();
+            machine.Tick((25f + 33f) / 60f - 0.60f);
+        }
 
         private static (ComboStateMachine machine, EventLog log) Create(ComboTimings timings = null)
         {

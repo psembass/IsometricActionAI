@@ -115,3 +115,7 @@ InitTestScene*.unity*
 # Third-party art (Unity Asset Store, not redistributed)
 /game/Assets/Art/[Tt]hirdparty/
 /game/Assets/Art/[Tt]hirdparty.meta
+
+# Python bytecode (Blender tool scripts)
+__pycache__/
+*.pyc

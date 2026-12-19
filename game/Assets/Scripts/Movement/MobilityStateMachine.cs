@@ -12,6 +12,18 @@ namespace Game.Movement
         Rising = 3,
         Falling = 4,
         Landing = 5,
+
+        /// <summary>
+        /// Downward air attack: hangs for the plunge hang, then dives at the plunge speed until grounded, where
+        /// it ends with <see cref="MobilityStateMachine.PlungeLandedThisTick"/> (the slam is a combo attack).
+        /// </summary>
+        Plunge = 6,
+
+        /// <summary>
+        /// An air attack of the combo runs: the player moves down at the air attack fall speed (0 hangs) until the
+        /// combo ends it (back to Falling), a plunge starts, or the ground ends it. Once per jump.
+        /// </summary>
+        AirAttack = 7,
     }
 
     /// <summary>
@@ -32,6 +44,12 @@ namespace Game.Movement
         private MobilityPhase _phase = MobilityPhase.None;
         private float _elapsed;
         private bool _stopped;
+
+        // Set when a jump's air combo starts; the next jump clears it.
+        private bool _airAttackUsed;
+
+        // Meters the current dash covers: the dash distance, or less when the magnet stops it in front of an enemy.
+        private float _dashDistance;
 
         public MobilityStateMachine(MobilityTimings timings)
         {
@@ -70,6 +88,69 @@ namespace Game.Movement
         /// <summary>True while the dash's movement or the jump's rising and falling phases are active.</summary>
         public bool IsAirborne => _phase == MobilityPhase.Rising || _phase == MobilityPhase.Falling;
 
+        /// <summary>True only on the tick a plunge touched the ground and ended.</summary>
+        public bool PlungeLandedThisTick { get; private set; }
+
+        /// <summary>
+        /// The vertical velocity the plunge imposes this tick (0 while hanging, minus the plunge speed while
+        /// diving), or null outside a plunge.
+        /// </summary>
+        public float? PlungeVerticalVelocity =>
+            _phase == MobilityPhase.Plunge ? (_elapsed < _timings.PlungeHang ? 0f : -_timings.PlungeSpeed) : (float?)null;
+
+        /// <summary>True only on the tick the ground ended an air attack.</summary>
+        public bool AirAttackLandedThisTick { get; private set; }
+
+        /// <summary>
+        /// The vertical velocity the plunge or an air attack imposes this tick, without gravity, or null when
+        /// neither runs and gravity applies.
+        /// </summary>
+        public float? HeldVerticalVelocity =>
+            _phase == MobilityPhase.AirAttack ? -_timings.AirAttackFallSpeed : PlungeVerticalVelocity;
+
+        /// <summary>True when <see cref="TryAirAttack"/> would start an air attack now.</summary>
+        public bool CanAirAttack => !_stopped && IsAirborne && !_airAttackUsed;
+
+        /// <summary>
+        /// Starts the AirAttack phase from Rising or Falling, once per jump. Returns false, and changes nothing,
+        /// when the jump already used its air combo, the player is not airborne from a jump, or the machine stopped.
+        /// </summary>
+        public bool TryAirAttack()
+        {
+            if (!CanAirAttack)
+            {
+                return false;
+            }
+
+            _airAttackUsed = true;
+            SetPhase(MobilityPhase.AirAttack);
+            return true;
+        }
+
+        /// <summary>Ends the AirAttack phase and falls on from this height. Does nothing in any other phase.</summary>
+        public void EndAirAttack()
+        {
+            if (_phase == MobilityPhase.AirAttack)
+            {
+                SetPhase(MobilityPhase.Falling);
+            }
+        }
+
+        /// <summary>
+        /// Starts a plunge from a jump (rising or falling) or an air attack. False when not airborne from a jump
+        /// or stopped.
+        /// </summary>
+        public bool TryPlunge()
+        {
+            if (_stopped || !(IsAirborne || _phase == MobilityPhase.AirAttack))
+            {
+                return false;
+            }
+
+            SetPhase(MobilityPhase.Plunge);
+            return true;
+        }
+
         /// <summary>True when <see cref="TryDash"/> would start a dash now. Lets the caller cancel a combo first.</summary>
         public bool CanDash => !_stopped && CanStartAction() && CooldownRemaining <= BoundaryEpsilon;
 
@@ -88,11 +169,42 @@ namespace Game.Movement
                 return false;
             }
 
-            DashDirectionVector = DashDirection.Resolve(input, cameraYawDegrees, facingYawDegrees);
+            return StartDash(DashDirection.Resolve(input, cameraYawDegrees, facingYawDegrees), _timings.DashDistance, facingYawDegrees);
+        }
+
+        /// <summary>
+        /// Starts a dash along a given <paramref name="direction"/> that covers at most <paramref name="distance"/>
+        /// meters (clamped to 0..dash distance), for the dash magnet. It moves at the normal dash speed and then
+        /// holds still for the rest of the dash, so the timeline (invulnerability, recovery) is unchanged. Same rules
+        /// as <see cref="TryDash(Vector2, float, float)"/> for when it may start.
+        /// </summary>
+        public bool TryDash(Vector3 direction, float distance, float facingYawDegrees)
+        {
+            if (!CanDash)
+            {
+                return false;
+            }
+
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 1e-8f)
+            {
+                return TryDash(Vector2.zero, 0f, facingYawDegrees);
+            }
+
+            return StartDash(direction.normalized, Math.Max(0f, Math.Min(distance, _timings.DashDistance)), facingYawDegrees);
+        }
+
+        private bool StartDash(Vector3 direction, float distance, float facingYawDegrees)
+        {
+            DashDirectionVector = direction;
+            _dashDistance = distance;
             DashKind = DashDirection.Classify(DashDirectionVector, facingYawDegrees);
             SetPhase(MobilityPhase.Dash);
             return true;
         }
+
+        /// <summary>Meters the current or last dash covers in all.</summary>
+        public float DashTotalDistance => _dashDistance;
 
         /// <summary>
         /// Starts a jump if the player is grounded and not in a dash's movement or airborne, and returns
@@ -106,6 +218,7 @@ namespace Game.Movement
             }
 
             LaunchSpeedThisTick = _timings.LaunchSpeed;
+            _airAttackUsed = false;
             SetPhase(MobilityPhase.Rising);
             return true;
         }
@@ -134,9 +247,18 @@ namespace Game.Movement
             }
 
             // What the dash still owed, for the dash attack to carry on (same speed, same end time).
-            float fraction = Math.Max(1f - Math.Min(_elapsed / _timings.DashDuration, 1f), 0f);
-            DashRemainingSeconds = _timings.DashDuration * fraction;
-            DashRemainingDistance = _timings.DashDistance * fraction;
+            if (IsShortened)
+            {
+                float speed = _timings.DashDistance / _timings.DashDuration;
+                DashRemainingDistance = Math.Max(_dashDistance - Covered(_elapsed), 0f);
+                DashRemainingSeconds = speed > 0f ? Math.Max(_dashDistance / speed - _elapsed, 0f) : 0f;
+            }
+            else
+            {
+                float fraction = Math.Max(1f - Math.Min(_elapsed / _timings.DashDuration, 1f), 0f);
+                DashRemainingSeconds = _timings.DashDuration * fraction;
+                DashRemainingDistance = _timings.DashDistance * fraction;
+            }
 
             EndDashMovement(MobilityPhase.None);
             return true;
@@ -173,8 +295,45 @@ namespace Game.Movement
         {
             DashDisplacementThisTick = Vector3.zero;
             LaunchSpeedThisTick = 0f;
+            PlungeLandedThisTick = false;
+            AirAttackLandedThisTick = false;
             if (!(deltaTime > 0f))
             {
+                return;
+            }
+
+            if (_phase == MobilityPhase.AirAttack)
+            {
+                // Only a fall speed above 0 can reach the ground; then the jump lands as usual.
+                if (grounded)
+                {
+                    AirAttackLandedThisTick = true;
+                    SetPhase(_timings.LandingDuration > 0f ? MobilityPhase.Landing : MobilityPhase.None);
+                }
+                else
+                {
+                    _elapsed += deltaTime;
+                }
+
+                DrainCooldown(deltaTime);
+                return;
+            }
+
+            if (_phase == MobilityPhase.Plunge)
+            {
+                // Grounded only counts once the dive has started, so a plunge started at the apex of a low
+                // jump still shows its hang.
+                if (grounded && _elapsed >= _timings.PlungeHang)
+                {
+                    PlungeLandedThisTick = true;
+                    SetPhase(MobilityPhase.None);
+                }
+                else
+                {
+                    _elapsed += deltaTime;
+                }
+
+                DrainCooldown(deltaTime);
                 return;
             }
 
@@ -211,7 +370,8 @@ namespace Game.Movement
                     // distance × (min(t1, dur) − min(t0, dur)) / dur sums exactly to the distance over any ticks.
                     float from = Math.Min(_elapsed, length);
                     float to = Math.Min(_elapsed + consumed, length);
-                    DashDisplacementThisTick += DashDirectionVector * (_timings.DashDistance * (to - from) / length);
+                    float meters = IsShortened ? Covered(to) - Covered(from) : _timings.DashDistance * (to - from) / length;
+                    DashDisplacementThisTick += DashDirectionVector * meters;
                 }
                 else
                 {
@@ -234,6 +394,16 @@ namespace Game.Movement
                     SetPhase(MobilityPhase.None);
                 }
             }
+        }
+
+        // True when the magnet stopped this dash short of the full distance.
+        private bool IsShortened => _dashDistance < _timings.DashDistance;
+
+        // Meters a shortened dash has covered after t seconds: the normal dash speed, capped at its distance.
+        private float Covered(float t)
+        {
+            float full = _timings.DashDistance * Math.Min(t, _timings.DashDuration) / _timings.DashDuration;
+            return Math.Min(full, _dashDistance);
         }
 
         private bool CanStartAction()

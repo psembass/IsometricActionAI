@@ -46,6 +46,10 @@ namespace Game.Movement
         [Tooltip("Optional. While it is stunned, move input is ignored and the player does not turn; gravity still applies. Found on this object when empty.")]
         [SerializeField] private PlayerStun stun;
 
+        [Header("Guard")]
+        [Tooltip("Optional. While the guard is up the player stands still but turns toward the move input, to aim the block. Found on this object when empty.")]
+        [SerializeField] private PlayerGuard guard;
+
         private CharacterController _controller;
         private InputAction _moveAction;
         private MovementSolver _solver;
@@ -83,6 +87,11 @@ namespace Game.Movement
             {
                 stun = GetComponent<PlayerStun>();
             }
+
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
+            }
         }
 
         /// <summary>
@@ -90,7 +99,13 @@ namespace Game.Movement
         /// stops all horizontal motion and turning, but keeps applying gravity so an airborne player falls
         /// to the ground instead of floating.
         /// </summary>
-        public void EnterDeadMode()
+        public void EnterDeadMode() => Freeze();
+
+        /// <summary>
+        /// Run end (victory): the same lock as death — no Player input, no horizontal motion or turning,
+        /// gravity still applies. The animator is left alone, so the player stands in idle locomotion.
+        /// </summary>
+        public void Freeze()
         {
             _dead = true;
             _moveAction?.actionMap?.Disable();
@@ -102,6 +117,7 @@ namespace Game.Movement
             if (combat != null)
             {
                 combat.AttackStarted += OnAttackStarted;
+                combat.MoveEndTurn += OnMoveEndTurn;
             }
         }
 
@@ -110,6 +126,7 @@ namespace Game.Movement
             if (combat != null)
             {
                 combat.AttackStarted -= OnAttackStarted;
+                combat.MoveEndTurn -= OnMoveEndTurn;
             }
 
             _moveAction?.actionMap?.Disable();
@@ -126,10 +143,20 @@ namespace Game.Movement
                 _verticalVelocity = mobility.LaunchSpeedThisTick;
             }
 
-            VerticalStep vertical = VerticalMotion.Step(_verticalVelocity, gravity, deltaTime, _controller.isGrounded, groundedVerticalSpeed);
-            _verticalVelocity = vertical.Velocity;
+            float? held = mobility != null ? mobility.HeldVerticalVelocity : null;
+            if (held.HasValue)
+            {
+                // The plunge or an air attack owns the vertical motion: a hang (0) or a constant speed, no gravity.
+                _verticalVelocity = held.Value;
+                displacement.y = held.Value * deltaTime;
+            }
+            else
+            {
+                VerticalStep vertical = VerticalMotion.Step(_verticalVelocity, gravity, deltaTime, _controller.isGrounded, groundedVerticalSpeed);
+                _verticalVelocity = vertical.Velocity;
+                displacement.y = vertical.Displacement;
+            }
 
-            displacement.y = vertical.Displacement;
             _controller.Move(displacement);
         }
 
@@ -148,11 +175,13 @@ namespace Game.Movement
                 displacement = dashDisplacement;
             }
             else if (!attacking && phase != MobilityPhase.DashRecovery && phase != MobilityPhase.Landing
+                && phase != MobilityPhase.Plunge && phase != MobilityPhase.AirAttack
                 && !(stun != null && stun.IsStunned))
             {
                 // Not stunned: a stun skips this step, so the player neither moves nor turns.
                 Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
-                var settings = new MovementSettings(maxSpeed, turnDegreesPerSecond);
+                bool guarding = guard != null && guard.IsGuarding;
+                var settings = new MovementSettings(guarding ? 0f : maxSpeed, turnDegreesPerSecond);
                 MovementState state = _solver.Step(input, ResolveCameraYaw(), deltaTime, settings);
                 displacement = state.Velocity * deltaTime;
                 transform.rotation = Quaternion.Euler(0f, state.YawDegrees, 0f);
@@ -167,6 +196,21 @@ namespace Game.Movement
             return displacement;
         }
 
+        /// <summary>
+        /// Turns the player at once to a world direction (ground plane), for the dash magnet. The next movement
+        /// step turns from there. Does nothing when dead or for a zero direction.
+        /// </summary>
+        public void FaceDirection(Vector3 direction)
+        {
+            if (_dead || _solver == null)
+            {
+                return;
+            }
+
+            _solver.FaceDirection(direction);
+            transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
+        }
+
         /// <summary>Snaps facing to the held move direction once, as each attack starts.</summary>
         private void OnAttackStarted(int step)
         {
@@ -177,6 +221,23 @@ namespace Game.Movement
 
             Vector2 input = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             _solver.SnapFacing(input, ResolveCameraYaw());
+            transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
+        }
+
+        /// <summary>
+        /// Turns the facing at once by <paramref name="degrees"/> when a move with an end turn ends (NS leaves the
+        /// player facing backward). Raised before the combo's state change, so an action that cancelled the move
+        /// (a dash) reads the turned facing.
+        /// </summary>
+        private void OnMoveEndTurn(float degrees)
+        {
+            if (_dead || _solver == null)
+            {
+                return;
+            }
+
+            float yaw = (_solver.YawDegrees + degrees) * Mathf.Deg2Rad;
+            _solver.FaceDirection(new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw)));
             transform.rotation = Quaternion.Euler(0f, _solver.YawDegrees, 0f);
         }
 

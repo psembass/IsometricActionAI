@@ -31,6 +31,9 @@ namespace Game.Enemies
         [Tooltip("Flash and shake tuning. Required: without it hits play the hit animation only.")]
         [SerializeField] private EnemyHitFeedbackConfig config;
 
+        [Tooltip("While this enemy is airborne or getting up, hits only flash and shake. Found on this object when empty. Optional.")]
+        [SerializeField] private EnemyAirborne airborne;
+
         private HitFlash _flash;
         private HitShake _shake;
         private HitFeedbackTimings _timings;
@@ -66,6 +69,11 @@ namespace Game.Enemies
             {
                 _restLocalPosition = model.localPosition;
                 _modelParent = model.parent;
+            }
+
+            if (airborne == null)
+            {
+                airborne = GetComponent<EnemyAirborne>();
             }
 
             if (tint == null && !TryGetComponent(out tint))
@@ -127,8 +135,10 @@ namespace Game.Enemies
         private void OnDamaged(DamageResult result)
         {
             // A lethal hit goes straight to Death, so it never sets the hit trigger. A stunning hit during a
-            // swing cancels it (EnemyStun), so every other non-lethal hit plays the Hit animation too.
-            if (result.CurrentHp > 0 && animator != null)
+            // swing cancels it (EnemyStun), so every other non-lethal hit plays the Hit animation too, except while
+            // the enemy is down (airborne or getting up), which keeps its lying pose. A launching hit from the ground
+            // may set the trigger before EnemyAirborne sees it; EnemyAirborne then clears it.
+            if (result.CurrentHp > 0 && animator != null && (airborne == null || !airborne.IsDown))
             {
                 animator.SetTrigger(_triggerHash);
             }

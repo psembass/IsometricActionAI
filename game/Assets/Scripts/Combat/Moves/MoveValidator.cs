@@ -44,17 +44,16 @@ namespace Game.Combat.Moves
                 return $"{name}.hitstopFrames must not be negative (was {move.hitstopFrames}).";
             }
 
-            bool hasHit = MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Hit, out MoveWindow firstHit);
+            bool hasHit = MoveTimeline.TryGetFirstWindow(move, MoveWindowType.Hit, out MoveWindowFrames firstHit);
             if (hasHit && move.activeFrames == 0)
             {
                 return $"{name}.activeFrames must be at least 1 when the move has a Hit window (was 0).";
             }
 
-            int total = move.TotalFrames;
             int windowCount = move.windows?.Count ?? 0;
             for (int i = 0; i < windowCount; i++)
             {
-                string error = ValidateWindow(name, move, i, total);
+                string error = ValidateWindow(name, move, i);
                 if (error != null)
                 {
                     return error;
@@ -63,42 +62,47 @@ namespace Game.Combat.Moves
 
             if (hasHit && firstHit.startFrame != move.ActiveStartFrame)
             {
-                return $"{name}.windows (Hit) first Hit window startFrame ({firstHit.startFrame}) must be the first active frame ({move.ActiveStartFrame}).";
+                return $"{name}.windows (Hit) first Hit window start (frame {firstHit.startFrame}) must be the first active frame ({move.ActiveStartFrame}).";
             }
 
             return null;
         }
 
-        private static string ValidateWindow(string name, MoveData move, int index, int total)
+        /// <summary>Returns null when the point's position is a number from 0 to 1, otherwise an error naming <paramref name="field"/>.</summary>
+        public static string ValidatePoint(string field, MovePoint point)
+        {
+            return point.IsValid
+                ? null
+                : $"{field} position must be a number from 0 to 1 (was {point.at}).";
+        }
+
+        private static string ValidateWindow(string name, MoveData move, int index)
         {
             MoveWindow window = move.windows[index];
-            string prefix = $"{name}.windows[{index}] ({window.type})";
+            string prefix = $"{name}.windows[{index}] ({window.type}) {window.type} window";
 
-            if (window.startFrame < 0)
+            string pointError = ValidatePoint($"{prefix} start", window.start) ?? ValidatePoint($"{prefix} end", window.end);
+            if (pointError != null)
             {
-                return $"{prefix} {window.type} window startFrame must not be negative (was {window.startFrame}).";
+                return pointError;
             }
 
-            if (window.startFrame > window.endFrame)
+            MoveWindowFrames frames = MoveTimeline.WindowFrames(move, window);
+            if (frames.startFrame > frames.endFrame)
             {
-                return $"{prefix} {window.type} window startFrame ({window.startFrame}) must not be after its endFrame ({window.endFrame}).";
-            }
-
-            if (window.endFrame > total)
-            {
-                return $"{prefix} {window.type} window endFrame ({window.endFrame}) must not be after the move's last frame ({total}).";
+                return $"{prefix} start (frame {frames.startFrame}) must not be after its end (frame {frames.endFrame}).";
             }
 
             if (window.type == MoveWindowType.Hit)
             {
-                if (window.startFrame < move.ActiveStartFrame)
+                if (frames.startFrame < move.ActiveStartFrame)
                 {
-                    return $"{prefix} Hit window startFrame ({window.startFrame}) must not be before the active phase start ({move.ActiveStartFrame}).";
+                    return $"{prefix} start (frame {frames.startFrame}) must not be before the active phase start ({move.ActiveStartFrame}).";
                 }
 
-                if (window.endFrame > move.ActiveEndFrame)
+                if (frames.endFrame > move.ActiveEndFrame)
                 {
-                    return $"{prefix} Hit window endFrame ({window.endFrame}) must not be after the active phase end ({move.ActiveEndFrame}).";
+                    return $"{prefix} end (frame {frames.endFrame}) must not be after the active phase end ({move.ActiveEndFrame}).";
                 }
             }
 

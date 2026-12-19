@@ -16,7 +16,7 @@ namespace Game.Tests.EditMode.Combat
         public void AComboWindowClosesWhenTheMoveIsCutShort(MoveWindowType type)
         {
             ComboTimings timings = TestTimings.With();
-            timings.GetStep(1).move.windows.Add(new MoveWindow(type, 0, 30));
+            timings.GetStep(1).move.windows.Add(MoveWindow.FromFrames(timings.GetStep(1).move, type, 0, 30));
             var machine = new ComboStateMachine(timings);
             Assert.IsFalse(machine.IsMoveWindowOpen(type));
             Assert.AreEqual(MovePhase.None, machine.CurrentPhase);
@@ -36,7 +36,7 @@ namespace Game.Tests.EditMode.Combat
         public void ASwingWindowClosesOnTimeAndWhenCancelled(MoveWindowType type)
         {
             MoveData swing = TestSwings.Swing(21, 6, 24);
-            swing.windows.Add(new MoveWindow(type, 0, 21));
+            swing.windows.Add(MoveWindow.FromFrames(swing, type, 0, 21));
             var timeline = new EnemyAttackTimeline(new EnemyAttackSettings(
                 8, swing, 36, TestSwings.Center, TestSwings.Size, 20f));
 

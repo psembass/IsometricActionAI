@@ -48,6 +48,37 @@ namespace Game.Movement
         private static readonly int JumpFallingHash = Animator.StringToHash("Jump_Falling");
         private static readonly int JumpLandingHash = Animator.StringToHash("Jump_Landing");
 
+        // Added by the plunge: Plunge_Air (Plunge_Rise) lifts the sword overhead while the player hangs, then
+        // Plunge_Dive holds the diving pose from the moment the dive starts until the slam.
+        private static readonly int PlungeAirHash = Animator.StringToHash("Plunge_Air");
+        private static readonly int PlungeDiveHash = Animator.StringToHash("Plunge_Dive");
+
+        [Tooltip("Seconds of the crossfade into the plunge's overhead raise.")]
+        [SerializeField, Min(0f)] private float plungeAirCrossfade = 0.06f;
+
+        [Tooltip("Seconds of the crossfade from the overhead raise into the dive pose.")]
+        [SerializeField, Min(0f)] private float plungeDiveCrossfade = 0.05f;
+
+        private bool _plungeDiving;
+
+        // Added by the guard change. Plays Sword_Block at ActionSpeed: the raise, then held at guardHoldSeconds.
+        private static readonly int GuardHash = Animator.StringToHash("Guard");
+
+        [Tooltip("Optional. Its guard raises, parries and drops crossfade the Guard animation. Found on this object when empty.")]
+        [SerializeField] private PlayerGuard guard;
+
+        [Tooltip("Seconds into Sword_Block at which the guard pose is fully up; the clip is held there while guarding.")]
+        [SerializeField, Min(0f)] private float guardHoldSeconds = 0.3f;
+
+        [Tooltip("Seconds into Sword_Block from which a parry replays the raise, a short snap back into the hold.")]
+        [SerializeField, Min(0f)] private float parryReplaySeconds = 0.08f;
+
+        [Tooltip("Playback speed of the parry snap.")]
+        [SerializeField, Min(0.01f)] private float parryReplaySpeed = 2f;
+
+        private float _guardClipSeconds;
+        private float _guardClipSpeed;
+
         // Added by the player-death-and-hud change. Entered only from PlayDeath.
         private static readonly int DeathHash = Animator.StringToHash("Death");
 
@@ -79,8 +110,10 @@ namespace Game.Movement
 
         private CharacterController _controller;
 
-        // Attack animation by move data: one map per step, built on first use. Null while no attack is animated.
-        private readonly MoveAnimationMap[] _attackMaps = new MoveAnimationMap[ComboTimings.DashAttackStep + 1];
+        // Attack animation by move data: one map per move, built on first use. Keyed by the move data (stable per
+        // ComboTimings snapshot). Null while no attack is animated.
+        private readonly System.Collections.Generic.Dictionary<MoveData, MoveAnimationMap> _attackMaps =
+            new System.Collections.Generic.Dictionary<MoveData, MoveAnimationMap>();
         private MoveAnimationMap _attackMap;
         private MoveAnimationData _attackData;
         private int _segment;
@@ -109,6 +142,11 @@ namespace Game.Movement
                 stun = GetComponent<PlayerStun>();
             }
 
+            if (guard == null)
+            {
+                guard = GetComponent<PlayerGuard>();
+            }
+
             if (animator == null)
             {
                 Debug.LogError($"{nameof(PlayerAnimation)} found no Animator on the player or its children.", this);
@@ -127,6 +165,13 @@ namespace Game.Movement
             {
                 mobility.PhaseChanged += OnMobilityPhaseChanged;
             }
+
+            if (guard != null)
+            {
+                guard.Started += OnGuardStarted;
+                guard.Ended += OnGuardEnded;
+                guard.Parried += OnParried;
+            }
         }
 
         private void OnDisable()
@@ -140,6 +185,76 @@ namespace Game.Movement
             {
                 mobility.PhaseChanged -= OnMobilityPhaseChanged;
             }
+
+            if (guard != null)
+            {
+                guard.Started -= OnGuardStarted;
+                guard.Ended -= OnGuardEnded;
+                guard.Parried -= OnParried;
+            }
+        }
+
+        private void OnGuardStarted()
+        {
+            if (IsStunned)
+            {
+                return;
+            }
+
+            StopAttackAnimation();
+            PlayGuardFrom(0f, 1f);
+        }
+
+        private void OnParried(GameObject attacker)
+        {
+            if (guard.IsGuarding && !IsStunned)
+            {
+                PlayGuardFrom(parryReplaySeconds, parryReplaySpeed);
+            }
+        }
+
+        /// <summary>
+        /// Back to idle or run, unless a dash, jump, attack or stun already took over this frame (they crossfade
+        /// themselves). An attack pressed out of the guard crossfades after this, from PlayerCombat.
+        /// </summary>
+        private void OnGuardEnded()
+        {
+            bool free = (mobility == null || mobility.Phase == MobilityPhase.None) && (combat == null || !combat.IsBusy);
+            if (!enabled || IsStunned || !free)
+            {
+                return;
+            }
+
+            CrossFade(LocomotionHash, GuardCrossfadeSeconds());
+        }
+
+        private void PlayGuardFrom(float seconds, float speed)
+        {
+            _guardClipSeconds = seconds;
+            _guardClipSpeed = speed;
+            SetActionSpeed(seconds < guardHoldSeconds ? speed : 0f);
+            animator.CrossFadeInFixedTime(GuardHash, GuardCrossfadeSeconds(), 0, seconds);
+        }
+
+        /// <summary>Plays the raise until the hold time, then freezes the Guard state there while the guard is up.</summary>
+        private void UpdateGuardHold()
+        {
+            if (guard == null || !guard.IsGuarding || _guardClipSeconds >= guardHoldSeconds)
+            {
+                return;
+            }
+
+            _guardClipSeconds += Time.deltaTime * _guardClipSpeed * HitstopTimeScale;
+            if (_guardClipSeconds >= guardHoldSeconds)
+            {
+                SetActionSpeed(0f);
+            }
+        }
+
+        private float GuardCrossfadeSeconds()
+        {
+            GuardSettings settings = guard != null ? guard.Settings : null;
+            return settings != null ? settings.GuardCrossfadeSeconds : ExitCrossfadeSeconds();
         }
 
         /// <summary>
@@ -180,12 +295,37 @@ namespace Game.Movement
                     CrossFade(JumpLandingHash, timings.LandCrossfade);
                     break;
 
+                case MobilityPhase.Plunge:
+                    SetActionSpeed(1f);
+                    _plungeDiving = false;
+                    CrossFade(PlungeAirHash, plungeAirCrossfade);
+                    break;
+
                 case MobilityPhase.None:
                     CrossFade(LocomotionHash, ExitCrossfadeSeconds());
                     break;
 
                 // DashRecovery: the dash state keeps playing.
             }
+        }
+
+        /// <summary>Switches the plunge from the overhead raise to the dive pose once the dive starts.</summary>
+        private void UpdatePlungeDive()
+        {
+            if (mobility == null || mobility.Phase != MobilityPhase.Plunge)
+            {
+                _plungeDiving = false;
+                return;
+            }
+
+            float? vertical = mobility.PlungeVerticalVelocity;
+            if (_plungeDiving || !vertical.HasValue || vertical.Value >= 0f || IsStunned)
+            {
+                return;
+            }
+
+            _plungeDiving = true;
+            CrossFade(PlungeDiveHash, plungeDiveCrossfade);
         }
 
         private static float RiseSeconds(MobilityTimings timings)
@@ -244,7 +384,14 @@ namespace Game.Movement
             {
                 case ComboPhase.Idle:
                     StopAttackAnimation();
-                    CrossFade(LocomotionHash, timings.ExitCrossfadeSeconds);
+                    if (IsInAirPhase())
+                    {
+                        // The air combo ended: the mobility phase change blends to the falling, plunge or landing pose.
+                        break;
+                    }
+
+                    // After an end turn the clip's last pose already faces the new way: switch with no blend.
+                    CrossFade(LocomotionHash, combat.EndedWithTurn ? 0f : timings.ExitCrossfadeSeconds);
                     break;
 
                 case ComboPhase.Attack:
@@ -268,7 +415,7 @@ namespace Game.Movement
                 case ComboPhase.Recovery:
                     // Sword_Regular_C and Sword_Dash_RM include their own recovery, so those recoveries keep them playing.
                     // With move animation data, Update switches segments instead.
-                    if (_attackMap == null && to.Step < ComboTimings.StepCount)
+                    if (_attackMap == null && (to.Step == 1 || to.Step == 2))
                     {
                         CrossFade(RecoveryHash(to.Step), timings.RecoveryCrossfadeSeconds);
                     }
@@ -282,12 +429,14 @@ namespace Game.Movement
             StopAttackAnimation();
             AttackStepConfig config = timings.GetStep(step);
             MoveAnimationData data = config.move.animation;
-            if (_attackMaps[step] == null)
+            if (!_attackMaps.TryGetValue(config.move, out MoveAnimationMap map))
             {
-                _attackMaps[step] = MoveAnimationMap.Create(StepName(step), config.move, data, data?.ReadClips());
-                if (_attackMaps[step].Error != null)
+                string moveName = timings.MoveName(step);
+                map = MoveAnimationMap.Create(moveName, config.move, data, data?.ReadClips());
+                _attackMaps.Add(config.move, map);
+                if (map.Error != null)
                 {
-                    Debug.LogError($"{nameof(PlayerAnimation)}: {_attackMaps[step].Error} The animation plays at speed 1.", this);
+                    Debug.LogError($"{nameof(PlayerAnimation)}: {map.Error} The animation plays at speed 1.", this);
                 }
             }
 
@@ -296,12 +445,13 @@ namespace Game.Movement
                 return false;
             }
 
-            _attackMap = _attackMaps[step];
+            _attackMap = map;
             _attackData = data;
             _segment = 0;
             _animatedSeconds = 0f;
             SetActionSpeed(1f);
-            CrossFade(Animator.StringToHash(data.segments[0].animatorState), timings.AttackCrossfadeSeconds);
+            // A restart right after an end turn starts with no blend, for the same reason as the idle switch.
+            CrossFade(Animator.StringToHash(data.segments[0].animatorState), combat.EndedWithTurn ? 0f : timings.AttackCrossfadeSeconds);
             animator.speed = _attackMap.Sample(0f).Speed * HitstopTimeScale;
             return true;
         }
@@ -319,6 +469,9 @@ namespace Game.Movement
         // Runs after PlayerCombat (-50) has ticked and before the animator evaluates.
         private void Update()
         {
+            UpdatePlungeDive();
+            UpdateGuardHold();
+
             if (_attackMap == null)
             {
                 // Hitstop also holds a character that is hit while not attacking.
@@ -351,9 +504,11 @@ namespace Game.Movement
 
         private float HitstopTimeScale => combat != null ? combat.HitstopTimeScale : 1f;
 
-        private static string StepName(int step)
+        private bool IsInAirPhase()
         {
-            return step == ComboTimings.DashAttackStep ? "DashAttack" : "Attack" + step;
+            MobilityPhase phase = mobility != null ? mobility.Phase : MobilityPhase.None;
+            return phase == MobilityPhase.AirAttack || phase == MobilityPhase.Rising || phase == MobilityPhase.Falling
+                || phase == MobilityPhase.Plunge || phase == MobilityPhase.Landing;
         }
 
         private bool IsStunned => stun != null && stun.IsStunned;

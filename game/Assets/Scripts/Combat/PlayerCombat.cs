@@ -18,8 +18,11 @@ namespace Game.Combat
         /// <summary>Action path inside the actions asset. Bound to left mouse and gamepad West.</summary>
         private const string AttackActionPath = "Player/Attack";
 
-        [Tooltip("Combo tuning. Required: attacks are disabled and an error is logged when it is missing or invalid.")]
-        [SerializeField] private ComboConfig config;
+        /// <summary>Action path of the strong attack. Bound to the middle mouse button only.</summary>
+        public const string StrongAttackActionPath = "Player/StrongAttack";
+
+        [Tooltip("Combo tuning: the two-button tree (ComboTreeConfig) or the linear three-attack fallback (ComboConfig). Required: attacks are disabled and an error is logged when it is missing or invalid.")]
+        [SerializeField] private ComboConfigBase config;
 
         [Tooltip("Actions asset containing Player/Attack. Falls back to the project-wide actions when empty.")]
         [SerializeField] private InputActionAsset inputActions;
@@ -32,6 +35,7 @@ namespace Game.Combat
 
         private ComboStateMachine _machine;
         private InputAction _attackAction;
+        private InputAction _strongAttackAction;
         private IAttackGate _attackGate;
 
         /// <summary>Raised on every combo state change. Subscribers can rely on this existing before Awake of other components.</summary>
@@ -49,14 +53,35 @@ namespace Game.Combat
 
         public bool InHitstop => hitstop != null && hitstop.Clock.IsActive;
 
-        /// <summary>Raised when an attack starts, with its number (1 to 3, or 4 for the dash attack).</summary>
+        /// <summary>Raised when an attack starts, with its step number (see <see cref="ComboTimings"/>).</summary>
         public event Action<int> AttackStarted;
 
-        /// <summary>The assigned combo config, or null. Used by editor Gizmos before Play mode.</summary>
-        public ComboConfig Config => config;
+        /// <summary>
+        /// Raised with the configured degrees when a move with an end turn ends (see
+        /// <see cref="ComboStateMachine.MoveEndTurn"/>). Raised before <see cref="StateChanged"/>.
+        /// </summary>
+        public event Action<float> MoveEndTurn;
 
-        /// <summary>The validated timings in use, or null when the component is disabled by a bad config.</summary>
-        public ComboTimings Timings { get; private set; }
+        /// <summary>True during the <see cref="StateChanged"/> of a transition that applied an end turn.</summary>
+        public bool EndedWithTurn => _machine != null && _machine.EndedWithTurn;
+
+        /// <summary>The assigned combo config, or null. Used by editor Gizmos before Play mode.</summary>
+        public ComboConfigBase Config => config;
+
+        /// <summary>The validated combo timings. Null when the component is disabled by a bad config.</summary>
+        public ComboTimings Timings => _machine?.Timings;
+
+        /// <summary>True when the combo has strong attacks (the tree), so a strong press can start one.</summary>
+        public bool HasStrongAttack => Timings != null && Timings.StrongOpener != 0;
+
+        /// <summary>True when the combo has the air attacks, so the first normal press of a jump starts AirAttack1.</summary>
+        public bool HasAirCombo => Timings != null && Timings.HasAirCombo;
+
+        /// <summary>
+        /// Raised when an air move chains into the plunge, just before the combo goes idle. The mobility adapter
+        /// starts the dive.
+        /// </summary>
+        public event Action PlungeRequested;
 
         public ComboState State => _machine?.State ?? ComboState.Idle;
 
@@ -69,11 +94,17 @@ namespace Game.Combat
         /// <summary>Meters to move along the facing this frame.</summary>
         public float LungeDistanceThisTick => _machine?.LungeDistanceThisTick ?? 0f;
 
-        /// <summary>The attack whose hit window was open this frame (1 to 3), or 0. See <see cref="ComboStateMachine.HitStepThisTick"/>.</summary>
+        /// <summary>The attack whose hit window was open this frame, or 0. See <see cref="ComboStateMachine.HitStepThisTick"/>.</summary>
         public int HitStepThisTick => _machine?.HitStepThisTick ?? 0;
 
-        /// <summary>The swing that <see cref="HitStepThisTick"/> belongs to.</summary>
+        /// <summary>The attack swing that <see cref="HitStepThisTick"/> belongs to (for the guard's counter bonus).</summary>
         public int HitSwingIdThisTick => _machine?.HitSwingIdThisTick ?? 0;
+
+        /// <summary>Which of the attack's hit windows was open this frame (0 is the first).</summary>
+        public int HitIndexThisTick => _machine?.HitIndexThisTick ?? 0;
+
+        /// <summary>A number unique to the hit window open this frame: a target is hit once per hit window.</summary>
+        public int HitWindowIdThisTick => _machine?.HitWindowIdThisTick ?? 0;
 
         /// <summary>True while an attack's hit window is open.</summary>
         public bool IsHitWindowOpen => _machine != null && _machine.IsHitWindowOpen;
@@ -95,7 +126,7 @@ namespace Game.Combat
 
             if (config == null)
             {
-                Debug.LogError($"{nameof(PlayerCombat)} on '{name}' has no {nameof(ComboConfig)} assigned, so attacks are disabled.", this);
+                Debug.LogError($"{nameof(PlayerCombat)} on '{name}' has no combo config assigned, so attacks are disabled.", this);
                 enabled = false;
                 return;
             }
@@ -109,8 +140,8 @@ namespace Game.Combat
                 return;
             }
 
-            Timings = timings;
             _machine = new ComboStateMachine(timings);
+            _machine.MoveEndTurn += degrees => MoveEndTurn?.Invoke(degrees);
             _machine.StateChanged += (from, to) =>
             {
                 // Also covers a move cut short from outside Update (cancel, stun, death).
@@ -118,7 +149,12 @@ namespace Game.Combat
                 StateChanged?.Invoke(from, to);
             };
             _machine.AttackStarted += step => AttackStarted?.Invoke(step);
+            _machine.PlungeRequested += () => PlungeRequested?.Invoke();
             _attackAction = ResolveAttackAction();
+            if (timings.StrongOpener != 0)
+            {
+                _strongAttackAction = ResolveAction(StrongAttackActionPath);
+            }
         }
 
         private void OnEnable()
@@ -141,10 +177,16 @@ namespace Game.Combat
             SyncInvulnerability();
 
             // WasPressedThisFrame fires once per press, so holding the button never repeats.
-            if (_attackAction != null && _attackAction.WasPressedThisFrame()
-                && (_attackGate == null || !_attackGate.BlocksAttackPress))
+            bool gateOpen = _attackGate == null || !_attackGate.BlocksAttackPress;
+            if (_attackAction != null && _attackAction.WasPressedThisFrame() && gateOpen)
             {
-                _machine.PressAttack();
+                _machine.PressAttack(AttackButton.Normal);
+            }
+
+            // The strong press, read like the normal one. The combo tree decides what it starts.
+            if (_strongAttackAction != null && _strongAttackAction.WasPressedThisFrame() && gateOpen)
+            {
+                _machine.PressAttack(AttackButton.Strong);
             }
         }
 
@@ -183,6 +225,18 @@ namespace Game.Combat
         /// As <see cref="StartDashAttack()"/>, but the attack carries on the dash's remaining movement
         /// (<paramref name="carriedDistance"/> m over <paramref name="carriedSeconds"/>) instead of its own lunge.
         /// </summary>
+        /// <summary>Starts AirAttack1 at once, for the first normal press of a jump. Does nothing without air moves.</summary>
+        public void StartAirAttack()
+        {
+            _machine?.StartAirAttack();
+        }
+
+        /// <summary>Starts the plunge slam at once: the landing of a downward air attack.</summary>
+        public void StartPlunge()
+        {
+            _machine?.StartPlunge();
+        }
+
         public void StartDashAttack(float carriedDistance, float carriedSeconds)
         {
             _machine?.StartDashAttack(carriedDistance, carriedSeconds);
@@ -207,6 +261,11 @@ namespace Game.Combat
 
         private InputAction ResolveAttackAction()
         {
+            return ResolveAction(AttackActionPath);
+        }
+
+        private InputAction ResolveAction(string path)
+        {
             InputActionAsset asset = inputActions != null ? inputActions : InputSystem.actions;
             if (asset == null)
             {
@@ -216,10 +275,10 @@ namespace Game.Combat
                 return null;
             }
 
-            InputAction action = asset.FindAction(AttackActionPath, throwIfNotFound: false);
+            InputAction action = asset.FindAction(path, throwIfNotFound: false);
             if (action == null)
             {
-                Debug.LogError($"{nameof(PlayerCombat)}: action '{AttackActionPath}' was not found in '{asset.name}'.", this);
+                Debug.LogError($"{nameof(PlayerCombat)}: action '{path}' was not found in '{asset.name}'.", this);
             }
 
             return action;

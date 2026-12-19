@@ -18,6 +18,10 @@ namespace Game.Combat
         [Tooltip("Seconds the crossfade into the Hit animation takes.")]
         [SerializeField, Min(0f)] private float hitCrossfadeSeconds = 0.05f;
 
-        public PlayerStunSettings ToSettings() => new PlayerStunSettings(maxStunSeconds, immunitySeconds, hitCrossfadeSeconds);
+        [Tooltip("After any hit that leaves the player alive, no other hit lands for this many seconds, so two orcs cannot hit at the same moment. 0 turns it off.")]
+        [SerializeField, Min(0f)] private float postHitInvulnerabilitySeconds = 0.5f;
+
+        public PlayerStunSettings ToSettings() =>
+            new PlayerStunSettings(maxStunSeconds, immunitySeconds, hitCrossfadeSeconds, postHitInvulnerabilitySeconds);
     }
 }

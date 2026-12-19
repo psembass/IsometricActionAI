@@ -19,7 +19,7 @@ namespace Game.Tests.EditMode.Enemies
                 startupFrames = windUp,
                 activeFrames = active,
                 recoveryFrames = recovery,
-                windows = new List<MoveWindow> { new MoveWindow(MoveWindowType.Hit, windUp, windUp + active) },
+                windows = new List<MoveWindow> { MoveWindow.Phase(MoveWindowType.Hit, MovePointPhase.Active) },
             };
         }
 
@@ -134,7 +134,7 @@ namespace Game.Tests.EditMode.Enemies
             EnemyAttackSettings result = Make(windUp: 6).Sanitize(out _);
 
             Assert.IsTrue(result.CanSwing, "the swing must stay valid");
-            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(result.Swing, MoveWindowType.Hit, out MoveWindow hit));
+            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(result.Swing, MoveWindowType.Hit, out MoveWindowFrames hit));
             Assert.AreEqual(15, hit.startFrame);
             Assert.AreEqual(21, hit.endFrame);
         }
@@ -210,7 +210,7 @@ namespace Game.Tests.EditMode.Enemies
             EnemyAttackSettings result = Make(active: 0).Sanitize(out _);
 
             Assert.IsTrue(result.CanSwing);
-            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(result.Swing, MoveWindowType.Hit, out MoveWindow hit));
+            Assert.IsTrue(MoveTimeline.TryGetFirstWindow(result.Swing, MoveWindowType.Hit, out MoveWindowFrames hit));
             Assert.AreEqual(21, hit.startFrame);
             Assert.AreEqual(22, hit.endFrame);
         }
@@ -261,13 +261,13 @@ namespace Game.Tests.EditMode.Enemies
         public void HitWindowEndingAfterTheActivePhaseIsNamedAndBlocksTheSwing()
         {
             MoveData swing = TestSwings.Swing(21, 6, 24);
-            swing.windows[0] = new MoveWindow(MoveWindowType.Hit, 21, 30);
+            swing.windows[0] = MoveWindow.FromFrames(swing, MoveWindowType.Hit, 21, 30);
             var settings = new EnemyAttackSettings(8, swing, 36, TestSwings.Center, TestSwings.Size, 20f, 18);
 
             EnemyAttackSettings result = settings.Sanitize(out string error);
 
             StringAssert.Contains("Swing.windows[0]", error);
-            StringAssert.Contains("Hit window endFrame (30)", error);
+            StringAssert.Contains("Hit window end (frame 30)", error);
             StringAssert.Contains("active phase end (27)", error);
             Assert.IsFalse(settings.HasValidMove, "the raw settings already know");
             Assert.IsFalse(result.HasValidMove);
@@ -279,7 +279,7 @@ namespace Game.Tests.EditMode.Enemies
         public void WindowPastTheEndOfTheMoveBlocksTheSwing()
         {
             MoveData swing = TestSwings.Swing(21, 6, 24);
-            swing.windows.Add(new MoveWindow(MoveWindowType.Armor, 40, 80));
+            swing.windows.Add(MoveWindow.FromFrames(swing, MoveWindowType.Armor, 40, 80));
             var settings = new EnemyAttackSettings(8, swing, 36, TestSwings.Center, TestSwings.Size, 20f, 18);
 
             settings.Sanitize(out string error);

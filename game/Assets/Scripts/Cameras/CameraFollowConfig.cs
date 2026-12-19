@@ -28,10 +28,14 @@ namespace Game.Cameras
         [Tooltip("The player is never allowed further from the view centre than this, as a fraction of the view. Above the dead zone and below 0.5.")]
         [SerializeField] private Vector2 hardLimit = new Vector2(0.35f, 0.35f);
 
+        [Tooltip("Seconds the camera takes to ease to a new floor height (stairs, landing on another floor). Jumps never change it. Must be above 0.")]
+        [SerializeField] private float floorHeightSmoothing = 0.2f;
+
         public CameraFollowSettings ToSettings(Vector2 boundsCenter, Vector2 boundsSize)
         {
             return new CameraFollowSettings(
-                deadZone, dampingTime, lookAheadDistance, fullSpeed, lookAheadSmoothing, hardLimit, boundsCenter, boundsSize);
+                deadZone, dampingTime, lookAheadDistance, fullSpeed, lookAheadSmoothing, hardLimit, boundsCenter, boundsSize,
+                floorHeightSmoothing);
         }
     }
 }

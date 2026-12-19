@@ -32,6 +32,9 @@ namespace Game.Enemies
         [Tooltip("Linger, sink time and sink distance. Required: without it the body is removed right after death.")]
         [SerializeField] private EnemyDeathConfig config;
 
+        [Tooltip("A body killed in the air falls with it before the sink starts. Found on this object when empty. Optional.")]
+        [SerializeField] private EnemyAirborne airborne;
+
         private DeathSequence _sequence;
         private int _triggerHash;
         private Vector3 _startPosition;
@@ -65,6 +68,11 @@ namespace Game.Enemies
                 animator = GetComponentInChildren<Animator>();
             }
 
+            if (airborne == null)
+            {
+                airborne = GetComponent<EnemyAirborne>();
+            }
+
             _triggerHash = Animator.StringToHash(deathTrigger);
             _sequence = new DeathSequence(BuildTimings());
             _sequence.Finished += Despawn;
@@ -84,6 +92,13 @@ namespace Game.Enemies
         {
             if (_sequence.Phase == DeathPhase.Done)
             {
+                return;
+            }
+
+            // A body killed in the air falls first; the linger and sink start once it lands.
+            if (airborne != null && airborne.IsAirborne)
+            {
+                transform.position = _startPosition + Vector3.up * airborne.Height;
                 return;
             }
 
@@ -123,7 +138,11 @@ namespace Game.Enemies
                 }
             }
 
-            if (animator != null)
+            if (airborne != null && airborne.IsAirborne)
+            {
+                // Killed in the air: it already lies flat in its launched pose, so the death clip is not replayed.
+            }
+            else if (animator != null)
             {
                 animator.SetTrigger(_triggerHash);
             }
@@ -132,7 +151,8 @@ namespace Game.Enemies
                 Debug.LogWarning($"{nameof(EnemyDeath)} on '{name}' has no {nameof(Animator)}; no death animation will play.", this);
             }
 
-            _startPosition = transform.position;
+            // The ground under the body: a body killed in the air is lifted by its height.
+            _startPosition = transform.position - Vector3.up * (airborne != null ? airborne.Height : 0f);
             enabled = true;
             _sequence.Begin();
         }

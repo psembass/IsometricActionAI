@@ -158,14 +158,18 @@ namespace Game.Tests.EditMode.Combat
         }
 
         [Test]
-        public void ChainCutsWindowAndNextAttackOpensItsOwn()
+        public void ChainWaitsForTheActiveEndAndNextAttackOpensItsOwn()
         {
             var (machine, opened, closed) = Create(Timings(attack1: TestTimings.Attack1.WithHit(6, 18)));
             machine.PressAttack();
             machine.Tick(0.25f);
             Assert.IsTrue(machine.IsHitWindowOpen);
 
-            machine.PressAttack(); // chains into Attack2 at 0.25
+            machine.PressAttack(); // inside the chain window, during the active phase: remembered
+            Assert.AreEqual(new ComboState(ComboPhase.Attack, 1), machine.State);
+            Assert.IsTrue(machine.IsHitWindowOpen, "the press does not cut the swing");
+
+            machine.Tick(25f / 60f - 0.25f); // Attack1's active phase ends at frame 25
 
             Assert.AreEqual(new ComboState(ComboPhase.Attack, 2), machine.State);
             Assert.IsFalse(machine.IsHitWindowOpen);
@@ -181,14 +185,16 @@ namespace Game.Tests.EditMode.Combat
         }
 
         [Test]
-        public void HitStepOfCutAttackKeepsItsOwnSwingId()
+        public void HitStepOfAttackEndedByAChainKeepsItsOwnSwingId()
         {
             var (machine, _, _) = Create(Timings(attack1: TestTimings.Attack1.WithHit(6, 18)));
             machine.PressAttack();
             int firstSwing = machine.SwingId;
             machine.Tick(0.25f);
+            machine.PressAttack(); // remembered: the chain waits for the active end
 
-            machine.PressAttack(); // chain after Tick: Attack2 starts, its window is not open yet
+            machine.Tick(25f / 60f - 0.25f); // Attack1's window closes, then Attack2 starts with its window not open yet
+            Assert.AreEqual(new ComboState(ComboPhase.Attack, 2), machine.State);
 
             Assert.AreEqual(1, machine.HitStepThisTick, "Attack1's window was open earlier in this tick");
             Assert.AreEqual(firstSwing, machine.HitSwingIdThisTick);
@@ -205,11 +211,13 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(1, machine.SwingId);
 
             machine.Tick(0.30f);
-            machine.PressAttack(); // Attack2
+            machine.PressAttack(); // Attack2, once Attack1's attack state ends at 0.417 s
+            Assert.AreEqual(1, machine.SwingId);
+            machine.Tick(0.20f);
             Assert.AreEqual(2, machine.SwingId);
 
-            machine.Tick(0.30f);
-            machine.PressAttack(); // Attack3
+            machine.PressAttack(); // Attack3, once Attack2's attack state ends at 0.55 s
+            machine.Tick(0.50f);
             Assert.AreEqual(3, machine.SwingId);
 
             Assert.IsTrue(machine.TryCancel());

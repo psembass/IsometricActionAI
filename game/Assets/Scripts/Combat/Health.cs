@@ -54,6 +54,12 @@ namespace Game.Combat
             _invulnerabilitySources.Remove(source);
         }
 
+        /// <summary>
+        /// Optional. Sees every hit that is not ignored for death, invulnerability or a non-positive amount, and
+        /// returns the damage to apply instead (the player's guard). Null applies hits unchanged.
+        /// </summary>
+        public IDamageInterceptor Interceptor { get; set; }
+
         /// <summary>Raised once per hit that removes HP, after state is updated.</summary>
         public event Action<DamageResult> Damaged;
 
@@ -76,6 +82,15 @@ namespace Game.Combat
             if (info.Amount <= 0 || IsDead || IsInvulnerable)
             {
                 return;
+            }
+
+            if (Interceptor != null)
+            {
+                info = Interceptor.Intercept(info);
+                if (info.Amount <= 0)
+                {
+                    return;
+                }
             }
 
             int removed = Math.Min(info.Amount, CurrentHp);

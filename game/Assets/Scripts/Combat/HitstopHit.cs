@@ -10,18 +10,21 @@ namespace Game.Combat
         /// hitstop. Either clock may be null. Several targets in one frame leave the attacker with one
         /// hitstop, because a clock keeps the longest instead of adding up.
         /// </summary>
-        public static void Apply(Health target, in DamageInfo info, HitstopClock attacker, HitstopClock targetClock)
+        /// <returns>True when the hit removed HP from <paramref name="target"/>.</returns>
+        public static bool Apply(Health target, in DamageInfo info, HitstopClock attacker, HitstopClock targetClock)
         {
             int before = target.CurrentHp;
             target.TakeDamage(info);
-            if (target.CurrentHp >= before || info.HitstopFrames <= 0)
+            bool removedHp = target.CurrentHp < before;
+            if (!removedHp || info.HitstopFrames <= 0)
             {
-                return;
+                return removedHp;
             }
 
             float seconds = FrameTime.ToSeconds(info.HitstopFrames);
             attacker?.Begin(seconds);
             targetClock?.Begin(seconds);
+            return true;
         }
     }
 }

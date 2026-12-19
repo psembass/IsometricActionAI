@@ -71,6 +71,17 @@ namespace Game.Movement
             _yawDegrees = NormalizeYaw(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
         }
 
+        /// <summary>Sets the facing instantly to a world <paramref name="direction"/> (ground plane). A zero direction keeps it.</summary>
+        public void FaceDirection(Vector3 direction)
+        {
+            if (new Vector2(direction.x, direction.z).sqrMagnitude <= InputEpsilon * InputEpsilon)
+            {
+                return;
+            }
+
+            _yawDegrees = NormalizeYaw(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg);
+        }
+
         private static Vector3 RotateByYaw(Vector3 direction, float yawDegrees)
         {
             return yawDegrees == 0f ? direction : Quaternion.AngleAxis(yawDegrees, Vector3.up) * direction;

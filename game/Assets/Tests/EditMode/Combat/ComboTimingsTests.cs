@@ -27,7 +27,7 @@ namespace Game.Tests.EditMode.Combat
             string error = TestTimings.With(attack2: attack2).Validate();
 
             StringAssert.Contains("Attack2", error);
-            StringAssert.Contains("Chain window endFrame", error);
+            StringAssert.Contains("Chain window end position", error);
         }
 
         [Test]
@@ -53,13 +53,13 @@ namespace Game.Tests.EditMode.Combat
             string error = TestTimings.With(attack1: TestTimings.Attack1.WithChain(18, 12)).Validate();
 
             StringAssert.Contains("Attack1", error);
-            StringAssert.Contains("Chain window startFrame", error);
+            StringAssert.Contains("Chain window start", error);
         }
 
         [Test]
         public void NegativeChainStartIsRejected()
         {
-            StringAssert.Contains("Chain window startFrame", TestTimings.With(attack1: TestTimings.Attack1.WithChain(-6, 12)).Validate());
+            StringAssert.Contains("Chain window start", TestTimings.With(attack1: TestTimings.Attack1.WithChain(-6, 12)).Validate());
         }
 
         [Test]
@@ -75,7 +75,7 @@ namespace Game.Tests.EditMode.Combat
         public void AttackWithTwoChainWindowsIsRejected()
         {
             var attack1 = TestTimings.Attack1;
-            attack1.move.windows.Add(new MoveWindow(MoveWindowType.Chain, 40, 50));
+            attack1.move.windows.Add(MoveWindow.FromFrames(attack1.move, MoveWindowType.Chain, 40, 50));
 
             string error = TestTimings.With(attack1: attack1).Validate();
 
@@ -139,19 +139,19 @@ namespace Game.Tests.EditMode.Combat
             var attack1 = TestTimings.Attack1;
             attack1 = attack1.WithLunge(0.3f, attack1.move.ActiveEndFrame + 1);
 
-            StringAssert.Contains("Attack1 lunge frames", TestTimings.With(attack1: attack1).Validate());
+            StringAssert.Contains("Attack1 lunge end", TestTimings.With(attack1: attack1).Validate());
         }
 
         [Test]
         public void LungeDistanceWithoutFramesIsRejected()
         {
-            StringAssert.Contains("Attack1 lunge frames", TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0.3f, 0)).Validate());
+            StringAssert.Contains("Attack1 lunge end", TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0.3f, 0)).Validate());
         }
 
         [Test]
         public void NegativeLungeFramesIsRejected()
         {
-            StringAssert.Contains("Attack1 lunge frames", TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0f, -1)).Validate());
+            StringAssert.Contains("Attack1 lunge end", TestTimings.With(attack1: TestTimings.Attack1.WithLunge(0f, -1)).Validate());
         }
 
         [Test]
@@ -164,7 +164,7 @@ namespace Game.Tests.EditMode.Combat
         public void Attack3ChainWindowIsNotChecked()
         {
             var attack3 = TestTimings.Attack3;
-            attack3.move.windows.Add(new MoveWindow(MoveWindowType.Chain, 30, 500));
+            attack3.move.windows.Add(MoveWindow.FromFrames(attack3.move, MoveWindowType.Chain, 30, 500));
 
             Assert.IsNull(TestTimings.With(attack3: attack3).Validate());
         }
@@ -183,12 +183,12 @@ namespace Game.Tests.EditMode.Combat
             // Attack1's active phase is frames 14-25; the window runs 12-17.
             var attack1 = TestTimings.Attack1.WithHit(14, 17);
             attack1.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
-            attack1.move.windows.Add(new MoveWindow(MoveWindowType.Hit, 12, 17));
+            attack1.move.windows.Add(MoveWindow.FromFrames(attack1.move, MoveWindowType.Hit, 12, 17));
 
             string error = TestTimings.With(attack1: attack1).Validate();
 
             StringAssert.Contains("Attack1", error);
-            StringAssert.Contains("Hit window startFrame", error);
+            StringAssert.Contains("Hit window start", error);
         }
 
         [Test]
@@ -200,7 +200,7 @@ namespace Game.Tests.EditMode.Combat
             string error = TestTimings.With(attack1: attack1).Validate();
 
             StringAssert.Contains("Attack1", error);
-            StringAssert.Contains("Hit window endFrame", error);
+            StringAssert.Contains("Hit window end", error);
         }
 
         [Test]
@@ -276,12 +276,12 @@ namespace Game.Tests.EditMode.Combat
         {
             var dash = TestTimings.DashAttack;
             dash.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
-            dash.move.windows.Add(new MoveWindow(MoveWindowType.Hit, 9, 24)); // active phase is 9-18
+            dash.move.windows.Add(MoveWindow.FromFrames(dash.move, MoveWindowType.Hit, 9, 24)); // active phase is 9-18
 
             string error = TestTimings.With(dashAttack: dash).Validate();
 
             StringAssert.Contains("DashAttack", error);
-            StringAssert.Contains("Hit window endFrame", error);
+            StringAssert.Contains("Hit window end", error);
         }
 
         [Test]
@@ -295,7 +295,7 @@ namespace Game.Tests.EditMode.Combat
         public void DashAttackChainWindowIsNotChecked()
         {
             var dash = TestTimings.DashAttack;
-            dash.move.windows.Add(new MoveWindow(MoveWindowType.Chain, 40, 900));
+            dash.move.windows.Add(MoveWindow.FromFrames(dash.move, MoveWindowType.Chain, 40, 900));
 
             Assert.IsNull(TestTimings.With(dashAttack: dash).Validate());
         }
@@ -312,18 +312,20 @@ namespace Game.Tests.EditMode.Combat
             StringAssert.Contains("DashAttack.recoveryFrames", TestTimings.With(dashAttack: dash).Validate());
 
             dash = TestTimings.DashAttack.WithLunge(1.5f, 19); // startup plus active is 18
-            StringAssert.Contains("DashAttack lunge frames", TestTimings.With(dashAttack: dash).Validate());
+            StringAssert.Contains("DashAttack lunge end", TestTimings.With(dashAttack: dash).Validate());
         }
 
         [Test]
-        public void StepFourIsTheDashAttackAndStepFiveIsOutOfRange()
+        public void StepFourIsTheDashAttackStepFiveThePlungeAndTreeStepsAreAbsent()
         {
             ComboTimings timings = TestTimings.Default();
 
             Assert.AreEqual(ComboTimings.DashAttackStep, 4);
+            Assert.AreEqual(ComboTimings.PlungeStep, 5);
             Assert.AreEqual(timings.DashAttack.move.TotalFrames, timings.GetStep(4).move.TotalFrames);
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => timings.GetStep(5));
-            Assert.AreEqual(3, ComboTimings.StepCount, "the chain still has three attacks");
+            Assert.AreEqual(timings.Plunge.move.TotalFrames, timings.GetStep(5).move.TotalFrames);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => timings.GetStep(6));
+            Assert.IsFalse(timings.HasStep(ComboTimings.N4Step), "the linear combo has no tree moves");
         }
 
         [Test]
@@ -337,7 +339,7 @@ namespace Game.Tests.EditMode.Combat
             Assert.AreEqual(0.3f, dash.AttackSeconds, 1e-6f);
             Assert.AreEqual(0.8f, dash.RecoverySeconds, 1e-6f);
             Assert.AreEqual(1.5f, dash.lungeDistance);
-            Assert.AreEqual(12, dash.lungeFrames);
+            Assert.AreEqual(12, dash.LungeFrames);
             Assert.AreEqual(0.15f, dash.HitStartSeconds, 1e-6f);
             Assert.AreEqual(0.30f, dash.HitEndSeconds, 1e-6f);
             Assert.AreEqual(20, dash.hit.damage);
@@ -382,19 +384,18 @@ namespace Game.Tests.EditMode.Combat
         public static AttackStepConfig Step(
             int startup, int active, int recovery, int chainStart, int chainEnd, float lungeDistance, int lungeFrames)
         {
-            var windows = new List<MoveWindow> { new MoveWindow(MoveWindowType.Cancel, 0, startup + active + recovery) };
-            if (chainStart >= 0)
-            {
-                windows.Add(new MoveWindow(MoveWindowType.Chain, chainStart, chainEnd));
-            }
-
             var move = new MoveData
             {
                 startupFrames = startup,
                 activeFrames = active,
                 recoveryFrames = recovery,
-                windows = windows,
             };
+            move.windows.Add(MoveWindow.WholeMove(MoveWindowType.Cancel));
+            if (chainStart >= 0)
+            {
+                move.windows.Add(MoveWindow.FromFrames(move, MoveWindowType.Chain, chainStart, chainEnd));
+            }
+
             return new AttackStepConfig(move, lungeDistance, lungeFrames, new AttackHitConfig(0, Vector3.zero, Vector3.zero));
         }
 
@@ -432,7 +433,7 @@ namespace Game.Tests.EditMode.Combat
             step.move.windows.RemoveAll(w => w.type == MoveWindowType.Chain);
             if (start >= 0 || end >= 0)
             {
-                step.move.windows.Add(new MoveWindow(MoveWindowType.Chain, start, end));
+                step.move.windows.Add(MoveWindow.FromFrames(step.move, MoveWindowType.Chain, start, end));
             }
 
             return step;
@@ -443,7 +444,7 @@ namespace Game.Tests.EditMode.Combat
         {
             step = step.Clone();
             step.lungeDistance = distance;
-            step.lungeFrames = frames;
+            step.lungeEnd = MovePoint.AtFrame(step.move, frames, true);
             return step;
         }
 
@@ -460,12 +461,14 @@ namespace Game.Tests.EditMode.Combat
         /// </summary>
         public static AttackStepConfig WithHit(this AttackStepConfig step, int start, int end, int damage = 10)
         {
-            step = step.Clone();
             int attackFrames = step.move.ActiveEndFrame;
-            step.move.startupFrames = start;
-            step.move.activeFrames = attackFrames - start;
+            step = step.Refit(m =>
+            {
+                m.startupFrames = start;
+                m.activeFrames = attackFrames - start;
+            });
             step.move.windows.RemoveAll(w => w.type == MoveWindowType.Hit);
-            step.move.windows.Add(new MoveWindow(MoveWindowType.Hit, start, end));
+            step.move.windows.Add(MoveWindow.FromFrames(step.move, MoveWindowType.Hit, start, end));
             step.hit = new AttackHitConfig(damage, new Vector3(0f, 1f, 1f), Vector3.one);
             return step;
         }
@@ -486,7 +489,7 @@ namespace Game.Tests.EditMode.Combat
             step.move.windows.RemoveAll(w => w.type == MoveWindowType.Cancel);
             foreach (var (start, end) in windows)
             {
-                step.move.windows.Add(new MoveWindow(MoveWindowType.Cancel, start, end));
+                step.move.windows.Add(MoveWindow.FromFrames(step.move, MoveWindowType.Cancel, start, end));
             }
 
             return step;
@@ -504,21 +507,30 @@ namespace Game.Tests.EditMode.Combat
             return step.Refit(m => m.startupFrames = frames - m.activeFrames);
         }
 
+        // Changes the phase lengths but keeps every window and the lunge on the frames they had, as these tests
+        // were written against absolute frames. A Cancel window that ended with the move still ends with it.
         private static AttackStepConfig Refit(this AttackStepConfig step, System.Action<MoveData> change)
         {
             step = step.Clone();
             int oldTotal = step.move.TotalFrames;
-            change(step.move);
-            for (int i = 0; i < step.move.windows.Count; i++)
+            var frames = new System.Collections.Generic.List<MoveWindowFrames>();
+            foreach (MoveWindow window in step.move.windows)
             {
-                MoveWindow window = step.move.windows[i];
-                if (window.type == MoveWindowType.Cancel && window.endFrame == oldTotal)
-                {
-                    window.endFrame = step.move.TotalFrames;
-                    step.move.windows[i] = window;
-                }
+                frames.Add(MoveTimeline.WindowFrames(step.move, window));
             }
 
+            int lungeFrames = step.LungeFrames;
+            int turnFrame = step.EndTurnFromFrame;
+            change(step.move);
+            for (int i = 0; i < frames.Count; i++)
+            {
+                MoveWindowFrames f = frames[i];
+                int end = f.type == MoveWindowType.Cancel && f.endFrame == oldTotal ? step.move.TotalFrames : f.endFrame;
+                step.move.windows[i] = MoveWindow.FromFrames(step.move, f.type, f.startFrame, end);
+            }
+
+            step.lungeEnd = MovePoint.AtFrame(step.move, lungeFrames, true);
+            step.endTurnFrom = MovePoint.AtFrame(step.move, turnFrame, false);
             return step;
         }
     }

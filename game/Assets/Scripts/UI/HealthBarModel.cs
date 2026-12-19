@@ -23,14 +23,11 @@ namespace Game.UI
             _currentHp = Math.Max(0, Math.Min(maxHp, currentHp));
         }
 
-        /// <summary>Raised when the fill or label changed.</summary>
+        /// <summary>Raised when the fill changed.</summary>
         public event Action Changed;
 
         /// <summary>Current HP divided by max HP, from 0 to 1.</summary>
         public float Fill => (float)_currentHp / _maxHp;
-
-        /// <summary>"current / max" in whole numbers.</summary>
-        public string Label => $"{_currentHp} / {_maxHp}";
 
         public bool IsEmpty => _currentHp == 0;
 

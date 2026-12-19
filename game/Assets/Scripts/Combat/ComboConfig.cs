@@ -5,12 +5,13 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
-    /// Designer-editable combo tuning. Every timing, window, buffer, lunge and crossfade value lives
-    /// here (never in code), authored as moves in 60 fps frames. The player's instance is
+    /// Designer-editable tuning of the linear three-attack combo, kept as the fallback of the two-button tree
+    /// (<see cref="ComboTreeConfig"/>). Every timing, window, buffer, lunge and crossfade value lives here
+    /// (never in code), authored as moves in 60 fps frames. Its instance is
     /// Assets/Data/Combat/PlayerComboConfig.asset. Defaults are placeholders to be tuned in Play mode.
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Combo Config", fileName = "ComboConfig")]
-    public sealed class ComboConfig : ScriptableObject
+    public sealed class ComboConfig : ComboConfigBase
     {
         [Header("Attacks")]
         [Tooltip("Attack1. Needs exactly one Chain window, which may run into the recovery.")]
@@ -26,6 +27,10 @@ namespace Game.Combat
         [Tooltip("Entered from a forward dash. Stands alone: a Chain window on it is not used. After a dash the attack carries on the dash's remaining movement, so the lunge fields here only apply without a dash. Hit values are placeholders to tune against the blade.")]
         [SerializeField] private AttackStepConfig dashAttack = ComboTimings.DefaultDashAttack;
 
+        [Header("Plunge")]
+        [Tooltip("The slam when a downward air attack lands. Stands alone: a Chain window on it is not used.")]
+        [SerializeField] private AttackStepConfig plunge = ComboTimings.DefaultPlunge;
+
         [Header("Input")]
         [Tooltip("Frames before a chain window opens, or before a recovery ends, in which a press is remembered.")]
         [SerializeField, Min(0)] private int inputBufferFrames = 15;
@@ -37,7 +42,7 @@ namespace Game.Combat
         [SerializeField, Min(0)] private int exitCrossfadeFrames = 9;
 
         /// <summary>Builds the immutable snapshot the state machine runs on.</summary>
-        public ComboTimings ToTimings()
+        public override ComboTimings ToTimings()
         {
             return new ComboTimings(
                 attack1,
@@ -47,7 +52,8 @@ namespace Game.Combat
                 attackCrossfadeFrames,
                 recoveryCrossfadeFrames,
                 exitCrossfadeFrames,
-                dashAttack);
+                dashAttack,
+                plunge);
         }
 
         // Defaults for a new asset. Every move gets a Cancel window over its whole length, and no hitstop.
@@ -56,23 +62,18 @@ namespace Game.Combat
             int startup, int active, int recovery, int chainStart, int chainEnd,
             float lungeDistance, int lungeFrames, int hitStart, int hitEnd, int damage, int stunFrames)
         {
-            var windows = new List<MoveWindow>
-            {
-                new MoveWindow(MoveWindowType.Hit, hitStart, hitEnd),
-                new MoveWindow(MoveWindowType.Cancel, 0, startup + active + recovery),
-            };
-            if (chainStart >= 0)
-            {
-                windows.Add(new MoveWindow(MoveWindowType.Chain, chainStart, chainEnd));
-            }
-
             var move = new MoveData
             {
                 startupFrames = startup,
                 activeFrames = active,
                 recoveryFrames = recovery,
-                windows = windows,
             };
+            move.windows.Add(MoveWindow.FromFrames(move, MoveWindowType.Hit, hitStart, hitEnd));
+            move.windows.Add(MoveWindow.WholeMove(MoveWindowType.Cancel));
+            if (chainStart >= 0)
+            {
+                move.windows.Add(MoveWindow.FromFrames(move, MoveWindowType.Chain, chainStart, chainEnd));
+            }
             return new AttackStepConfig(
                 move,
                 lungeDistance,

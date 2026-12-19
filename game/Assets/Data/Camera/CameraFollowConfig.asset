@@ -18,3 +18,4 @@ MonoBehaviour:
   fullSpeed: 6
   lookAheadSmoothing: 0.5
   hardLimit: {x: 0.35, y: 0.35}
+  floorHeightSmoothing: 0.2
